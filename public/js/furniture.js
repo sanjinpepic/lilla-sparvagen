@@ -211,6 +211,15 @@ export function createFurniture(ctx) {
       if (st.zone[i] === ZONE.STREET) {
         if (stationAt(st, tx, ty) || isLevelCrossing(st, i) || st.roadType?.[i] === 3) continue; // nothing to stand on along a highway
         const [wx, wz] = toWorld(tx, ty);
+        // a promenade: a bench each side of the walk, facing in, now and then
+        if (st.roadType?.[i] === 4 && !(st.track[i] & HAS)) {
+          const ew = isStreet(tx - 1, ty) && isStreet(tx + 1, ty), ns = isStreet(tx, ty - 1) && isStreet(tx, ty + 1);
+          if (ew !== ns && hash(i, 370) < 0.7) {
+            const u = hash(i, 371) < 0.5 ? -0.25 : 0.25;
+            for (const sg of [-1, 1]) put("bench", wx + (ew ? u : sg * 0.055), wz + (ew ? sg * 0.055 : u), ew ? (sg < 0 ? 0 : Math.PI) : (sg < 0 ? Math.PI / 2 : -Math.PI / 2), null, LAND_TOP + 0.018);
+            if (hash(i, 372) < 0.4) put("bin", wx + (ew ? -u : 0.06), wz + (ew ? 0.06 : -u), 0, null, LAND_TOP + 0.018);
+          }
+        }
         for (const [side, dx, dy] of SIDES) {
           // the lot on this side of the street, its wall at the back of the pavement
           const nx = tx + dx, ny = ty + dy;

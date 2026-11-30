@@ -927,7 +927,7 @@ export function districtBuilt(st) {
 export function tileFun(st, i) {
   const d = DISTRICTS[st.grid[i]];
   if (!d || (st.open && !openSet(st).has(st.grid[i]))) return 0;
-  return (st.landmark[i] >= 0 ? 30 : 0) + (d.kind === "park" || st.zone[i] === ZONE.PARK ? 3 : 0) + (d.kind === "old" ? 1.5 * st.level[i] : 0) + (st.streetRule?.[i] === 2 ? 2 : 0);
+  return (st.landmark[i] >= 0 ? 30 : 0) + (d.kind === "park" || st.zone[i] === ZONE.PARK ? 3 : 0) + (d.kind === "old" ? 1.5 * st.level[i] : 0) + (st.streetRule?.[i] === 2 ? 2 : 0) + (st.zone[i] === ZONE.STREET && st.roadType?.[i] === 4 ? 1.5 : 0);
 }
 
 function updateCatchment(st, s) {
@@ -3529,7 +3529,10 @@ export const ROAD_TYPES = [
   { id: "oneway", name: "One-way street", cost: 60, convert: 40, cap: 0.8, step: 2, speed: 1, walks: true, text: "One lane, one way: the way you drag it. Cyclists may go both ways." },
   { id: "boulevard", name: "Boulevard", cost: 240, convert: 180, cap: 2, step: 2, speed: 1.1, walks: true, text: "Two lanes each way and a row of trees down the middle. Twice the cars." },
   { id: "highway", name: "Highway", cost: 380, convert: 320, cap: 3.2, step: 1, speed: 1.7, walks: false, text: "Fast and wide: three times the cars. No stops, no cyclists, no sidewalks, and no track: trams and trains cross over or under it." },
+  { id: "promenade", name: "Promenade", cost: 260, convert: 200, cap: 2, step: 2, speed: 1.1, walks: true, text: "A boulevard with a paved walk down the middle, benches and lamps: two lanes each way, twice the cars, and people come for a stroll." },
 ];
+/** A boulevard of either kind: trees down the middle, or a walk. */
+export const isBoulevard = (st, i) => st.roadType?.[i] === 2 || st.roadType?.[i] === 4;
 export const roadTypeAt = (st, i) => ROAD_TYPES[st.roadType?.[i] ?? 0] ?? ROAD_TYPES[0];
 export const isHighway = (st, i) => st.zone[i] === ZONE.STREET && st.roadType?.[i] === 3;
 const OPP_BIT = { [N]: S, [S]: N, [E]: WEST, [WEST]: E };

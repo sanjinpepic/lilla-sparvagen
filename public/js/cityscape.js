@@ -119,7 +119,7 @@ export function createCityscape(ctx) {
       const ew = st(x - 1, y) && st(x + 1, y), ns = st(x, y - 1) && st(x, y + 1);
       // a boulevard: a tree on every straight tile down its middle strip
       if (ctx.st.roadType?.[i] === 2) { if (ew !== ns && !(ctx.st.track[i] & HAS)) tree(0, 0, 0.62); return out; }
-      if (ctx.st.roadType?.[i] === 3) return out; // nothing beside a highway
+      if (ctx.st.roadType?.[i] === 3 || ctx.st.roadType?.[i] === 4) return out; // nothing beside a highway; a promenade has its walk
       if ((d.kind === "city" || d.kind === "modern") && !(ctx.st.track[i] & HAS) && ew !== ns && (x + y) % 4 === 0 && r(2) < 0.7) {
         for (const side of [-1, 1]) {
           const lx = ew ? x : x + side, ly = ew ? y + side : y; // the tile beside the pavement

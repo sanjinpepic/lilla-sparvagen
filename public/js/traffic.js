@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { parts, toWorld, LAND_TOP, WATER_Y, MOUTH, LANE, RAIL_Y, UNDER, ELEV, hash } from "./geo.js";
-import { trafficLevels, drivable, idx, roadTypeAt, drivesRight, ctlAt, stationAt, isOpenDistrict, SIGNAL_CYCLE, GAME_HOUR, N, S, E, WEST, isStreetJunction, TUNNEL, lineById, VEHICLES, worksAt, bitsAt, platformTiles } from "./world.js";
+import { trafficLevels, drivable, idx, roadTypeAt, HAS as TRACK_HAS, drivesRight, ctlAt, stationAt, isOpenDistrict, SIGNAL_CYCLE, GAME_HOUR, N, S, E, WEST, isStreetJunction, TUNNEL, lineById, VEHICLES, worksAt, bitsAt, platformTiles } from "./world.js";
 import { W, H, ZONE, DISTRICTS } from "./map.js";
 import { MODEL } from "./fleet.js";
 import { boatGeo, sectionGeo, jointGeo } from "./vehicleGeo.js";
@@ -16,7 +16,7 @@ export function createTraffic(ctx) {
   const CAR_LANE = 0.33; // cars keep to the outer lane, beside the tram track and clear of the kerb
   // the lanes each road type has, out from its middle: a one-way street's one lane is in the
   // middle; a boulevard and a highway have two each way, and cars keep to one of them
-  const LANES = { street: [CAR_LANE], oneway: [0], boulevard: [0.33, 0.18], highway: [0.36, 0.2] };
+  const LANES = { street: [CAR_LANE], oneway: [0], boulevard: [0.33, 0.18], promenade: [0.34, 0.21], highway: [0.36, 0.2] };
   const laneOf = (c) => { const ls = c.run.lanes ?? LANES.street; return ls[(c.seed ?? 0) % ls.length]; };
   /** A one-way street: its cars are only seen on the leg that goes the right way. */
   const offLeg = (c, margin = 0.3) => { if (!c.run.oneway) return false; runPose(c.run, c.s / c.loop, 0, 1, 0, 1, 0, margin); return pose.turn || pose.leg !== c.run.oneway; };
@@ -606,8 +606,18 @@ export function createTraffic(ctx) {
     // strollers on car-free streets, placed for a busy afternoon; the hour decides how many are out
     const busy = 2.4;
     strollers = [];
+    const isSt = (x, y) => x >= 0 && y >= 0 && x < W && y < H && ctx.st.zone[idx(x, y)] === ZONE.STREET;
     for (let i = 0; i < W * H && strollers.length < MAX_STROLL; i++) {
-      if (ctx.st.streetRule?.[i] !== 2 || !isOpenDistrict(ctx.st, ctx.st.grid[i])) continue;
+      if (!isOpenDistrict(ctx.st, ctx.st.grid[i])) continue;
+      // a promenade: people stroll up and down the walk down its middle
+      if (ctx.st.roadType?.[i] === 4 && !(ctx.st.track[i] & TRACK_HAS)) {
+        const x = i % W, y = (i / W) | 0, ew = isSt(x - 1, y) && isSt(x + 1, y), ns = isSt(x, y - 1) && isSt(x, y + 1);
+        if (ew === ns) continue;
+        const count = Math.round(busy * 0.8 + rnd(n++) * 1.2 - 0.4);
+        for (let k = 0; k < count; k++) strollers.push({ prom: ew ? "h" : "v", need: rnd(n++), x, y, lat: (rnd(n++) - 0.5) * 0.08, phase: rnd(n++) * 6.28, sp: 0.12 + rnd(n++) * 0.1, mesh: strollMeshes[Math.floor(rnd(n++) * strollMeshes.length)] });
+        continue;
+      }
+      if (ctx.st.streetRule?.[i] !== 2) continue;
       const count = Math.round(busy + rnd(n++) * 1.2 - 0.4);
       for (let k = 0; k < count; k++) strollers.push({ need: rnd(n++), x: i % W, y: (i / W) | 0, ox: (rnd(n++) - 0.5) * 0.6, oy: (rnd(n++) - 0.5) * 0.6, phase: rnd(n++) * 6.28, r: 0.1 + rnd(n++) * 0.14, sp: 0.15 + rnd(n++) * 0.15, mesh: strollMeshes[Math.floor(rnd(n++) * strollMeshes.length)] });
     }
@@ -735,9 +745,17 @@ export function createTraffic(ctx) {
       const m = p.mesh;
       if (m.count >= m.instanceMatrix.count) continue;
       const a = p.phase + gt * p.sp;
-      const [wx, wz] = toWorld(p.x + p.ox * 0.5 + Math.cos(a) * p.r, p.y + p.oy * 0.5 + Math.sin(a * 0.8) * p.r);
-      pDummy.position.set(wx, LAND_TOP + Math.abs(Math.sin(gt * 6 + p.phase)) * 0.006, wz);
-      pDummy.rotation.set(0, -a, 0);
+      if (p.prom) {
+        // up and down the walk: along it, turning round at each end of the tile
+        const u = Math.sin(a) * 0.42, back = Math.cos(a) < 0;
+        const [wx, wz] = toWorld(p.x + (p.prom === "h" ? u : p.lat), p.y + (p.prom === "h" ? p.lat : u));
+        pDummy.position.set(wx, LAND_TOP + 0.018 + Math.abs(Math.sin(gt * 6 + p.phase)) * 0.006, wz);
+        pDummy.rotation.set(0, (p.prom === "h" ? 0 : -Math.PI / 2) + (back ? Math.PI : 0), 0);
+      } else {
+        const [wx, wz] = toWorld(p.x + p.ox * 0.5 + Math.cos(a) * p.r, p.y + p.oy * 0.5 + Math.sin(a * 0.8) * p.r);
+        pDummy.position.set(wx, LAND_TOP + Math.abs(Math.sin(gt * 6 + p.phase)) * 0.006, wz);
+        pDummy.rotation.set(0, -a, 0);
+      }
       pDummy.scale.setScalar(1.5);
       pDummy.updateMatrix();
       m.setMatrixAt(m.count++, pDummy.matrix);

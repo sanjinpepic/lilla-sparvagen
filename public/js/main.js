@@ -279,8 +279,7 @@ let stationLevel = "street"; // the Station tool, where a tile has track on seve
 const stationPref = () => (stationLevel === "under" ? G.UNDER : stationLevel === "high" ? G.ABOVE : G.SURFACE);
 let trackLevel = "ground"; // the Track tool: street track, railway (ground), high-speed (fast), or up on a viaduct (high)
 let roadMode = "street"; // the Road tool: street, oneway, boulevard, highway, or tram (a street with track)
-const TRACK_KINDS = [["street", "Street track"], ["ground", "Railway"], ["fast", "High-speed"], ["high", "Viaduct"]];
-const ROAD_KINDS = [["street", "Street"], ["oneway", "One-way"], ["boulevard", "Boulevard"], ["highway", "Highway"], ["tram", "Tram street"]];
+const ROAD_KINDS = [["street", "Street"], ["oneway", "One-way"], ["boulevard", "Boulevard"], ["promenade", "Promenade"], ["highway", "Highway"], ["tram", "Tram street"]];
 /** What the Track or Tunnel tool builds: "surface", "elevated" or "tunnel". */
 const trackMode = () => (tool === "tunnel" ? "tunnel" : trackLevel === "high" ? "elevated" : trackLevel === "street" ? "street" : trackLevel === "fast" ? "fast" : "surface");
 let catOpen = null; // the build menu that's open (transport, roads), if any
@@ -332,6 +331,63 @@ function setTool(t) {
   renderPanel();
 }
 
+// ---- the hint bar for build tools: one design for every tab. Its chips are the tiles of the menu
+// tab the tool is in, the one in use lit up, prices and all; under them, what the tile does
+// (its tooltip) and how to use it. Picking a chip is picking that tile; the tool's key steps on
+// to the next tile of the same tool.
+const BUILD_TOOLS = new Set(["track", "tunnel", "station", "depot", "busstop", "road", "streets", "traffic"]);
+/** How to use each tile, beyond its tooltip (English; translated when shown). */
+function tileHelp(t, mode) {
+  if (t === "track") return {
+    street: "Drag along a street; it stops where the street does.",
+    ground: "Trains and metros need it.",
+    fast: "Go over streets on a viaduct, or under them in a tunnel. Drag over railway to upgrade it.",
+    high: "Start or end on street track and that tile becomes the ramp up (it has to be straight).",
+  }[mode] + " Hold <kbd>Shift</kbd> for a straight line.";
+  if (t === "tunnel") return mode === "sink" ? "Drag along street track; the lines keep running." : "Start or end on street track to join it (leave one straight tile before the mouth for the ramp).";
+  if (t === "station") return `${TOOL_HINTS.station} On a tile with track on more than one level, click again for a platform on the other level.`;
+  if (t === "depot") return TOOL_HINTS.depot ?? "";
+  if (t === "busstop") return mode === "pier" ? "Link two piers with the Line tool for a ferry. Drag a pier to move it." : "Link stops with the Line tool for a bus line. Drag a stop to move it.";
+  if (t === "road") return mode === "tram" ? "Draw it like track; on a lot it buys out the house." : "Draw it like track. Over a street of another kind it rebuilds it; on a lot it buys out the house.";
+  if (t === "streets") return "Drag along streets. Shift for a straight line.";
+  if (t === "traffic") return SIGN_MODES.has(trafficMode) ? "Drag along streets. Shift for a straight line." : "Click a junction where three or four streets meet. Click it again to take it away.";
+  return "";
+}
+const KEY_OF = { track: "2", tunnel: "3", station: "4", depot: "7", busstop: "8", road: "9", streets: "0" };
+/** The menu tab showing the tool in use, and its lit tile. */
+function activeTile() {
+  const open = document.querySelector(".catPanel .catTiles:not([hidden]) .tool.active");
+  if (open) return open;
+  const home = homeOf(tool);
+  return (home && document.querySelector(`.catGroup[data-cat="${home[0]}"] .catTiles[data-sub="${home[1]}"] .tool.active`)) ?? document.querySelector(".catPanel .catTiles .tool.active");
+}
+/** Step on to the next tile of the same tool: in its tab first, else across the whole menu. */
+function nextTile(t) {
+  const cur = activeTile();
+  const pool = (root) => [...root.querySelectorAll(`.tool.tile[data-tool="${t}"]`)];
+  let list = cur ? pool(cur.closest(".catTiles")) : [];
+  // else the tool's own menu: roads step through the Roads menu, the rest through their menu
+  if (list.length < 2) list = t === "road" ? pool(document.querySelector('.catTiles[data-sub="roads"]')) : cur ? pool(cur.closest(".catGroup")) : pool(document);
+  if (list.length < 2) return false;
+  // the same tile can sit in two tabs (Station): step past copies of the current one
+  const same = (b) => b.dataset.mode === cur?.dataset.mode;
+  let k = list.indexOf(cur);
+  for (let n = 0; n < list.length; n++) { k = (k + 1) % list.length; if (!same(list[k]) || list[k] === cur) break; }
+  pickTile(list[k]);
+  return true;
+}
+function tabHint(h) {
+  // the menu below already shows every tile, lit and priced: up here just the one in use and how to use it
+  const cur = activeTile();
+  if (!cur) return false;
+  const name = cur.querySelector(".lbl")?.textContent ?? "", price = cur.querySelector(".price")?.textContent ?? "";
+  const tip = (cur.dataset.tip ?? "").replace(/^[^:]+:\s*/, ""); // the tooltip without its leading name
+  const key = KEY_OF[tool], more = document.querySelectorAll(`.catPanel .tool.tile[data-tool="${tool}"]`).length > 1;
+  const help = tileHelp(tool, cur.dataset.mode);
+  h.innerHTML = `<b>${esc(name)}</b>${price ? ` · ${esc(price)}` : ""}<br><small>${esc(tip.charAt(0).toUpperCase() + tip.slice(1))}.${help ? ` ${tr(help)}` : ""}${key && more ? ` ${tr(`Press <kbd>${key}</kbd> to switch.`)}` : ""}</small>`;
+  return true;
+}
+
 function showHint() {
   const h = $("hint");
   if (!st) { h.hidden = true; return; }
@@ -347,45 +403,8 @@ function showHint() {
     const l = G.lineById(st, editing);
     h.innerHTML = `Editing line ${l?.number ?? ""}<br><small>${tr(`${TOOL_HINTS.edit} <kbd>Enter</kbd> when done.`)}</small><div class="hintBtns"><button type="button" data-hint="done">Done</button></div>`;
     h.querySelector('[data-hint="done"]').addEventListener("click", () => setTool("look"));
-  } else if (tool === "busstop") {
-    const opt = (id, label) => `<button class="smode${stopMode === id ? " on" : ""}" data-stopmode="${id}" type="button">${label}</button>`;
-    h.innerHTML = `<div class="smodes">${opt("bus", `Bus stop · ${kr(G.PRICES.busStop)}`)}${opt("pier", `Ferry pier · ${kr(G.PRICES.pier)}`)}</div><small>${tr(`${
-      stopMode === "bus" ? "Click a street to put a bus stop there. Then use the Line tool on bus stops to make a bus line: no track needed." : "Click the shore next to open water for a pier. Link two piers with the Line tool for a ferry: no bridge needed."
-    } Press <kbd>8</kbd> to switch.`)} ${tr("Drag a stop to move it.")}</small>`;
-    h.querySelectorAll("[data-stopmode]").forEach((b) => b.addEventListener("click", () => { stopMode = b.dataset.stopmode; play("click"); showHint(); syncToolButtons(); }));
-  } else if (tool === "station" && !moveFrom) {
-    const opt = (id, label) => `<button class="smode${stationLevel === id ? " on" : ""}" data-stationlevel="${id}" type="button">${label}</button>`;
-    h.innerHTML = `<div class="smodes">${opt("street", tr("Street level"))}${opt("high", tr("Viaduct"))}${opt("under", tr("Underground"))}</div><small>${tr(`${TOOL_HINTS.station} Where a tile has track on more than one level, it goes on this level first; click the station again for a platform on another level, and passengers change between them. Press <kbd>4</kbd> to switch.`)}</small>`;
-    h.querySelectorAll("[data-stationlevel]").forEach((b) => b.addEventListener("click", () => { stationLevel = b.dataset.stationlevel; play("click"); showHint(); syncToolButtons(); }));
-  } else if (tool === "road") {
-    const opt = (id, label) => `<button class="smode${roadMode === id ? " on" : ""}" data-roadmode="${id}" type="button">${label}</button>`;
-    const T = G.ROAD_TYPES.find((q) => q.id === (roadMode === "tram" ? "street" : roadMode));
-    const say = roadMode === "tram" ? "A street with tram track down it, in one go." : T.text;
-    h.innerHTML = `<div class="smodes">${ROAD_KINDS.map(([id, label]) => opt(id, tr(label))).join("")}</div><small>${tr(say)} ${tr("Draw it like track; over a street of another kind it rebuilds it. On a lot it buys out the house, over water it's a bridge.")} ${tr("Press <kbd>9</kbd> to switch.")}</small>`;
-    h.querySelectorAll("[data-roadmode]").forEach((b) => b.addEventListener("click", () => { roadMode = b.dataset.roadmode; play("click"); showHint(); syncToolButtons(); }));
-  } else if (tool === "track") {
-    const opt = (id, label) => `<button class="smode${trackLevel === id ? " on" : ""}" data-tracklevel="${id}" type="button">${label}</button>`;
-    const price = { street: G.PRICES.street, ground: G.PRICES.track, fast: G.PRICES.highspeed, high: G.PRICES.viaduct };
-    const say = {
-      street: "Street track: trams in the street, among the cars. It keeps to streets.",
-      ground: "Railway: fenced off through the blocks, no cars, full speed. Trains and metros need it. It crosses streets at level crossings.",
-      fast: "High-speed railway: dearer, and it never runs in or across a street (go over or under). High-speed trains run about half as fast again on it. Drag over railway to upgrade it.",
-      high: "Draw a viaduct: track up on pillars, over streets, street track and water. Start or end on street track and that tile becomes the ramp up (it has to be straight).",
-    }[trackLevel];
-    h.innerHTML = `<div class="smodes">${TRACK_KINDS.map(([id, label]) => opt(id, `${tr(label)} · ${kr(price[id])}${tr("/tile")}`)).join("")}</div><small>${tr(say)} ${tr("Hold <kbd>Shift</kbd> for a straight line.")} ${tr("Press <kbd>2</kbd> to switch.")}</small>`;
-    h.querySelectorAll("[data-tracklevel]").forEach((b) => b.addEventListener("click", () => { trackLevel = b.dataset.tracklevel; play("click"); showHint(); syncToolButtons(); }));
-  } else if (tool === "tunnel") {
-    const opt = (id, label) => `<button class="smode${tunnelMode === id ? " on" : ""}" data-tunnelmode="${id}" type="button">${label}</button>`;
-    h.innerHTML = `<div class="smodes">${opt("new", tr(`New tunnel · ${kr(G.PRICES.tunnel)}/tile`))}${opt("sink", tr("Sink street track"))}</div><small>${tr(`${tunnelMode === "sink" ? "Drag along street track to sink it underground. You pay the difference to a tunnel, stations go underground with it, and the lines keep running." : TOOL_HINTS.tunnel} Press <kbd>3</kbd> to switch.`)}</small>`;
-    h.querySelectorAll("[data-tunnelmode]").forEach((b) => b.addEventListener("click", () => { tunnelMode = b.dataset.tunnelmode; play("click"); showHint(); syncToolButtons(); }));
-  } else if (tool === "traffic") {
-    h.innerHTML = `${esc(G.TRAFFIC_CONTROLS[trafficMode].name)}<br><small>${SIGN_MODES.has(trafficMode) ? "Drag along streets. Shift for a straight line." : "Click a junction where three or four streets meet. Click it again to take it away."} Pick another kind in the Roads menu, Traffic tab.</small>`;
-  } else if (tool === "streets") {
-    const opt = (id, label) => `<button class="smode${streetMode === id ? " on" : ""}" data-smode="${id}" type="button">${label}</button>`;
-    h.innerHTML = `<div class="smodes">${opt("lane", "Bus &amp; tram lane · 150 kr")}${opt("carfree", "Car-free · 300 kr")}${opt("bike", "Bike lane · 120 kr")}${opt("normal", "Back to normal")}</div><small>${
-      streetMode === "lane" ? "Drag along a street: buses and street trams there ignore the traffic." : streetMode === "carfree" ? "Drag along a street: cars go round it, buses and trams still run, and people come for a stroll." : streetMode === "bike" ? "Drag along a street: green bike lanes make cycling to and from the district more popular." : "Drag along a street to make it an ordinary street again."
-    } Press <kbd>0</kbd> to switch.</small>`;
-    h.querySelectorAll("[data-smode]").forEach((b) => b.addEventListener("click", () => { streetMode = b.dataset.smode; play("click"); showHint(); syncToolButtons(); }));
+  } else if (BUILD_TOOLS.has(tool) && tabHint(h)) {
+    // a build tool: the hint mirrors the menu tab it's in (see tabHint)
   } else {
     // on a touch screen, say it in fingers
     h.innerHTML = tr(TOUCH && TOUCH_HINTS[tool] ? TOUCH_HINTS[tool] : TOOL_HINTS[tool]);
@@ -531,7 +550,7 @@ function previewFor(e, tile) {
   } else if (tool === "road") {
     const tiles = drag?.tiles?.length ? drawnTiles(e) : [[x, y]];
     const plan = planRoadMode(tiles);
-    R.setPreview(tiles, plan.ok, false, roadMode === "highway" ? "#5d6a78" : roadMode === "boulevard" ? "#6fae5a" : roadMode === "tram" ? "#ffd24a" : "#7d8790");
+    R.setPreview(tiles, plan.ok, false, roadMode === "highway" ? "#5d6a78" : roadMode === "boulevard" ? "#6fae5a" : roadMode === "promenade" ? "#d8c9a6" : roadMode === "tram" ? "#ffd24a" : "#7d8790");
     tipAt(e, !plan.ok ? `${plan.reason} (${kr(plan.cost)})` : !plan.cost ? `Already a ${(ROAD_KINDS.find((q) => q[0] === roadMode)?.[1] ?? "street").toLowerCase()}` : [ROAD_KINDS.find((q) => q[0] === roadMode)?.[1], plan.converted ? `${plan.converted} rebuilt` : ""].filter(Boolean).join(" · ") + " · " + [kr(plan.cost), plan.bridges ? `${plan.bridges} road bridge${plan.bridges > 1 ? "s" : ""}` : "", plan.demolish ? `${plan.demolish} house${plan.demolish > 1 ? "s" : ""} bought out${lostText(plan)}` : ""].filter(Boolean).join(" · "), !plan.ok);
   } else if (MOVE_TOOLS.has(tool) && (moveFrom || (drag?.grab && (drag.last?.x !== drag.start?.x || drag.last?.y !== drag.start?.y)) || (!drag && movableAt(x, y) && !(tool === "station" && G.canPlaceStation(st, x, y, stationPref()).ok)))) {
     // moving a station, stop, pier or depot: where it would go, and what it costs
@@ -913,17 +932,11 @@ window.addEventListener("keydown", (e) => {
   if (R.following && k === "escape") { if (R.following.cab) toggleCab(R.following.mode ?? "cab"); else stopFollow(); return; }
   if (R.following?.cab && CAMERA_KEYS.has(k)) return;
   if (CAMERA_KEYS.has(k)) { held.add(k); e.preventDefault(); return; }
-  if (k === "8" && tool === "busstop") { stopMode = stopMode === "bus" ? "pier" : "bus"; showHint(); syncToolButtons(); play("click"); }
-  else if (k === "4" && tool === "station") { stationLevel = { street: "high", high: "under", under: "street" }[stationLevel]; showHint(); syncToolButtons(); play("click"); }
-  else if (k === "2" && tool === "track") { trackLevel = { street: "ground", ground: "fast", fast: "high", high: "street" }[trackLevel] ?? "ground"; showHint(); syncToolButtons(); play("click"); }
-  else if (k === "9" && tool === "road") { roadMode = ROAD_KINDS[(ROAD_KINDS.findIndex((q) => q[0] === roadMode) + 1) % ROAD_KINDS.length][0]; showHint(); syncToolButtons(); play("click"); }
-  else if (k === "3" && tool === "tunnel") { tunnelMode = tunnelMode === "new" ? "sink" : "new"; showHint(); syncToolButtons(); play("click"); }
+  // a build tool's key again: on to its next tile (Railway, High-speed, Viaduct…)
+  if (KEY_OF[tool] === k && nextTile(tool)) play("click");
   else if (k === "3") { tunnelMode = "new"; setTool("tunnel"); }
   else if (/^[1-9]$/.test(k)) setTool(TOOLS[Number(k) - 1]);
-  if (k === "0") {
-    if (tool === "streets") { streetMode = { lane: "carfree", carfree: "bike", bike: "normal", normal: "lane" }[streetMode]; showHint(); syncToolButtons(); play("click"); }
-    else setTool("streets");
-  }
+  if (k === "0" && tool !== "streets") setTool("streets");
   else if (k === " ") { e.preventDefault(); setSpeed(speed ? 0 : lastSpeed || 1); }
   else if (k === "," || k === "<") stepSpeed(-1);
   else if (k === "." || k === ">") stepSpeed(1);

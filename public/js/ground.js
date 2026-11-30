@@ -210,6 +210,14 @@ export function createGround(ctx) {
         if (st.track[t.i] & HAS) { box(0, 0, 1, 0.05, "#d0cabd", LAND_TOP, 0.012); continue; } // track down the middle: just a low divide
         box(0, 0, 1, 0.13, "#b8b2a6", LAND_TOP, 0.016); // the kerbed strip
         box(0, 0, 1, 0.11, "#7cb862", LAND_TOP, 0.018); // its grass
+      } else if (type === 4) {
+        // the promenade: a wide paved walk down the middle, kerbed, its slabs in a light granite
+        if (!straight) continue;
+        for (const sg of [-1, 1]) for (const o of [-0.25, 0.25]) box(o, sg * 0.275, 0.2, 0.016, "#f4f2ea"); // lane dashes
+        if (st.track[t.i] & HAS) { box(0, 0, 1, 0.05, "#d0cabd", LAND_TOP, 0.012); continue; }
+        box(0, 0, 1, 0.17, "#b8b2a6", LAND_TOP, 0.016); // the kerbs
+        box(0, 0, 1, 0.15, "#ddd5c4", LAND_TOP, 0.018); // the walk
+        for (const o of [-0.4, -0.2, 0, 0.2, 0.4]) box(o, 0, 0.006, 0.15, "#cbc2b0", LAND_TOP, 0.0185); // slab joints
       } else if (type === 1) {
         const dir = st.roadDir[t.i];
         if (!straight || st.track[t.i] & HAS) continue;
@@ -304,6 +312,16 @@ export function createGround(ctx) {
       if (d.kind === "park") continue;
       const [wx, wz] = toWorld(x, y);
       spots.push([wx + 0.43, wz + 0.43]);
+    }
+    // a lamp down the middle of every promenade tile
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = idx(x, y);
+      if (ctx.st.roadType?.[i] !== 4 || ctx.st.track[i] & HAS || !isOpenDistrict(ctx.st, ctx.st.grid[i])) continue;
+      const st2 = (xx, yy) => xx >= 0 && yy >= 0 && xx < W && yy < H && ctx.st.zone[idx(xx, yy)] === ZONE.STREET;
+      const ew = st2(x - 1, y) && st2(x + 1, y), ns = st2(x, y - 1) && st2(x, y + 1);
+      if (ew === ns) continue;
+      const [wx, wz] = toWorld(x, y);
+      spots.push([wx + (ew ? 0.02 : 0.035), wz + (ew ? 0.035 : 0.02)]);
     }
     const post = new THREE.InstancedMesh(
       (() => { const p = parts(); p.add(new THREE.CylinderGeometry(0.012, 0.018, 0.5, 5), "#3d454c", { y: 0.25 }); p.add(new THREE.BoxGeometry(0.09, 0.02, 0.03), "#3d454c", { x: -0.035, y: 0.5 }); p.add(new THREE.BoxGeometry(0.05, 0.02, 0.05), "#fff3cf", { x: -0.07, y: 0.49 }); return p.merge(); })(),
