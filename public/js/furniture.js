@@ -168,6 +168,25 @@ export function createFurniture(ctx) {
       return p.merge();
     })(),
     paving: (() => { const p = parts(); p.add(new THREE.BoxGeometry(1.0, 0.01, 1.0), "#cdc4b2", { y: 0.005 }); for (let k = -2; k <= 2; k++) { p.add(new THREE.BoxGeometry(1.0, 0.0105, 0.006), "#bdb3a0", { y: 0.005, z: k * 0.2 }); p.add(new THREE.BoxGeometry(0.006, 0.0105, 1.0), "#bdb3a0", { x: k * 0.2, y: 0.005 }); } return p.merge(); })(),
+    // a park-and-ride sign: a blue square with a white P, on a pole
+    pSign: (() => {
+      const p = parts();
+      p.add(new THREE.CylinderGeometry(0.004, 0.004, 0.2, 5), "#8a9095", { y: 0.1 });
+      p.add(new THREE.BoxGeometry(0.06, 0.06, 0.006), "#1f5fae", { y: 0.2 });
+      p.add(new THREE.BoxGeometry(0.008, 0.036, 0.0065), "#f4f1ea", { x: -0.009, y: 0.2 });
+      p.add(new THREE.BoxGeometry(0.02, 0.008, 0.0065), "#f4f1ea", { x: 0.002, y: 0.214 });
+      p.add(new THREE.BoxGeometry(0.02, 0.008, 0.0065), "#f4f1ea", { x: 0.002, y: 0.198 });
+      p.add(new THREE.BoxGeometry(0.008, 0.024, 0.0065), "#f4f1ea", { x: 0.012, y: 0.206 });
+      return p.merge();
+    })(),
+    // a bike-share dock: a grey rail with a pay post at the end (its bikes are ordinary bikes, in the share's colour)
+    dock: (() => {
+      const p = parts();
+      p.add(new THREE.BoxGeometry(0.26, 0.012, 0.02), "#6b747a", { y: 0.012 });
+      p.add(new THREE.BoxGeometry(0.03, 0.08, 0.03), "#2f7fd0", { x: 0.15, y: 0.04 });
+      p.add(new THREE.BoxGeometry(0.02, 0.02, 0.031), "#cfe2ee", { x: 0.15, y: 0.06 });
+      return p.merge();
+    })(),
     // its light panels, both faces: drawn with the lit material, so they glow in their colour at night
     bladeLit: (() => { const p = parts(); p.add(new THREE.BoxGeometry(0.0068, 0.036, 0.036), "#ffffff", { y: 0.035, z: 0.042 }); return p.merge(); })(),
     // the kiosk's window and name board, lit up in the evening
@@ -329,6 +348,19 @@ export function createFurniture(ctx) {
       }
     }
 
+    // station extras: a park-and-ride sign and a bike-share dock on the sidewalk beside the stop
+    for (const q of st.stations) {
+      if ((q.group ?? q.id) !== q.id || !(q.parkRide || q.bikes)) continue;
+      const s0 = SIDES.find(([, dx, dy]) => isStreet(q.x + dx, q.y + dy)) ?? SIDES[0];
+      const [, dx, dy] = s0, [wx, wz] = toWorld(q.x, q.y);
+      const along = (u, depth) => [wx + dx * depth + (dx ? 0 : u), wz + dy * depth + (dy ? 0 : u)];
+      const yaw = yawTo(-dx, -dy);
+      if (q.parkRide) put("pSign", ...along(0.3, 0.46), yaw);
+      if (q.bikes) {
+        put("dock", ...along(-0.22, 0.46), yaw + Math.PI / 2);
+        for (const u of [-0.32, -0.26, -0.2, -0.14]) put("bike", ...along(u, 0.47), yaw + Math.PI / 2, "#2f7fd0");
+      }
+    }
     // the districts' squares: paving, and the well or the market
     const done = new Set();
     for (const [j, sq] of ctx.squares?.() ?? []) {

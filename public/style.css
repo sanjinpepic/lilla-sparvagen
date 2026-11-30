@@ -1280,3 +1280,7 @@ h2.withIcon { display: flex; align-items: center; gap: 8px; }
 }
 .landLegend .ramp { display: inline-block; width: 90px; height: 10px; border-radius: 5px; vertical-align: middle; margin: 0 4px; }
 .landLegend small { display: block; max-width: 280px; opacity: 0.8; }
+
+.perkRow { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: rgb(29 35 41 / 0.05); }
+.perkRow span { display: flex; flex-direction: column; gap: 2px; }
+.perkRow small { opacity: 0.75; }

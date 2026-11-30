@@ -145,7 +145,16 @@ export function createGround(ctx) {
         const h = isStreet(x - 1, y) || isStreet(x + 1, y);
         const crossing = (isStreet(x - 1, y) || isStreet(x + 1, y)) && (isStreet(x, y - 1) || isStreet(x, y + 1));
         if (rule === 1 && crossing) continue; // no lane lines across a junction
-        if (rule === 3) {
+        if (rule === 4) {
+          // a cycle highway: wide blue lanes both sides with white edges and a bike painted on now and then
+          if (crossing) continue;
+          for (const o of [-0.355, 0.355]) {
+            p.add(new THREE.BoxGeometry(h ? 1 : 0.11, 0.005, h ? 0.11 : 1), "#2f7fd0", { x: t.wx + (h ? 0 : o), y: LAND_TOP + 0.002, z: t.wz + (h ? o : 0) });
+            for (const e of [-0.057, 0.057]) p.add(new THREE.BoxGeometry(h ? 1 : 0.008, 0.0055, h ? 0.008 : 1), "#f4f2ea", { x: t.wx + (h ? 0 : o + e), y: LAND_TOP + 0.002, z: t.wz + (h ? o + e : 0) });
+            if ((x + y) % 2 === 0) for (const k of [-0.025, 0.025]) p.add(new THREE.CylinderGeometry(0.018, 0.018, 0.006, 10), "#f4f2ea", { x: t.wx + (h ? k : o), y: LAND_TOP + 0.0025, z: t.wz + (h ? o : k) });
+          }
+          any = true;
+        } else if (rule === 3) {
           // green bike lanes along both kerbs
           if (crossing) continue;
           for (const o of [-0.37, 0.37]) p.add(new THREE.BoxGeometry(h ? 1 : 0.075, 0.005, h ? 0.075 : 1), "#4caf6a", { x: t.wx + (h ? 0 : o), y: LAND_TOP + 0.002, z: t.wz + (h ? o : 0) });

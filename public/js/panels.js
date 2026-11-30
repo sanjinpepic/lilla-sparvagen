@@ -194,6 +194,7 @@ function linePageHtml(l) {
       <button class="btn ghost prio${l.priority ? " on" : ""}" data-act="priority" data-line="${l.id}" title="Priority at junctions: other lines give way to this one">${icon("star", 16)} ${l.priority ? "Priority" : "No priority"}</button>
       <button class="btn ghost iconBtn" data-act="focusLine" data-line="${l.id}" title="Show on the map" aria-label="Show on the map">${icon("search", 16)}</button>
     </div>
+    ${(() => { const c = G.canMuseum(ctx.st, l); return l.museum || c.ok ? `<label class="toggle"><input type="checkbox" data-museum="${l.id}" ${l.museum ? "checked" : ""}><span>Museum line <small>vintage cars only: day-trippers come at the weekend</small></span></label>` : ""; })()}
     <div class="lpVehHead"><h4>Vehicles <span>${vs.length}</span></h4>
       <button class="btn" data-act="shop" data-line="${l.id}" ${l.broken ? "disabled" : ""}>${icon("cart", 16)} Buy vehicle</button>
       ${last ? `<button class="btn ghost" data-act="buy" data-type="${last.id}" data-line="${l.id}" ${l.broken || ctx.st.money < last.cost ? "disabled" : ""}>+1 ${ctx.esc(last.short ?? last.name.split(" ")[0])}<small>${ctx.kr(last.cost)}</small></button>` : ""}
@@ -284,6 +285,7 @@ function infoHtml() {
       : ctx.st.yard === s.id ? `<div class="centralBadge">${icon("cart", 15)} Freight yard: goods trains leave from here</div>`
       : ctx.st.central === s.id ? `<div class="centralBadge">${icon("star", 15)} Centralen: intercity trains arrive here</div>${(ctx.st.mode === "career" || ctx.st.mode === "free") ? yardOffer(s) : ""}`
       : (ctx.st.mode === "career" || ctx.st.mode === "free") ? `<div class="upgrade"><b>Make this your Centralen</b><ul><li>Intercity trains to other cities arrive and leave here</li><li>Pick a well-connected station: travellers ride your lines into town</li></ul><button class="btn" data-act="central" data-station="${s.id}" ${ctx.st.money < G.CENTRAL_COST ? "disabled" : ""}>${ctx.st.central ? "Move Centralen here" : "Make it Centralen"} · ${ctx.kr(G.CENTRAL_COST)}</button></div>${yardOffer(s)}` : ""}
+    ${perksHtml(s)}
     <div class="chartTitle">Platforms <span>${platforms.length}</span></div>
     <div class="platforms">${platforms.map((p) => { const len = G.platformLen(ctx.st, p), more = len < G.MAX_PLATFORM && G.platformTiles(ctx.st, p, len + 1).length > len; return `<div class="platform"><b>Platform ${p.platform ?? 1}</b>${twoLevels ? `<small class="lvl">${p.under ? "Underground" : p.high ? "Viaduct" : "Street level"}</small>` : ""}${lineChips(p.id)}<small class="plen" title="Vehicles up to ${(len + G.PLATFORM_SLACK).toFixed(1)} tiles long fit">${len} tile${len === 1 ? "" : "s"} long</small>${more ? `<button class="btn ghost small" data-act="lengthen" data-station="${p.id}" type="button" title="Room for longer trams and trains" ${ctx.st.money < G.PRICES.platform ? "disabled" : ""}>+1 tile · ${ctx.kr(G.PRICES.platform)}</button>` : ""}</div>`; }).join("")}</div>
     ${twoLevels ? `<div class="tip-note">${icon("route", 14)} On several levels: passengers change between them here, without going outside.</div>` : ""}
@@ -410,6 +412,13 @@ function regionHtml() {
     ${railHtml(central)}
     ${freightHtml()}
     ${airHtml(airport)}`;
+}
+/** Park and ride and a bike-share dock: what a station has, or the offer. */
+function perksHtml(s) {
+  if (s.portal || s.ferry || s.airport) return "";
+  return Object.entries(G.PERKS).map(([k, p]) => s[k]
+    ? `<div class="tip-note">${icon(k === "bikes" ? "bike" : "car", 14)} ${ctx.esc(p.name)}: ${ctx.esc(p.text)}</div>`
+    : `<div class="perkRow"><span>${icon(k === "bikes" ? "bike" : "car", 15)} <b>${ctx.esc(p.name)}</b><small>${ctx.esc(p.text)}</small></span><button class="btn small" data-act="perk" data-perk="${k}" data-station="${s.id}" type="button" ${ctx.st.money < p.cost ? "disabled" : ""}>Add · ${ctx.kr(p.cost)}</button></div>`).join("");
 }
 /** The offer to make a station the freight yard. */
 function yardOffer(s) {
@@ -622,6 +631,15 @@ ctx.$("tabBody").addEventListener("change", (e) => {
     renderPanel();
     return;
   }
+  const mu = e.target.closest("[data-museum]");
+  if (mu) {
+    ctx.checkpoint("museum line");
+    const r = G.setMuseum(ctx.st, Number(mu.dataset.museum), mu.checked);
+    play(r.ok ? "click" : "error");
+    if (!r.ok) ctx.flashHint(r.reason);
+    renderPanel();
+    return;
+  }
   const rt = e.target.closest("[data-rushheadway]");
   if (rt) {
     ctx.checkpoint("rush timetable");
@@ -807,6 +825,10 @@ ctx.$("tabBody").addEventListener("click", (e) => {
     ctx.checkpoint("sell train");
     const r = G.sellVehicle ? G.sellVehicle(ctx.st, Number(b.dataset.vehicle)) : { ok: false };
     if (r.ok) play("click"); else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); if (r.reason) ctx.flashHint(r.reason); }
+  } else if (act === "perk") {
+    ctx.checkpoint(G.PERKS[b.dataset.perk]?.name.toLowerCase() ?? "station extra");
+    const r = G.addPerk(ctx.st, Number(b.dataset.station), b.dataset.perk);
+    if (r.ok) { play("buy"); ctx.R.rebuildStations(); ctx.R.rebuildBuildings(); } else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
   } else if (act === "yard") {
     ctx.checkpoint("freight yard");
     const r = G.setYard(ctx.st, Number(b.dataset.station));

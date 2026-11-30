@@ -1524,6 +1524,40 @@ describe("strikes and ploughs", () => {
   });
 });
 
+describe("station extras, cycle highways, car-free shops and museum lines", () => {
+  test("a bike-share dock reaches further; park and ride puts more on the network; a cycle highway counts triple", () => {
+    const st: any = newGame();
+    st.money = 1e7;
+    const [a, b] = starter(st, 24, 46);
+    const { line } = createLine(st, [a.id, b.id]);
+    buyVehicle(st, line.id, "tram");
+    const r0 = G.reachOf(a);
+    expect(G.addPerk(st, a.id, "bikes").ok).toBe(true);
+    expect(G.reachOf(a)).toBe(r0 + 1);
+    expect(G.addPerk(st, a.id, "bikes").ok).toBe(false);
+    const transit = () => G.tripMatrix(st).filter((p: any) => p.a === a.d || p.b === a.d).reduce((x: number, p: any) => x + p.transit, 0);
+    const t0 = transit();
+    expect(G.addPerk(st, a.id, "parkRide").ok).toBe(true);
+    expect(transit()).toBeGreaterThanOrEqual(t0);
+    expect(setStreetRule(st, lPath(30, STREET_Y - 4, 34, STREET_Y - 4), "cycle").ok).toBe(true);
+    expect(st.streetRule[idx(32, STREET_Y - 4)]).toBe(4);
+  });
+  test("a car-free street draws new building like a boulevard; a museum line needs vintage cars", () => {
+    const st: any = newGame();
+    st.money = 1e7;
+    let lot = -1, street: number[] = [];
+    for (let x = 30; x < 50 && lot < 0; x++) if (st.zone[idx(x, STREET_Y + 1)] === ZONE.LOT && st.zone[idx(x, STREET_Y)] === ZONE.STREET) { lot = idx(x, STREET_Y + 1); street = [x, STREET_Y]; }
+    expect(G.lotAppeal(st, lot)).toBe(1);
+    expect(setStreetRule(st, [street], "carfree").ok).toBe(true);
+    expect(G.lotAppeal(st, lot)).toBeGreaterThan(1);
+    const [a, b] = starter(st, 24, 36);
+    const { line } = createLine(st, [a.id, b.id]);
+    buyVehicle(st, line.id, "tram"); // a modern tram
+    st.mode = "career"; st.era = 3;
+    expect(G.setMuseum(st, line.id, true).ok).toBe(false);
+  });
+});
+
 describe("old saves", () => {
   test("a save from before road types, high-speed track and real intercity trains loads and runs", () => {
     const st: any = newGame();

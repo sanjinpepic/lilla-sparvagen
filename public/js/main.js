@@ -288,7 +288,7 @@ let trafficMode = "lights"; // what the Traffic tool does: lights, priority, rou
 const SIGN_MODES = new Set(["zone30", "nothrough", "nosign"]);
 const TRAFFIC_COLORS = { zone30: "#f2a516", nothrough: "#d0021b", nosign: "#8a9aab" };
 const SUB_OF = { traffic: ["roads", "traffic"], track: ["transport", "train"], station: ["transport", "tram"], depot: ["transport", "tram"], tunnel: ["transport", "metro"], road: ["roads", "roads"], streets: ["roads", "rules"] };
-const STREET_COLORS = { lane: "#c2372b", carfree: "#d2a447", bike: "#3fa66b", normal: "#7d8790" };
+const STREET_COLORS = { lane: "#c2372b", carfree: "#d2a447", bike: "#3fa66b", cycle: "#2f7fd0", normal: "#7d8790" };
 const TOUCH = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
 const TOUCH_HINTS = { look: "Drag to move · two fingers to zoom and turn · tap a tram to ride along." };
 const TOOL_HINTS = {

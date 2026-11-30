@@ -42,6 +42,8 @@ export const INTERCHANGE = { draw: 1.15, patience: 1.15 };
 const INTER_LEVELS = STATION_LEVELS.map((l) => ({ ...l, draw: l.draw * INTERCHANGE.draw, patience: l.patience * INTERCHANGE.patience }));
 export const stationLevel = (s) => ((s?.modes?.length ?? 0) >= 2 ? INTER_LEVELS : STATION_LEVELS)[s?.tier ?? 0] ?? STATION_LEVELS[0];
 export const GRAND = STATION_LEVELS.length - 1;
+/** How far a station reaches: its level's radius, a tile more with a bike-share dock (people cycle the last bit). */
+export const reachOf = (s) => stationLevel(s).radius + (s?.bikes ? 1 : 0);
 export const DAY = 240; // seconds per in-game day (a game starts on Monday at 06:00)
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const DWELL = 2.2;
@@ -164,7 +166,7 @@ export function coverage(st) {
   for (const s of st.stations) {
     if (!onLine.has(s.id)) continue;
     const head = stationById(st, s.group ?? s.id) ?? s;
-    for (const i of catchmentTiles(s.x, s.y, stationLevel(head).radius)) {
+    for (const i of catchmentTiles(s.x, s.y, reachOf(head))) {
       if (seen[i] || st.grid[i] === "~") continue;
       seen[i] = 1;
       n[st.grid[i]] = (n[st.grid[i]] ?? 0) + 1;
@@ -832,6 +834,46 @@ export function grandLock(st, head) {
   return miss.length ? `A Grand Central needs trains, the metro, and trams or buses all calling here. Still missing: ${miss.join(", ")}.` : null;
 }
 /** Upgrade a station (all its platforms) to the next level. */
+// ---------------------------------------------------------------- station extras: park and ride, bike share
+export const PERKS = {
+  parkRide: { name: "Park and ride", cost: 8000, text: "A car park by the station: drivers from the district leave the car here and ride in (a quarter more of them take your network)." },
+  bikes: { name: "Bike-share dock", cost: 2500, text: "Rental bikes at the door: people cycle the last bit, so the station reaches a tile further." },
+};
+/**
+ * A museum line: a line whose vehicles are all from before 1950 can run as a museum line. At the
+ * weekend its stops draw day-trippers (a third more set off from them, and they're favourite
+ * places to go), and the old cars are part of the fun.
+ */
+export function canMuseum(st, l) {
+  const vs = st.vehicles.filter((v) => v.line === l.id);
+  if (!vs.length) return { ok: false, reason: "Put some vintage vehicles on it first." };
+  const old = vs.every((v) => (YEAR_OF[VEHICLES[v.type]?.base ?? v.type] ?? 1904) < 1950);
+  if (!old) return { ok: false, reason: "A museum line runs only vehicles from before 1950." };
+  if (st.mode === "career" && (st.era ?? 1) < 3) return { ok: false, reason: "Nobody misses the old cars yet: museum lines from 1968." };
+  return { ok: true };
+}
+export function setMuseum(st, lineId, on) {
+  const l = lineById(st, lineId);
+  if (!l) return { ok: false };
+  if (on) { const c = canMuseum(st, l); if (!c.ok) return c; }
+  l.museum = !!on;
+  if (on) emit(st, { type: "news", text: `Line ${l.number} becomes a museum line: polished brass, conductors in old uniforms, and day-trippers at the weekend.` });
+  return { ok: true };
+}
+const museumStops = (st) => { const out = new Set(); for (const l of st.lines) if (l.museum && !l.broken) for (const id of l.stations) out.add(groupOf(st, id)); return out; };
+export function addPerk(st, id, perk) {
+  const head = headOf(st, id), p = PERKS[perk];
+  if (!head || !p) return { ok: false, reason: "That station is gone." };
+  if (head.portal || head.ferry) return { ok: false, reason: "Not here." };
+  if (head[perk]) return { ok: false, reason: `${head.name} already has one.` };
+  if (st.money < p.cost) return { ok: false, reason: "Not enough money." };
+  st.money -= p.cost; st.spent += p.cost;
+  head[perk] = true;
+  updateCatchment(st, head);
+  st.roadCount = (st.roadCount ?? 0) + 1; // the trips are worked out again
+  emit(st, { type: "news", text: `${head.name} gets ${perk === "parkRide" ? "a park-and-ride car park" : "a bike-share dock"}.` });
+  return { ok: true };
+}
 export function upgradeStation(st, id) {
   const head = headOf(st, id);
   if (!head) return { ok: false, reason: "That station is gone." };
@@ -937,7 +979,7 @@ export function tileFun(st, i) {
 function updateCatchment(st, s) {
   if (s.portal) { s.res = s.jobs = s.fun = 0; return; } // the edge of the map: nobody lives at a portal
   let res = 0, jobs = 0, fun = 0;
-  for (const i of catchmentTiles(s.x, s.y, stationLevel(s).radius)) { res += tileRes(st, i); jobs += tileJobs(st, i); fun += tileFun(st, i); }
+  for (const i of catchmentTiles(s.x, s.y, reachOf(s))) { res += tileRes(st, i); jobs += tileJobs(st, i); fun += tileFun(st, i); }
   s.res = Math.round(res); // whole people (lots of homes or shops count in fractions)
   s.jobs = Math.round(jobs);
   s.fun = fun;
@@ -1594,7 +1636,7 @@ function pickWeighted(r, items, weight) {
 
 function grow(st, s, n) {
   const r = st.rand;
-  const tiles = catchmentTiles(s.x, s.y, stationLevel(s).radius);
+  const tiles = catchmentTiles(s.x, s.y, reachOf(s));
   for (let k = 0; k < n; k++) {
     const i = tiles[Math.floor(r() * tiles.length)];
     if (r() > 0.07 * lotAppeal(st, i)) continue; // a boulevard draws new building, a highway's noise keeps it away
@@ -1928,6 +1970,7 @@ export function step(st, dt) {
   const now = timeOf(st);
   const demand = demandAt(now.hour, now.weekend);
   const price = priceEffect(st.pricing, now.hour, now.weekend);
+  const museum = museumStops(st);
   const live = runHappenings(st, now);
   const weather = live.find((e) => e.slow);
   // the ploughs out (you paid for them): the snow slows things half as much
@@ -1954,14 +1997,14 @@ export function step(st, dt) {
     };
     // who sets off from here right now: commuters from homes, commuters from offices, day-trippers
     const flows = stationFlows(s, demand);
-    s.acc += flows.total * lvl.draw * price.demandMult * weatherBoost * eraDemand(st) * SEASONS[seasonOf(st)].demand * (oilCrisis(st) ? 1.15 : 1) * ((st.history?.boostUntil ?? 0) > st.t ? 1.2 : 1) * dt;
+    s.acc += flows.total * (now.weekend && museum.has(s.id) ? 1.33 : 1) * lvl.draw * price.demandMult * weatherBoost * eraDemand(st) * SEASONS[seasonOf(st)].demand * (oilCrisis(st) ? 1.15 : 1) * ((st.history?.boostUntil ?? 0) > st.t ? 1.2 : 1) * dt;
     while (s.acc >= 1) {
       s.acc -= 1;
       const x = r() * flows.total;
       const purpose = x < flows.hw ? "work" : x < flows.hw + flows.wh ? "home" : "fun";
       const base = purpose === "work" ? (q) => q.jobs + 2 : purpose === "home" ? (q) => q.res + 2 : (q) => (q.fun ?? 0) * 3 + q.jobs * 0.4 + q.res * 0.2 + 2;
       // trips that need changes are a bit less popular
-      const weight = (q) => base(q) / (1 + 0.7 * dests.get(q.id).changes);
+      const weight = (q) => (base(q) + (purpose === "fun" && museum.has(q.id) ? 8 : 0)) / (1 + 0.7 * dests.get(q.id).changes);
       board(pickWeighted(r, options, weight), purpose);
     }
     // intercity travellers: arriving at the terminal, and heading to it from everywhere else
@@ -2549,7 +2592,7 @@ export function problemReport(st) {
   for (const q of st.stations) {
     if (!onLine.has(q.id)) continue;
     const head = stationById(st, q.group ?? q.id) ?? q;
-    for (const i of catchmentTiles(q.x, q.y, stationLevel(head).radius)) covered[i] = 1;
+    for (const i of catchmentTiles(q.x, q.y, reachOf(head))) covered[i] = 1;
   }
   const res = {}, jobs = {}, lonely = {};
   for (let i = 0; i < W * H; i++) {
@@ -2759,7 +2802,7 @@ const REQUEST_EVERY = DAY * 4;
 /** Is this tile within reach of a station on a running line? */
 function servedTile(st, x, y) {
   const running = new Set(st.lines.filter((l) => !l.broken && st.vehicles.some((v) => v.line === l.id && !v.depot)).flatMap((l) => l.stations));
-  return st.stations.some((q) => running.has(q.id) && Math.max(Math.abs(q.x - x), Math.abs(q.y - y)) <= stationLevel(headOf(st, q.id) ?? q).radius);
+  return st.stations.some((q) => running.has(q.id) && Math.max(Math.abs(q.x - x), Math.abs(q.y - y)) <= reachOf(headOf(st, q.id) ?? q));
 }
 /** Is there a running line that stops in both districts? */
 function linked(st, a, b) {
@@ -3941,7 +3984,7 @@ export const isHighway = (st, i) => st.zone[i] === ZONE.STREET && st.roadType?.[
  * (0.3), a boulevard or a promenade draws them (1.6). The strongest neighbour decides; the noise wins.
  */
 export function lotAppeal(st, i) {
-  if (!st.roadType) return 1;
+  if (!st.roadType && !st.streetRule) return 1;
   const x = i % W, y = (i / W) | 0;
   let noisy = false, fine = false;
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -3949,8 +3992,8 @@ export function lotAppeal(st, i) {
     if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
     const j = idx(nx, ny);
     if (st.zone[j] !== ZONE.STREET) continue;
-    if (st.roadType[j] === 3) noisy = true;
-    else if (st.roadType[j] === 2 || st.roadType[j] === 4) fine = true;
+    if (st.roadType?.[j] === 3) noisy = true;
+    else if (st.roadType?.[j] === 2 || st.roadType?.[j] === 4 || st.streetRule?.[j] === 2) fine = true; // a boulevard, a promenade or a car-free street
   }
   return noisy ? 0.3 : fine ? 1.6 : 1;
 }
@@ -4267,7 +4310,7 @@ function stationsServing(st) {
     const s = stationById(st, g);
     if (!s) continue;
     const seen = new Set();
-    for (const i of catchmentTiles(s.x, s.y, stationLevel(s).radius)) {
+    for (const i of catchmentTiles(s.x, s.y, reachOf(s))) {
       const d = st.grid[i];
       if (d === "~" || seen.has(d)) continue;
       seen.add(d);
@@ -4283,6 +4326,7 @@ export function tripMatrix(st) {
   const own = Math.min(0.95, (st.mode === "career" ? CAR_OWNERSHIP[(st.era ?? 1) - 1] : 0.7) * (oilCrisis(st) ? 0.5 : 1) * (st.history?.carMult ?? 1));
   const hw = highwayPull(st);
   const relief = freightRelief(st);
+  const parkRide = new Set(st.stations.filter((q) => q.parkRide && isHead(q)).map((q) => q.d));
   const built = districtBuilt(st), bRes = (d) => built[d]?.res ?? 1, bJobs = (d) => built[d]?.jobs ?? 1;
   const pull = (d) => DISTRICTS[d].jobs * bJobs(d) + (DISTRICTS[d].kind === "park" ? 2 : 0) + 0.5;
   const allPull = ds.reduce((a, d) => a + pull(d), 0) || 1;
@@ -4290,7 +4334,7 @@ export function tripMatrix(st) {
   const era = st.mode === "career" ? st.era ?? 1 : 4;
   // bike lanes in a district make cycling there more popular
   const lanes = {}, calm = {};
-  if (st.streetRule) for (let i = 0; i < W * H; i++) if (st.streetRule[i] === 3) lanes[st.grid[i]] = (lanes[st.grid[i]] ?? 0) + 1;
+  if (st.streetRule) for (let i = 0; i < W * H; i++) if (st.streetRule[i] === 3 || st.streetRule[i] === 4) lanes[st.grid[i]] = (lanes[st.grid[i]] ?? 0) + (st.streetRule[i] === 4 ? 3 : 1); // a cycle highway counts three times
   // 30 zones count half a bike lane each: calm streets are nicer to cycle in
   if (st.streetSign) for (let i = 0; i < W * H; i++) if (st.streetSign[i] === 1) { lanes[st.grid[i]] = (lanes[st.grid[i]] ?? 0) + 0.5; calm[st.grid[i]] = (calm[st.grid[i]] ?? 0) + 1; }
   const pairs = [];
@@ -4309,7 +4353,7 @@ export function tripMatrix(st) {
     const wet = st.weather === "rain";
     const walk = Math.max(0.04, 0.45 - dist / 40) * (wet ? RAIN_WALK : 1);
     const bikeP = (wet ? RAIN_BIKES : 1) * Math.min(0.4, BIKE_SHARE[era - 1] * Math.max(0, 1 - dist / 40) * (1 + Math.min(1.5, ((lanes[a] ?? 0) + (lanes[b] ?? 0)) / 6)));
-    const transit = changes == null ? 0 : 0.88 * reach(cov[a]) * reach(cov[b]) * ([1, 0.78, 0.58][changes] ?? 0.5);
+    const transit = changes == null ? 0 : Math.min(0.95, 0.88 * reach(cov[a]) * reach(cov[b]) * ([1, 0.78, 0.58][changes] ?? 0.5) * (parkRide.has(a) || parkRide.has(b) ? 1.25 : 1));
     // and a district of 30 zones puts some people off driving there
     const calmed = 1 - Math.min(0.12, ((calm[a] ?? 0) + (calm[b] ?? 0)) / 160);
     const rest = trips * (1 - walk) * (1 - bikeP) * (1 - transit) * calmed;
@@ -4408,7 +4452,7 @@ export function rushFactor(st) {
 export function trafficLevels(st) {
   const t = trafficNow(st);
   const rush = rushFactor(st);
-  return { flow: t.flow, rush, at: t.at, bike: (i) => Math.min(1, (t.bikeFlow[i] / (t.bikeFlow[i] + BIKE_CAP)) * rush * (st.streetRule?.[i] === 3 ? 1.5 : 1)), level: (i) => Math.min(1, (t.flow[i] / (t.flow[i] + capAt(st, i))) * rush * (st.streetRule?.[i] === 1 ? 1.4 : 1)) };
+  return { flow: t.flow, rush, at: t.at, bike: (i) => Math.min(1, (t.bikeFlow[i] / (t.bikeFlow[i] + BIKE_CAP)) * rush * (st.streetRule?.[i] === 4 ? 2.2 : st.streetRule?.[i] === 3 ? 1.5 : 1)), level: (i) => Math.min(1, (t.flow[i] / (t.flow[i] + capAt(st, i))) * rush * (st.streetRule?.[i] === 1 ? 1.4 : 1)) };
 }
 /** The trips that still need a car, worst first: what to connect next. */
 export function carTrips(st, n = 6) {
@@ -4441,6 +4485,7 @@ export const STREET_RULES = [
   { id: "lane", name: "Bus and tram lane", cost: 150 },
   { id: "carfree", name: "Car-free street", cost: 300 },
   { id: "bike", name: "Bike lane", cost: 120 },
+  { id: "cycle", name: "Cycle highway", cost: 400 },
 ];
 export const streetRuleAt = (st, x, y) => STREET_RULES[st.streetRule?.[idx(x, y)] ?? 0];
 export function planStreetRule(st, tiles, rule) {
@@ -4598,7 +4643,7 @@ function stationNear(st, x, y, groups) {
     const s = stationById(st, g);
     if (!s) continue;
     const d = Math.max(Math.abs(s.x - x), Math.abs(s.y - y));
-    if (d <= stationLevel(s).radius && d < bd) { best = g; bd = d; }
+    if (d <= reachOf(s) && d < bd) { best = g; bd = d; }
   }
   return best;
 }
