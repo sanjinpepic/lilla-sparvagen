@@ -3,6 +3,7 @@ import * as G from "./world.js";
 import { play } from "./audio.js";
 import { DISTRICTS } from "./map.js";
 import { tr } from "./i18n.js";
+import { icon } from "./icons.js";
 
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
 export function createExtras(ctx) {
@@ -119,14 +120,14 @@ function showUnit(u) {
     card.setAttribute("aria-label", "Who's that");
     document.body.appendChild(card);
   }
-  const icon = { car: "🚗", goods: "📦", bike: "🚲", rider: "🧍" }[u.kind];
+  const glyph = icon({ car: "car", goods: "cart", bike: "bike", rider: "walk" }[u.kind] ?? "people", 20);
   const dName = (d) => ctx.esc(DISTRICTS[d]?.name ?? d);
   const fix = u.kind === "car" && t.why ? `<p class="unitFix">To win ${ctx.esc(t.name)} over: ${ctx.esc(t.why.startsWith("no stop near home") ? `a stop near home in ${DISTRICTS[t.a].name}` : t.why.startsWith("no stop near") ? `a stop near where they're going in ${DISTRICTS[t.b].name}` : `a line from ${DISTRICTS[t.a].name} to ${DISTRICTS[t.b].name}`)}.</p>` : "";
-  card.innerHTML = `<button class="unitX" type="button" aria-label="Close">×</button>
-    <div class="unitHead"><span class="unitIcon">${icon}</span><b>${ctx.esc(t.title)}</b></div>
-    <div class="unitRoute"><span><small>Home</small>${dName(t.a)}</span><i aria-hidden="true">→</i><span><small>${u.kind === "goods" ? "To" : "Going to"}</small>${dName(t.b)}</span></div>
+  card.innerHTML = `<button class="unitX" type="button" aria-label="Close">${icon("close", 16)}</button>
+    <div class="unitHead"><span class="unitIcon">${glyph}</span><b>${ctx.esc(t.title)}</b></div>
+    <div class="unitRoute"><span><small>${u.kind === "goods" ? "From" : "Lives in"}</small>${dName(t.a)}</span><i aria-hidden="true">→</i><span><small>${u.kind === "goods" ? "To" : "Going to"}</small>${dName(t.b)}</span></div>
     <p>${ctx.esc(t.text)}</p>${fix}
-    <div class="unitBtns"><button type="button" data-u="show">Show the trip</button><button type="button" data-u="close">Close</button></div>`;
+    <div class="unitBtns"><button class="btn dark" type="button" data-u="show">${icon("route", 15)} Show the trip</button><button class="btn ghost" type="button" data-u="close">Close</button></div>`;
   card.hidden = false;
   card.querySelector(".unitX").onclick = closeUnit;
   card.querySelector('[data-u="close"]').onclick = closeUnit;

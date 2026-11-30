@@ -195,6 +195,12 @@ const SV = {
   "Full up: the vehicles queue nose to tail and none bigger are on sale yet. Give part of the route its own track as a second line.": "Fullt: fordonen köar tätt och större finns inte att köpa än. Ge en del av sträckan eget spår som en andra linje.",
   "Not enough money for the rest.": "Pengarna räcker inte till resten.",
   "Nothing to swap: they're already the biggest you can buy.": "Inget att byta: de är redan de största du kan köpa.",
+  "Passengers": "Resenärer", "Money": "Pengar", "Council grant": "Bidrag från kommunen", "This week": "Den här veckan", "Weeks": "Veckor",
+  "Best line": "Bästa linjen", "Most give-ups at": "Flest som gav upp vid", "trips": "resor", "breakdown": "haveri", "breakdowns": "haverier",
+  "You turned a quiet archipelago into a ding-dinging transit empire.": "Du förvandlade en stilla skärgård till ett plingande trafikimperium.",
+  "The city has commissioned a statue of you. It is, unfortunately, of a seagull.": "Staden har beställt en staty av dig. Den föreställer tyvärr en mås.",
+  "Rewards and refunds": "Belöningar och återbetalningar", "Other costs": "Övriga kostnader", "Aboard": "Ombord", "Next stop": "Nästa hållplats", "At the stop": "Vid hållplatsen", "Map": "Karta", "Cab": "Hytt", "Seat": "Plats", "View": "Vy",
+  "Stop following (Esc)": "Sluta följa (Esc)", "Show the trip": "Visa resan", "Lives in": "Bor i", "From": "Från", "Going to": "Ska till", "To": "Till",
 };
 // phrases with numbers or names in them
 const SV_PATTERNS = [
@@ -218,6 +224,8 @@ const SV_PATTERNS = [
   [/^(\d+) of (\d+) get there without a car$/, "$1 av $2 tar sig fram utan bil"],
   [/^from (.+)$/, "från $1"],
   [/^Line (\d+)$/, "Linje $1"],
+  [/^(\d+) (breakdowns?)$/, (_m, n, w) => `${n} ${w === "breakdown" ? "haveri" : "haverier"}`],
+  [/^(.+) · (\d+) km\/h$/, "$1 · $2 km/h"],
   [/^Upgrade · (.+)$/, "Bygg ut · $1"],
   [/^Swap (\d+) · (.+)$/, "Byt $1 · $2"],
   [/^Swap · (.+)$/, "Byt · $1"],

@@ -1160,3 +1160,53 @@ h2.withIcon { display: flex; align-items: center; gap: 8px; }
 .lpAdvice > .ic { color: var(--signal); flex: none; }
 .lpAdvice span { flex: 1; min-width: 0; }
 .lpAdvice .btn { flex: none; white-space: nowrap; }
+
+/* the week report: passengers on the left, the money as a ledger that adds up on the right */
+.wkCols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 10px 0 8px; }
+.wkCols h4 { margin: 0 0 6px; font: 700 11.5px var(--font-sign); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.wkCols .wkGrid { grid-template-columns: repeat(2, 1fr); margin: 0 0 8px; }
+.wkCols .wk small { font: 700 11px var(--font-sign); letter-spacing: 0.05em; text-transform: uppercase; }
+.wkCols .wkLines { flex-direction: column; gap: 4px; margin: 0; }
+.ledger { margin: 0; display: grid; grid-template-columns: 1fr auto; font-size: 13.5px; }
+.ledger dt, .ledger dd { margin: 0; padding: 5px 0; border-top: 1px solid #efe6d1; }
+.ledger dt:first-of-type, .ledger dd:first-of-type { border-top: 0; }
+.ledger dt { font-weight: 700; color: var(--ink, #1d2329); }
+.ledger dd { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ledger dd.in { color: var(--good); }
+.ledger dd.none { color: var(--muted); font-weight: 600; }
+.ledger .total { border-top: 2px solid var(--navy); padding-top: 6px; font: 400 17px var(--font-display); color: var(--navy); }
+.ledger dd.total.up { color: var(--good); } .ledger dd.total.down { color: var(--bad); }
+@media (max-width: 700px) { .wkCols { grid-template-columns: 1fr; } }
+.statTiles.four { grid-template-columns: repeat(4, 1fr); margin: 10px 0; }
+@media (max-width: 700px) { .statTiles.four { grid-template-columns: repeat(2, 1fr); } }
+
+/* riding along: line, vehicle, how full, where next, and a three-way view switch */
+.followBar { gap: 12px; min-width: 0; max-width: calc(100vw - 24px); }
+.fbMain { min-width: 0; }
+.fbLoad, .fbNext { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.fbLoad { width: 84px; }
+.fbLoad small, .fbNext small { font: 700 10.5px var(--font-sign); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.fbLoad b { font: 700 13px var(--font-body); font-variant-numeric: tabular-nums; color: var(--navy); }
+.fbLoad .meter { height: 5px; margin-top: 3px; }
+.fbNext { flex: 1 1 130px; min-width: 100px; max-width: 180px; }
+.fbNext b { font: 700 13.5px var(--font-body); color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fbView { display: flex; padding: 2px; border-radius: 10px; background: var(--cream-2); border: 1px solid var(--line); }
+.fbView button { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; border-radius: 8px; padding: 5px 9px; font: 800 13px var(--font-body); color: var(--navy); cursor: pointer; white-space: nowrap; }
+.fbView button.on { background: var(--navy); color: var(--cream); }
+.fbView button:not(.on):hover { background: rgb(22 50 79 / 0.08); }
+.fbView button:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; }
+.fbView kbd { font-size: 10px; padding: 0 4px; border-radius: 4px; background: rgb(22 50 79 / 0.1); margin-left: 2px; }
+.fbView button.on kbd { background: rgb(255 255 255 / 0.2); }
+@media (max-width: 700px) { .fbLoad { display: none; } .fbView kbd { display: none; } }
+
+/* the "who's that" card: icons, and the same buttons as everywhere else */
+.unitIcon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--cream-2); color: var(--navy); flex: none; }
+.unitX { display: grid; place-items: center; }
+.unitBtns .btn { border-radius: 10px; }
+.unitBtns button[data-u="close"] { background: transparent; }
+
+/* nothing bobs for people who'd rather it didn't */
+@media (prefers-reduced-motion: reduce) { .evMark.live { animation: none; } }
+.wkCols .wkLines > div { display: block; line-height: 1.4; }
+.wkCols .wkLines .ic { vertical-align: -3px; margin-right: 3px; }
+.wkCols .wkLines .chip { vertical-align: 1px; margin: 0 2px; }

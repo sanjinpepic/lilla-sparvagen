@@ -921,13 +921,15 @@ function updateFollowHud() {
   const next = nextStopOf(v, l);
   const kmh = Math.round((v.speed ?? 0) * 38);
   const atStop = (v.dwell ?? 0) > 0 && kmh < 2;
-  const nextText = next ? `${atStop ? "At" : "Next"}: ${esc(next.name)}` : "";
+  const full = Math.min(1, v.load.length / m.cap);
+  const view = f.cab ? f.mode : "map";
+  const seg = (id, ic, label, key) => `<button class="${view === id ? "on" : ""}" data-fact="${id}" type="button" aria-pressed="${view === id}">${icon(ic, 15)} ${label}${key ? `<kbd>${key}</kbd>` : ""}</button>`;
   const html = `<span class="chip" style="background:${l?.color}">${l?.number ?? "?"}</span>
-    <div class="fbMain"><b>${esc(m.name)}</b><small>${esc(m.city)} · ${v.load.length}/${m.cap} aboard · ${kmh} km/h</small></div>
-    <div class="fbNext">${nextText}</div>
-    <button class="btn ${f.mode === "cab" ? "" : "dark"}" data-fact="cab" type="button">${f.mode === "cab" ? icon("map", 17) + " Map view" : icon("camera", 17) + " Cab"} <kbd>C</kbd></button>
-    <button class="btn ${f.mode === "seat" ? "" : "dark"}" data-fact="seat" type="button">${f.mode === "seat" ? icon("map", 17) + " Map view" : icon("people", 17) + " Seat"} <kbd>V</kbd></button>
-    <button class="btn ghost" data-fact="stop" type="button" title="Stop following (Esc)">✕</button>`;
+    <div class="fbMain"><b>${esc(m.name)}</b><small>${esc(m.city)} · ${kmh} km/h</small></div>
+    <div class="fbLoad"><small>Aboard</small><b>${v.load.length}/${m.cap}</b><span class="meter${full > 0.9 ? " hot" : full > 0.7 ? " warm" : ""}"><i style="width:${Math.round(full * 100)}%"></i></span></div>
+    ${next ? `<div class="fbNext"><small>${atStop ? "At the stop" : "Next stop"}</small><b>${esc(next.name)}</b></div>` : ""}
+    <div class="fbView" role="group" aria-label="View">${seg("map", "map", "Map")}${seg("cab", "camera", "Cab", "C")}${seg("seat", "people", "Seat", "V")}</div>
+    <button class="btn ghost iconBtn" data-fact="stop" type="button" title="Stop following (Esc)" aria-label="Stop following">${icon("close", 16)}</button>`;
   const bar = $("followBar");
   if (bar._html !== html) { bar.innerHTML = html; bar._html = html; }
   if (f.cab) {
@@ -944,7 +946,10 @@ function updateFollowHud() {
 $("followBar").addEventListener("click", (e) => {
   const b = e.target.closest("[data-fact]");
   if (!b) return;
-  if (b.dataset.fact === "cab" || b.dataset.fact === "seat") toggleCab(b.dataset.fact); else stopFollow();
+  const f = R.following, fact = b.dataset.fact;
+  if (fact === "map") { if (f?.cab) toggleCab(f.mode); }
+  else if (fact === "cab" || fact === "seat") { if (!(f?.cab && f.mode === fact)) toggleCab(fact); }
+  else stopFollow();
 });
 
 // ---------------------------------------------------------------- problems: see what's wrong, fly to it
@@ -1389,26 +1394,39 @@ function weekCard(r) {
   if (!$("overlay").hidden) { setTimeout(() => weekCard(r), 1500); return; } // wait for any open card
   play(r.grade <= "B" ? "goal" : "ding");
   const stat = (label, value, cls = "") => `<div class="wk${cls ? " " + cls : ""}"><small>${label}</small><b>${value}</b></div>`;
+  // money in and out, one line each, then the week's total under a rule
+  // whatever else moved the bank (rewards, event bonuses, refunds), so the lines add up to the total
+  const other = Math.round(r.profit - (r.fares + (r.grant ?? 0) - r.running - (r.built ?? 0) - (r.upkeep ?? 0)));
+  const entry = (label, n, sign) => `<dt>${label}</dt><dd class="${n ? (sign > 0 ? "in" : "out") : "none"}">${n ? `${sign > 0 ? "+" : "−"}${kr(n)}` : "–"}</dd>`;
   const verdicts = r.verdict.map((v) => `<div class="verdict ${v.kind}">${icon(v.kind === "closed" || v.kind === "sold" ? "bank" : v.kind === "warning" ? "alert" : "coin", 18)} <span>${esc(v.text)}</span></div>`).join("");
   const history = (st.weeks ?? []).map((w) => `<span class="g${w.grade}" title="Week ${w.week}: ${Math.round(w.happy * 100)}% happy">${w.grade}</span>`).join("");
   showCard(`<div class="weekHead"><h2>Week ${r.week} report</h2><span class="gradeBig g${r.grade}">${r.grade}</span></div>
     <p class="muted">${r.grade === "A" ? `${G.CITY.name} loves its trams. Lagom perfect.` : r.grade === "B" ? "A good week. A few grumbles at the platforms." : r.grade === "C" ? "It worked, mostly. People noticed the waits." : r.grade === "D" ? "Long queues and short tempers." : "A rough week. The council is not amused."}</p>
-    <div class="wkGrid">
-      ${stat("Riders", r.riders.toLocaleString("sv-SE"))}
-      ${stat("Happy", Math.round(r.happy * 100) + "%", r.happy >= 0.78 ? "up" : r.happy < G.BAD_WEEK ? "down" : "")}
-      ${stat("Gave up", r.lost.toLocaleString("sv-SE"), r.lost ? "down" : "")}
-      ${r.carFree != null ? stat("Without a car", Math.round(r.carFree * 100) + "%", r.carFreeWas != null ? (r.carFree > r.carFreeWas + 0.005 ? "up" : r.carFree < r.carFreeWas - 0.005 ? "down" : "") : "") : ""}
-      ${stat("Fares", kr(r.fares))}
-      ${stat("Running costs", "−" + kr(r.running))}
-      ${stat("Built", r.built ? "−" + kr(r.built) : "—")}
-      ${stat("Upkeep", r.upkeep ? "−" + kr(r.upkeep) : "—")}
-      ${stat("Breakdowns", (r.breakdowns ?? 0).toString(), r.breakdowns ? "down" : "")}
-      ${stat("Council grant", r.grant ? "+" + kr(r.grant) : "0 kr", r.grant ? "up" : "")}
-      ${stat("This week", signedKr(r.profit) + " kr", r.profit >= 0 ? "up" : "down")}
-    </div>
-    <div class="wkLines">
-      ${r.best ? `<div>${icon("star", 16)} Best line: <span class="chip" style="background:${r.best.color}">${r.best.number}</span> ${r.best.trips.toLocaleString("sv-SE")} trips</div>` : ""}
-      ${r.worst ? `<div>${icon("frown", 16)} Most give-ups: <b>${esc(r.worst.name)}</b> (${r.worst.lost})</div>` : ""}
+    <div class="wkCols">
+      <section><h4>Passengers</h4>
+        <div class="wkGrid">
+          ${stat("Riders", r.riders.toLocaleString("sv-SE"))}
+          ${stat("Happy", Math.round(r.happy * 100) + "%", r.happy >= 0.78 ? "up" : r.happy < G.BAD_WEEK ? "down" : "")}
+          ${stat("Gave up", r.lost.toLocaleString("sv-SE"), r.lost ? "down" : "")}
+          ${r.carFree != null ? stat("Without a car", Math.round(r.carFree * 100) + "%", r.carFreeWas != null ? (r.carFree > r.carFreeWas + 0.005 ? "up" : r.carFree < r.carFreeWas - 0.005 ? "down" : "") : "") : stat("Breakdowns", String(r.breakdowns ?? 0), r.breakdowns ? "down" : "")}
+        </div>
+        <div class="wkLines">
+          ${r.best ? `<div>${icon("star", 16)} Best line <span class="chip" style="background:${r.best.color}">${r.best.number}</span> ${r.best.trips.toLocaleString("sv-SE")} trips</div>` : ""}
+          ${r.worst ? `<div>${icon("frown", 16)} Most give-ups at <b>${esc(r.worst.name)}</b> (${r.worst.lost})</div>` : ""}
+          ${r.carFree != null && r.breakdowns ? `<div>${icon("wrench", 16)} ${r.breakdowns} ${r.breakdowns === 1 ? "breakdown" : "breakdowns"}</div>` : ""}
+        </div>
+      </section>
+      <section><h4>Money</h4>
+        <dl class="ledger">
+          ${entry("Fares", r.fares, 1)}
+          ${entry("Council grant", r.grant, 1)}
+          ${entry("Running costs", r.running, -1)}
+          ${entry("Built", r.built, -1)}
+          ${entry("Upkeep", r.upkeep, -1)}
+          ${other ? entry(other > 0 ? "Rewards and refunds" : "Other costs", Math.abs(other), other > 0 ? 1 : -1) : ""}
+          <dt class="total">This week</dt><dd class="total ${r.profit >= 0 ? "up" : "down"}">${signedKr(r.profit)} kr</dd>
+        </dl>
+      </section>
     </div>
     ${verdicts}
     ${r.tip ? `<div class="tip-note">Next week: <b>${esc(r.tip.text)}</b>. ${esc(r.tip.fix)}.</div>` : ""}
@@ -1420,7 +1438,10 @@ function weekCard(r) {
 
 function winCard() {
   play("goal");
-  showCard(`<h2 class="withIcon">${pic("👑", 24)} Spårvägskung!</h2><p>You turned a quiet archipelago into a ding-dinging transit empire: ${st.delivered.toLocaleString("sv-SE")} riders, ${st.lines.length} lines, ${st.vehicles.length} vehicles.</p><p class="muted">The city has commissioned a statue of you. It is, unfortunately, of a seagull.</p>`, [
+  const tile = (k, v) => `<div><small>${k}</small><b>${v}</b></div>`;
+  showCard(`<h2 class="withIcon">${icon("trophy", 24)} Spårvägskung!</h2><p>You turned a quiet archipelago into a ding-dinging transit empire.</p>
+    <div class="statTiles four">${tile("Riders", st.delivered.toLocaleString("sv-SE"))}${tile("Lines", st.lines.length)}${tile("Vehicles", st.vehicles.length)}${tile("Weeks", st.weeks?.length ?? 0)}</div>
+    <p class="muted">The city has commissioned a statue of you. It is, unfortunately, of a seagull.</p>`, [
     { label: "Keep playing", cls: "dark", do: () => {} },
   ], () => {});
 }
