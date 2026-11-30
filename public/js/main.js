@@ -2,7 +2,7 @@
 import * as G from "./world.js";
 import { createRenderer } from "./render.js";
 import { play, unlock, isMuted, getVolume, setVolume, getMusicVolume, setMusicVolume, setMusicMood, setMusicScene, setTraffic, setTrafficVolume, setMusicEra, announce, setAnnouncements, setSoundscape, setCityVolume } from "./audio.js";
-import { DISTRICTS, W, H } from "./map.js";
+import { DISTRICTS, W, H, ZONE } from "./map.js";
 import { MODELS, MODEL, KIND_LABEL, isLocal } from "./fleet.js";
 import { tr, setLang, getLang, TUTORIAL_SV } from "./i18n.js";
 import { vehicleSvg } from "./vehicleArt.js";
@@ -439,6 +439,21 @@ function buildRoadMode(tiles) {
   return { ...road, cost: road.cost + track.cost };
 }
 
+/** A street's facts in the hint bar: its kind, the traffic on it, and what it does to its neighbours. */
+function roadInfo(tile) {
+  const i = G.idx(tile.x, tile.y), T = G.roadTypeAt(st, i), tl = G.trafficLevels(st);
+  const cars = Math.round(tl.flow[i] ?? 0), busy = Math.round(tl.level(i) * 100);
+  const ARROW = { [G.N]: "↑", [G.S]: "↓", [G.E]: "→", [G.WEST]: "←" };
+  const rule = G.streetRuleAt(st, tile.x, tile.y);
+  const effect = { highway: "Houses beside it hardly grow (the noise), and more people drive.", boulevard: "Houses along it grow faster.", promenade: "Houses and shops along it grow faster, and people come for a stroll.", oneway: "Cars only go the way it runs; cyclists both ways.", street: "" }[T.id];
+  const h = $("hint");
+  h.innerHTML = `<b>${esc(tr(T.name))}${T.id === "oneway" ? ` ${ARROW[st.roadDir?.[i]] ?? ""}` : ""}${rule && rule.id !== "normal" ? ` · ${esc(tr(rule.name))}` : ""}</b><br><small>${esc(tr(`${cars.toLocaleString("sv-SE")} car trips a day · ${busy}% busy right now`))}${effect ? ` · ${esc(tr(effect))}` : ""} ${esc(tr("Rebuild it from the Roads menu."))}</small>`;
+  h.hidden = false;
+  clearTimeout(showHint.t);
+  showHint.t = setTimeout(() => showHint(), 6000);
+  play("click");
+}
+
 function flashHint(text) {
   const h = $("hint");
   h.textContent = text;
@@ -769,6 +784,7 @@ canvas.addEventListener("pointerup", (e) => {
     const s = G.stationAt(st, tile.x, tile.y);
     selected = s ? G.groupOf(st, s.id) : null;
     if (s) { setTab("info"); play("click"); }
+    else if (st.zone[G.idx(tile.x, tile.y)] === ZONE.STREET) roadInfo(tile); // a street: what kind, how busy, what it does
     syncLabels(true);
     renderPanel();
   }

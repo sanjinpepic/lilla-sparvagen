@@ -164,6 +164,8 @@ export function createStreetControl(ctx) {
         if (!street(x, y) || stationAt(ctx.st, x, y) || ctl[i] || isStreetJunction(ctx.st, i)) continue;
         const [wx, wz] = toWorld(x, y);
         stripes(wx, wz, h, ctx.st.track[i] & HAS ? 0.03 : 0.003);
+        // the kerb drops where the zebra meets each sidewalk: a ramp down to the road (and a buggy goes over it)
+        for (const sg of [-1, 1]) p.add(new THREE.BoxGeometry(h ? 0.24 : 0.1, 0.006, h ? 0.1 : 0.24), "#c9c3b6", { x: wx + (h ? 0 : sg * 0.455), y: LAND_TOP + 0.011, z: wz + (h ? sg * 0.455 : 0), ...(h ? { rx: sg * 0.12 } : { rz: -sg * 0.12 }) });
         zebraAt.set(i, { h });
         break;
       }

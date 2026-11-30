@@ -194,6 +194,17 @@ export function createGround(ctx) {
       const along = h; // the road runs east–west here
       const box = (lx, lz, len, wid, col, y = Y, hgt = 0.004) => p.add(new THREE.BoxGeometry(along ? len : wid, hgt, along ? wid : len), col, { x: t.wx + (along ? lx : lz), y: y + hgt / 2 - 0.002, z: t.wz + (along ? lz : lx) });
       any = true;
+      // a boulevard's middle strip: it stops short of a junction (or the street's end) in a rounded nose
+      const stripEnds = () => {
+        const [ax, ay, bx, by] = along ? [x - 1, y, x + 1, y] : [x, y - 1, x, y + 1];
+        const same = (xx, yy) => { if (!isStreet(xx, yy)) return false; const j = idx(xx, yy); if (st.roadType[j] !== type) return false; const h2 = isStreet(xx - 1, yy) || isStreet(xx + 1, yy), v2 = isStreet(xx, yy - 1) || isStreet(xx, yy + 1); return h2 !== v2; };
+        return [same(ax, ay) ? 0 : 1, same(bx, by) ? 0 : 1]; // 1: the strip ends towards that side
+      };
+      const strip = (w, col, hgt) => {
+        const [ea, eb] = stripEnds(), cut = 0.14, a = -0.5 + ea * cut, b = 0.5 - eb * cut;
+        box((a + b) / 2, 0, b - a, w, col, LAND_TOP, hgt);
+        for (const [e, end] of [[ea, a], [eb, b]]) if (e) p.add(new THREE.CylinderGeometry(w / 2, w / 2, hgt, 12), col, { x: t.wx + (along ? end : 0), y: LAND_TOP + hgt / 2 - 0.002, z: t.wz + (along ? 0 : end) });
+      };
       if (type === 3) {
         p.add(new THREE.BoxGeometry(1, 0.003, 1), "#5b6064", { x: t.wx, y: LAND_TOP + 0.0005, z: t.wz }); // darker, newer asphalt
         if (!straight) continue;
@@ -208,16 +219,16 @@ export function createGround(ctx) {
         if (!straight) continue;
         for (const sg of [-1, 1]) for (const o of [-0.25, 0.25]) box(o, sg * 0.255, 0.2, 0.016, "#f4f2ea"); // lane dashes
         if (st.track[t.i] & HAS) { box(0, 0, 1, 0.05, "#d0cabd", LAND_TOP, 0.012); continue; } // track down the middle: just a low divide
-        box(0, 0, 1, 0.13, "#b8b2a6", LAND_TOP, 0.016); // the kerbed strip
-        box(0, 0, 1, 0.11, "#7cb862", LAND_TOP, 0.018); // its grass
+        strip(0.13, "#b8b2a6", 0.016); // the kerbed strip
+        strip(0.11, "#7cb862", 0.018); // its grass
       } else if (type === 4) {
         // the promenade: a wide paved walk down the middle, kerbed, its slabs in a light granite
         if (!straight) continue;
         for (const sg of [-1, 1]) for (const o of [-0.25, 0.25]) box(o, sg * 0.275, 0.2, 0.016, "#f4f2ea"); // lane dashes
         if (st.track[t.i] & HAS) { box(0, 0, 1, 0.05, "#d0cabd", LAND_TOP, 0.012); continue; }
-        box(0, 0, 1, 0.17, "#b8b2a6", LAND_TOP, 0.016); // the kerbs
-        box(0, 0, 1, 0.15, "#ddd5c4", LAND_TOP, 0.018); // the walk
-        for (const o of [-0.4, -0.2, 0, 0.2, 0.4]) box(o, 0, 0.006, 0.15, "#cbc2b0", LAND_TOP, 0.0185); // slab joints
+        strip(0.17, "#b8b2a6", 0.016); // the kerbs
+        strip(0.15, "#ddd5c4", 0.018); // the walk
+        for (const o of [-0.2, 0, 0.2]) box(o, 0, 0.006, 0.15, "#cbc2b0", LAND_TOP, 0.0185); // slab joints (clear of the noses)
       } else if (type === 1) {
         const dir = st.roadDir[t.i];
         if (!straight || st.track[t.i] & HAS) continue;
