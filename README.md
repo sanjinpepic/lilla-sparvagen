@@ -37,7 +37,7 @@ Press **P** (or the ⚠ button, which shows how many serious problems there are)
 - **Missing links:** glowing arcs show busy trips between districts that no line connects.
 - **Vehicles:** red markers float over full ones, and smoke rises from broken-down ones.
 - **To-do list:** a short list ranks the worst problems. Click one to fly there.
-- **One-click fixes:** a packed line or an overflowing station says how many vehicles it needs ("Add 2 to line 3"), and a **Buy** button beside it buys them, the same kind the line already runs.
+- **One-click fixes:** a packed line or an overflowing station says how many vehicles it needs ("Add 2 to line 3"), and a **Buy** button beside it buys them, the same kind the line already runs. When the line is already full up (see below), the button is **Swap** (bigger vehicles) or **Upgrade** (the crowded stop) instead, and roadworks on one of your lines get a **Hurry** button.
 
 ## Weeks and the council (Grow Stockholm)
 
@@ -229,7 +229,8 @@ Each step lights up the button to use and moves on by itself once you've done it
 
 ## Settings and saves
 
-- **Share as a link** (menu, Esc): the whole city goes into the link itself (nothing is uploaded), and the link is copied for you. Whoever opens it gets a copy to look around or keep playing. A small city makes a link of about 20 KB; waiting crowds and riders on board are left out to keep it short.
+- **Share as a link** (menu, Esc): the whole city goes into the link itself (nothing is uploaded), and the link is copied for you. Whoever opens it gets a copy to look around or keep playing. A small city makes a link of about 20 KB and a big one about 40 KB; waiting crowds and riders on board are left out to keep it short.
+- **Save size:** a save keeps every waiting passenger and rider on board, packed as short lists of numbers, so even a big city (thousands of passengers) stays under half a megabyte. Saves from before still load.
 - **Save to a file** (menu, Esc) and **Load a city from a file** (main menu): back up a city or send it to a friend. A city from a file or a link goes into an empty slot, or asks before replacing one of yours.
 - **Photo mode** (`K`, or the menu): the interface steps aside. Frame your shot, set the light to any hour, blur the edges for a miniature tilt-shift look (*Miniature* and *Focus*), freeze the moment, and **Save picture**. `Esc` or *Done* to go back.
 - **Achievements** (menu, or the main menu): twelve to unlock across all your games, from Första linjen and Lagom perfect to Kept the trams, Car-free old town, Cykelstaden and Sverige runt.
@@ -358,7 +359,14 @@ Every lot is **homes** or **shops and offices**. A homes lot has lots of homes a
 
 **Lights after dark:** trams, trains and buses have headlights and red tail lights and throw a pool of light on the road ahead (in the tunnels too); cars have headlights and tail lights.
 
-**When a line is full up:** if a line's vehicles spend much of their time queueing nose to tail, the problems list stops offering to buy more and says so (sell one or two, set a timetable, or give part of the route its own track). A junction that keeps vehicles waiting names the lines squeezing through it and the station it's by.
+**When a line is full up:** if a line's vehicles spend much of their time queueing nose to tail, more of them won't help, and the game stops offering to buy more. Instead:
+- **Swap for bigger ones:** when a roomier vehicle of the same kind is on sale (at least a fifth bigger), the problems list and the line's page offer to swap the small ones for it, right where they stand, passengers and all. The old ones go back at half price.
+- **Upgrade the stop:** a crowded station on a full-up line offers its upgrade instead of more vehicles: people board faster, so vehicles spend less time at the platform and the queue behind them shrinks.
+- **Its own track:** when there's nothing bigger yet (1904's trams are all small), the advice is to give part of the route its own track as a second line.
+
+A junction that keeps vehicles waiting names the lines squeezing through it and the station it's by.
+
+**Roadworks:** some mornings the city digs up a stretch of busy street for a day, often one your trams or buses run along. Up go stripy barriers, orange cones and a warning sign; a little yellow digger digs while the crew hops about. Cars turn round before the cones, and your vehicles crawl past at about a third of their speed until the next morning. The paper and a toast tell you where. In the problems list, **Hurry** pays the crew 2 500 kr (and a box of cinnamon buns) to finish within the hour. When they're done the whole lot vanishes in a POOF of confetti. No roadworks in the first week of a career, in challenges or during the tutorial.
 
 ## A growing Stockholm
 
@@ -417,7 +425,7 @@ You can see it all on the map:
 
 ## Riding along
 
-Click any tram or train to follow it. The bar at the top shows the vehicle, its load, its speed and its next stop. Press **C** (or *Cab view*) to sit in the driver's seat: a first-person view down the track with a dashboard. Drag to look around. The view follows the track's own heading a little way ahead, so it turns smoothly through bends and tilts gently on ramps.
+Click any tram or train to follow it. The bar at the top shows the line, the vehicle and its speed, how full it is (a small meter), its next stop, and a **Map / Cab / Seat** switch. Press **C** (or *Cab*) to sit in the driver's seat: a first-person view down the track with a dashboard. Drag to look around. The view follows the track's own heading a little way ahead, so it turns smoothly through bends and tilts gently on ramps.
 
 **Inside the tunnels:** arched concrete tunnels with rails, lamps every half tile and pools of light on the walls. Underground stations have white tiled walls, a band in the line's colour and platforms with yellow edges. Where a tunnel splits there's a hall with an opening into each branch, and a dead end finishes at a wall with red buffer lamps.
 

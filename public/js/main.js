@@ -982,8 +982,9 @@ function refreshProblems(force = false) {
   R.setOverlay(showProblems ? problems : null);
   if (!showProblems) return;
   const items = problems.list.slice(0, 6).map((q, k) => {
-    const ico = icon({ station: "people", line: "tram", unserved: "home", breakdown: "alert", worn: "wrench", depot: "depot", junction: "route", desire: "line" }[q.kind] ?? "alert", 18);
+    const ico = icon({ station: "people", line: "tram", unserved: "home", breakdown: "alert", worn: "wrench", depot: "depot", junction: "route", desire: "line", works: "sign" }[q.kind] ?? "alert", 18);
     const row = `<button class="probRow sev${q.sev >= 2 ? 2 : q.sev >= 1.2 ? 1 : 0}" data-k="${k}" type="button"><span class="pi">${ico}</span><span><b>${esc(q.text)}</b><small>${esc(q.fix)}</small></span></button>`;
+    if (q.hurry) return `<div class="probItem">${row}<button class="probBuy" data-hurry="${k}" type="button" title="Pay the crew to finish within the hour">Hurry · ${krShort(q.hurry.cost)}</button></div>`;
     if (q.upgrade) return `<div class="probItem">${row}<button class="probBuy" data-upgrade="${k}" type="button" title="Make ${esc(G.stationById(st, q.upgrade.id)?.name ?? "it")} a ${esc(q.upgrade.name.toLowerCase())}: faster boarding, room for more">Upgrade · ${krShort(q.upgrade.cost)}</button></div>`;
     if (q.swap) {
       const m = MODEL[q.swap.type];
@@ -997,6 +998,15 @@ function refreshProblems(force = false) {
 }
 $("problemList").addEventListener("click", (e) => {
   const fix = e.target.closest(".probBuy");
+  const hq = fix?.dataset.hurry != null ? problems?.list[Number(fix.dataset.hurry)] : null;
+  if (hq?.hurry) {
+    checkpoint("hurry roadworks");
+    const res = G.hurryWorks(st, hq.hurry.id);
+    if (res.ok) { play("buy"); flashHint("The crew speeds up: the street opens within the hour."); }
+    else { history.pop(); updateUndoButtons(); play("error"); flashHint(res.reason); }
+    refreshProblems(true);
+    return;
+  }
   const uq = fix?.dataset.upgrade != null ? problems?.list[Number(fix.dataset.upgrade)] : null;
   if (uq?.upgrade) {
     checkpoint("station upgrade");

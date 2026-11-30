@@ -72,7 +72,7 @@ function savePhoto() {
 
 // ---------------------------------------------------------------- what's new
 // Shown once after an update, the first time you enter a city (and any time from the main menu).
-const NEWS_ID = "2026-12-alive";
+const NEWS_ID = "2026-12-roadworks";
 function whatsNew(force, back = () => {}) {
   let seen = null;
   try { seen = localStorage.getItem("lilla.news"); } catch {}
@@ -82,6 +82,8 @@ function whatsNew(force, back = () => {}) {
   try { localStorage.setItem("lilla.news", NEWS_ID); } catch {}
   const item = (t, d) => `<li><b>${tr(t)}</b> ${tr(d)}</li>`; // whole sentences with markup: translated here, not on screen
   ctx.showCard(`<h2>What's new</h2><ul class="newsList">
+    ${item("Roadworks.", "Some mornings a street is dug up for the day: cones, stripy barriers and a little digger. Your trams and buses crawl past; pay the crew to hurry from the problems list.")}
+    ${item("Full-up lines.", "When a line's vehicles already queue nose to tail, the game offers bigger ones (swapped in where they stand) or a station upgrade, not more of the same.")}
     ${item("A living city.", "Lots are homes or shops and grow round your stations: buildings boing up inside toy scaffolding with a crane, and a bulldozer toots along whatever you knock down. People walk to the stop, cafés put tables out, vans deliver, repair trucks fix breakdowns.")}
     ${item("See your network.", "Hold Track or Tunnel and the whole network shows over the map, tunnels in purple. Hold Line and every route floats in its colour, with its vehicles ringed. Press <kbd>U</kbd> for homes and shops.")}
     ${item("Lights after dark.", "Headlights, tail lights and a pool of light ahead of every tram, train and bus; cars light up too.")}

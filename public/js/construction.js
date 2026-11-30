@@ -1,6 +1,7 @@
 // The city at work, toy-style: buildings boing up inside candy-coloured scaffolding while a chunky
 // crane swings a stack of toy blocks and little hard-hat workers hop about; and a bouncy bulldozer
 // toots up to each house in the way, which jiggles nervously and flops flat in a big cartoon POOF.
+// Roadworks too: a hole in the street behind stripy barriers and cones, with a digger that digs.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { parts, toWorld, LAND_TOP, hash } from "./geo.js";
@@ -409,6 +410,115 @@ export function createConstruction(ctx) {
     }
   }
 
+  // ---------------------------------------------------------------- roadworks: a hole, a dirt pile, stripy barriers, cones and a digger
+  const CONE = "#f26b1d", MUD = "#7a5232";
+  const coneGeo = (() => {
+    const p = parts();
+    p.add(box(0.06, 0.008, 0.06), CONE, { y: 0.004 });
+    p.add(new THREE.ConeGeometry(0.026, 0.075, 10), CONE, { y: 0.045 });
+    p.add(new THREE.CylinderGeometry(0.0155, 0.02, 0.014, 10), "#ffffff", { y: 0.047 });
+    return p.merge();
+  })();
+  const barrierGeo = (() => {
+    const p = parts();
+    for (let k = 0; k < 4; k++) p.add(box(0.06, 0.032, 0.012), k % 2 ? "#ffffff" : STRIPE, { x: -0.09 + k * 0.06, y: 0.075 });
+    for (const sx of [-0.1, 0.1]) { p.add(box(0.012, 0.08, 0.012), DARK, { x: sx, y: 0.04 }); p.add(box(0.014, 0.01, 0.06), DARK, { x: sx, y: 0.005 }); }
+    p.add(new THREE.SphereGeometry(0.011, 8, 6), "#f2c23a", { x: 0.1, y: 0.1 }); // a little lamp on top
+    return p.merge();
+  })();
+  const holeGeo = (() => { const p = parts(); p.add(rbox(1, 0.01, 1, 0.004), "#3b2a1d", { y: 0.006 }); return p.merge(); })();
+  const dirtGeo = (() => {
+    const p = parts();
+    p.add(new THREE.SphereGeometry(0.075, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), MUD, {});
+    p.add(new THREE.SphereGeometry(0.05, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), "#94673f", { x: 0.06, z: 0.025 });
+    p.add(new THREE.SphereGeometry(0.035, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), MUD, { x: -0.06, z: -0.02 });
+    return p.merge();
+  })();
+  const signGeo = (() => {
+    // the triangle sign: a man digging, as far as anyone can tell
+    const p = parts();
+    p.add(new THREE.CylinderGeometry(0.006, 0.006, 0.13, 6), "#9aa3a8", { y: 0.065 });
+    p.add(new THREE.CylinderGeometry(0.05, 0.05, 0.008, 3).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), STRIPE, { y: 0.15 });
+    p.add(new THREE.CylinderGeometry(0.036, 0.036, 0.01, 3).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), "#ffffff", { y: 0.148 });
+    p.add(box(0.012, 0.024, 0.012), DARK, { y: 0.145 });
+    return p.merge();
+  })();
+  const diggerBodyGeo = (() => {
+    const p = parts();
+    for (const sg of [-1, 1]) p.add(rbox(0.18, 0.05, 0.045, 0.02), DARK, { y: 0.025, z: sg * 0.055 }); // tracks
+    p.add(rbox(0.14, 0.06, 0.11, 0.022), CRANE, { y: 0.075 }); // body
+    p.add(rbox(0.075, 0.08, 0.085, 0.02), CRANE, { x: -0.035, y: 0.145 }); // cab
+    p.add(box(0.077, 0.045, 0.087), "#bfe3f0", { x: -0.035, y: 0.15 }); // its windows
+    p.add(new THREE.SphereGeometry(0.017, 8, 6), "#f1c9a5", { x: -0.035, y: 0.155 }); // the driver
+    p.add(new THREE.SphereGeometry(0.019, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), "#f2c23a", { x: -0.035, y: 0.165 });
+    p.add(new THREE.SphereGeometry(0.01, 8, 6), STRIPE, { x: -0.035, y: 0.195 }); // the flashing light
+    return p.merge();
+  })();
+  const diggerArmGeo = (() => {
+    // the boom points along +x from its hinge; the bucket hangs off the end
+    const p = parts();
+    p.add(rbox(0.15, 0.022, 0.022, 0.008), CRANE, { x: 0.075 });
+    p.add(rbox(0.035, 0.035, 0.04, 0.008), "#c9ced2", { x: 0.155, y: -0.02 });
+    return p.merge();
+  })();
+  const roadworks = new Map(); // works id → what's on the street
+  function buildRoadworks(w) {
+    const pts = w.tiles.map((i) => toWorld(i % W, (i / W) | 0));
+    const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cz = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+    const along = pts.length > 1 && Math.abs(pts[1][0] - pts[0][0]) < 0.5; // runs north-south
+    const len = pts.length * 0.92;
+    const g = new THREE.Group();
+    g.position.set(cx, LAND_TOP, cz);
+    g.rotation.y = along ? Math.PI / 2 : 0;
+    const side = hash(w.tiles[0], 31) < 0.5 ? -1 : 1, off = 0.24 * side; // the dug-up lane, beside the tracks
+    const add = (geo, x, z, ry = 0, y = 0) => { const m = new THREE.Mesh(geo, ctx.vcMat); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = geo !== holeGeo; g.add(m); return m; };
+    const hole = add(holeGeo, 0, off);
+    hole.scale.set(len - 0.2, 1, 0.26);
+    add(dirtGeo, len / 2 - 0.28, off + side * 0.05, 0.4);
+    for (let x = -len / 2 + 0.16; x < len / 2 - 0.1; x += 0.24) add(barrierGeo, x, off - side * 0.17);
+    for (const e of [-1, 1]) for (const dz of [-0.09, 0, 0.09]) add(coneGeo, e * (len / 2 - 0.02), off + dz);
+    add(signGeo, -len / 2 - 0.12, off + side * 0.08, Math.PI / 2);
+    const body = add(diggerBodyGeo, -len / 2 + 0.38, off, side > 0 ? 0 : Math.PI, 0.012);
+    const arm = new THREE.Mesh(diggerArmGeo, ctx.vcMat);
+    arm.castShadow = true;
+    arm.position.set(0.04, 0.1, 0);
+    body.add(arm);
+    const workers = [];
+    for (let k = 0; k < 2; k++) {
+      const m = add(workerGeo, (k ? 0.1 : -0.1) + (hash(w.tiles[0], 40 + k) - 0.5) * 0.2, off + side * 0.05, hash(w.tiles[0], 50 + k) * 6);
+      m.userData = { x: m.position.x, z: m.position.z, ph: k * 1.7 + hash(w.tiles[0], 60) * 3 };
+      workers.push(m);
+    }
+    group.add(g);
+    g.scale.setScalar(0.01);
+    return { g, arm, body, workers, born: performance.now(), center: [cx, cz], ph: hash(w.tiles[0], 70) * 6 };
+  }
+  function syncRoadworks(t, now) {
+    const live = ctx.st.works ?? [];
+    for (const w of live) {
+      let rw = roadworks.get(w.id);
+      if (!rw) { rw = buildRoadworks(w); roadworks.set(w.id, rw); if (near(rw.center)) sound("clink"); }
+      // pop in with a wobble, then the digger digs and the workers hop (frozen while the game is paused)
+      const age = (now - rw.born) / 1000;
+      rw.g.scale.setScalar(age < 1.2 ? Math.max(0.01, spring(age / 1.2)) : 1);
+      rw.arm.rotation.z = -0.15 - (0.5 + 0.5 * Math.sin(t * 2.4 + rw.ph)) * 0.55;
+      rw.body.position.y = 0.012 + Math.abs(Math.sin(t * 4.8 + rw.ph)) * 0.006;
+      rw.body.rotation.z = Math.sin(t * 2.4 + rw.ph) * 0.03;
+      for (const m of rw.workers) m.position.y = Math.abs(Math.sin(t * 5.5 + m.userData.ph)) * 0.028;
+    }
+    if (roadworks.size === live.length) return;
+    const ids = new Set(live.map((w) => w.id));
+    for (const [id, rw] of roadworks) {
+      if (ids.has(id)) continue;
+      // done: a POOF, some confetti, and it's all gone
+      group.remove(rw.g);
+      poof(rw.center[0], LAND_TOP + 0.05, rw.center[1], 0.5, 4);
+      confetti(rw.center[0], LAND_TOP + 0.1, rw.center[1], 10);
+      if (near(rw.center)) sound("poof");
+      roadworks.delete(id);
+    }
+  }
+
   let lastNow = 0;
   function updateWorks(t, now) {
     const dt = Math.min(0.1, Math.max(0, (now - (lastNow || now)) / 1000));
@@ -416,6 +526,7 @@ export function createConstruction(ctx) {
     if (!ctx.st) return;
     updateSites(t, now);
     updateDozers(dt, now, t);
+    syncRoadworks(ctx.st.t, now);
     updateFlyers(dt, now);
   }
   /** A new city: clear every site, dozer and puff. */
@@ -426,6 +537,8 @@ export function createConstruction(ctx) {
     dozers.length = 0;
     for (const s of flyers) group.remove(s);
     flyers.length = 0;
+    for (const [, rw] of roadworks) group.remove(rw.g);
+    roadworks.clear();
   }
 
   return {
@@ -437,5 +550,6 @@ export function createConstruction(ctx) {
     setSound(fn) { sound = fn; },
     get siteCount() { return sites.size; },
     get dozerCount() { return dozers.length; },
+    get roadworksCount() { return roadworks.size; },
   };
 }

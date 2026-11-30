@@ -164,6 +164,10 @@ function drainEvents() {
       ctx.news(lines[ev.month] ?? `${G.MONTHS[ev.month]} in ${G.CITY.name}. ${se.emoji}`);
     } else if (ev.type === "repaired") {
       ctx.R.repairDone(ev.vehicle);
+    } else if (ev.type === "works") {
+      const w = ev.works;
+      ctx.news(`Roadworks ${w.where}! The street is dug up until tomorrow morning${ev.lines.length ? `: ${ev.lines.length > 1 ? `lines ${ev.lines.join(" and ")} crawl` : `line ${ev.lines[0]} crawls`} past the cones` : ", and the cars go round"}.`);
+      if (ev.lines.length) toast("🚧", `Roadworks ${w.where}`, `${ev.lines.length > 1 ? `Lines ${ev.lines.join(" and ")} crawl` : `Line ${ev.lines[0]} crawls`} past the cones until tomorrow. Pay the crew to hurry in the problems list (P).`);
     } else if (ev.type === "breakdown") {
       ctx.R.sendRepair(ev.vehicle); // here comes the repair truck
       const l = G.lineById(ctx.st, ev.line);

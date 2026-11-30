@@ -1790,3 +1790,33 @@ describe("full-up lines", () => {
     expect(q?.swap?.n).toBe(3);
   });
 });
+
+describe("roadworks", () => {
+  test("a street on your line is dug up for a day: vehicles crawl, cars turn round, the crew can hurry", () => {
+    const st: any = newGame();
+    const [a, b] = starter(st, 24, 46);
+    createLine(st, [a.id, b.id]);
+    st.money = 1e6;
+    st.t = G.WEEK + 1; // past the first week
+    st.rand = () => 0; // this morning, the city digs
+    for (let k = 0; k < 2400 && !st.works?.length; k++) step(st, 0.1);
+    expect(st.works.length).toBe(1);
+    const w = st.works[0];
+    expect(w.tiles.length).toBeGreaterThanOrEqual(2);
+    expect(w.tiles.every((i: number) => G.worksAt(st, i))).toBe(true);
+    expect(w.end - w.start).toBe(G.DAY);
+    // it's on line 1's street: the problems list says so, with a button to hurry them
+    const q: any = G.problemReport(st).list.find((p: any) => p.kind === "works");
+    expect(q?.hurry?.cost).toBe(G.WORKS_HURRY);
+    // it survives a save
+    expect((deserialize(serialize(st)) as any).works[0].tiles).toEqual(w.tiles);
+    const money = st.money;
+    expect(G.hurryWorks(st, w.id).ok).toBe(true);
+    expect(st.money).toBe(money - G.WORKS_HURRY);
+    expect(G.hurryWorks(st, w.id).ok).toBe(false); // once is enough
+    st.rand = () => 0.99; // no more digging
+    for (let k = 0; k < 120 && st.works.length; k++) step(st, 0.1);
+    expect(st.works.length).toBe(0);
+    expect(G.worksAt(st, w.tiles[0])).toBe(false);
+  });
+});

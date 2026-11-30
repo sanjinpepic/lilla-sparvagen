@@ -201,6 +201,10 @@ const SV = {
   "The city has commissioned a statue of you. It is, unfortunately, of a seagull.": "Staden har beställt en staty av dig. Den föreställer tyvärr en mås.",
   "Rewards and refunds": "Belöningar och återbetalningar", "Other costs": "Övriga kostnader", "Aboard": "Ombord", "Next stop": "Nästa hållplats", "At the stop": "Vid hållplatsen", "Map": "Karta", "Cab": "Hytt", "Seat": "Plats", "View": "Vy",
   "Stop following (Esc)": "Sluta följa (Esc)", "Show the trip": "Visa resan", "Lives in": "Bor i", "From": "Från", "Going to": "Ska till", "To": "Till",
+  "The crew is hurrying: done within the hour": "Arbetslaget skyndar: klart inom en timme",
+  "The crew speeds up: the street opens within the hour.": "Arbetslaget ökar takten: gatan öppnar inom en timme.",
+  "Pay the crew to finish within the hour": "Betala arbetslaget för att bli klara inom en timme",
+  "Those roadworks are already done.": "Det vägarbetet är redan klart.", "The crew is already going as fast as it can.": "Arbetslaget jobbar redan så fort det kan.",
 };
 // phrases with numbers or names in them
 const SV_PATTERNS = [
@@ -224,6 +228,10 @@ const SV_PATTERNS = [
   [/^(\d+) of (\d+) get there without a car$/, "$1 av $2 tar sig fram utan bil"],
   [/^from (.+)$/, "från $1"],
   [/^Line (\d+)$/, "Linje $1"],
+  [/^Roadworks (by|in) (.+): lines? ([\d and]+) crawls? past the cones$/, (_m, p, w, n) => `Vägarbete ${p === "by" ? "vid" : "i"} ${w}: ${/and/.test(n) ? "linjerna " + n.replace(/ and /g, " och ") + " kryper" : "linje " + n + " kryper"} förbi konerna`],
+  [/^Roadworks (by|in) (.+)$/, (_m, p, w) => `Vägarbete ${p === "by" ? "vid" : "i"} ${w}`],
+  [/^For another (\d+) hours?\. Pay the crew to hurry, or wait$/, "I $1 timmar till. Betala arbetslaget för att skynda, eller vänta"],
+  [/^Hurry · (.+)$/, "Skynda · $1"],
   [/^(\d+) (breakdowns?)$/, (_m, n, w) => `${n} ${w === "breakdown" ? "haveri" : "haverier"}`],
   [/^(.+) · (\d+) km\/h$/, "$1 · $2 km/h"],
   [/^Upgrade · (.+)$/, "Bygg ut · $1"],
@@ -323,6 +331,10 @@ const SV_LONG = {
   "Click a street to put a bus stop there. Then use the Line tool on bus stops to make a bus line: no track needed. Press <kbd>8</kbd> to switch.": "Klicka på en gata för att sätta en busshållplats där. Använd sedan linjeverktyget på busshållplatser för att göra en busslinje: inget spår behövs. Tryck <kbd>8</kbd> för att byta.",
   "Click the shore next to open water for a pier. Link two piers with the Line tool for a ferry: no bridge needed. Press <kbd>8</kbd> to switch.": "Klicka på stranden vid öppet vatten för ett färjeläge. Koppla ihop två med Linje-verktyget för en färja: ingen bro behövs. Tryck <kbd>8</kbd> för att byta.",
 // the What's new card
+  "Roadworks.": "Vägarbeten.",
+  "Some mornings a street is dug up for the day: cones, stripy barriers and a little digger. Your trams and buses crawl past; pay the crew to hurry from the problems list.": "Vissa morgnar grävs en gata upp för dagen: koner, randiga bockar och en liten grävmaskin. Dina spårvagnar och bussar kryper förbi; betala arbetslaget för att skynda från problemlistan.",
+  "Full-up lines.": "Fullsatta linjer.",
+  "When a line's vehicles already queue nose to tail, the game offers bigger ones (swapped in where they stand) or a station upgrade, not more of the same.": "När en linjes fordon redan köar tätt erbjuder spelet större fordon (utbytta där de står) eller en utbyggd station, inte fler av samma sort.",
   "A living city.": "En levande stad.",
   "Lots are homes or shops and grow round your stations: buildings boing up inside toy scaffolding with a crane, and a bulldozer toots along whatever you knock down. People walk to the stop, cafés put tables out, vans deliver, repair trucks fix breakdowns.": "Tomterna är bostäder eller affärer och växer runt dina stationer: husen studsar upp i leksaksställningar med en kran, och en bulldozer tutar fram över det du river. Folk promenerar till hållplatsen, kaféerna ställer ut bord, skåpbilar levererar och servicebilar lagar haverier.",
   "See your network.": "Se ditt nät.",

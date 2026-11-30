@@ -1141,7 +1141,11 @@ function moveVehicle(st, v, dt) {
     limit = Math.min(limit, Math.sqrt(curveSpeed * curveSpeed + 2 * brake * toCurve));
   }
   limit *= st.weatherSlow ?? 1; // snow slows everything down
-  if (!line.ferry) { const at = pathAt(line, v.pos, v.dir); limit *= congestionAt(st, idx(Math.round(at.x), Math.round(at.y))); } // and so do cars
+  if (!line.ferry) {
+    const at = pathAt(line, v.pos, v.dir), ti = idx(Math.round(at.x), Math.round(at.y));
+    limit *= congestionAt(st, ti); // and so do cars
+    if (st.works?.length && !(st.track[ti] & TUNNEL) && worksAt(st, ti)) limit *= WORKS_SLOW; // and the roadworks
+  }
   limit = Math.min(limit, Math.sqrt(2 * brake * dist) + 0.12);
   let room = roomAhead(st, v, line, 4);
   const box = line.ferry ? null : junctionHold(st, v, line);
@@ -1314,6 +1318,7 @@ export function step(st, dt) {
     growCity(st);
     runRequests(st);
     runHistory(st);
+    runWorks(st);
     advanceEra(st);
     for (const s of st.stations) updateCatchment(st, s);
     checkGoals(st);
@@ -1582,6 +1587,7 @@ export function deserialize(json) {
   o.streetRule = o.streetRule ? Uint8Array.from(o.streetRule) : new Uint8Array(W * H);
   o.streetSign = o.streetSign ? Uint8Array.from(o.streetSign) : new Uint8Array(W * H);
   o.junctionCtl ??= {};
+  o.works ??= [];
   o.autoCtl ??= {};
   o.events = [];
   o.pricing = { ...DEFAULT_PRICING, ...(o.pricing ?? {}) };
@@ -1730,6 +1736,14 @@ export function problemReport(st) {
       const swap = load > 0.7 ? biggerVehicles(st, l) : null;
       out.list.push({ kind: "line", sev: 1.4 + queued + (load > 0.85 ? 0.5 : 0), x: first.x, y: first.y, line: l.id, queued, swap, text: `Line ${l.number}: its vehicles queue nose to tail (${Math.round(queued * 100)}% of the time)${load > 0.85 ? ", and they're packed" : ""}`, fix: swap ? `More won't fit: swap in bigger ${VEHICLES[swap.type].name}s, or give part of the route its own track` : load > 0.85 ? "More won't fit, and none bigger yet: give part of the route its own track as a second line, or upgrade its busiest stops" : "Too many for the track: sell one or two, or set a timetable so they spread out" });
     }
+  }
+  for (const w of st.works ?? []) {
+    const hit = st.lines.filter((l) => !l.ferry && l.path?.some(([px, py]) => w.tiles.includes(idx(px, py)) && !(st.track[idx(px, py)] & TUNNEL))).map((l) => l.number);
+    if (!hit.length) continue;
+    const hours = Math.max(1, Math.round((w.end - st.t) / GAME_HOUR));
+    out.list.push({ kind: "works", sev: 1.2 + hit.length * 0.15, x: w.x, y: w.y, works: w.id, hurry: w.hurried ? null : { id: w.id, cost: WORKS_HURRY },
+      text: `Roadworks ${w.where}: ${hit.length > 1 ? `lines ${hit.join(" and ")} crawl` : `line ${hit[0]} crawls`} past the cones`,
+      fix: w.hurried ? `The crew is hurrying: done within the hour` : `For another ${hours} ${hours === 1 ? "hour" : "hours"}. Pay the crew to hurry, or wait` });
   }
   out.vehicles = st.vehicles.filter((v) => !v.depot && v.load.length >= VEHICLES[v.type].cap * 0.9).map((v) => v.id);
   out.broken = st.vehicles.filter((v) => v.broken > 0).map((v) => v.id);
@@ -2667,6 +2681,89 @@ export function drivable(st, i) {
   if (st.grid[i] === "~" && !st.road?.[i]) return false;
   return !rampDir(st, i);
 }
+// ---------------------------------------------------------------- roadworks: a street dug up for a day
+// Now and then the city digs up a stretch of street for a day. Cars turn round before the cones,
+// trams and buses crawl past them, and you can pay the crew to hurry up.
+export const WORKS_SLOW = 0.35; // trams and buses past the cones, share of their speed
+export const WORKS_HURRY = 2500; // kr for the crew to finish within the hour
+export const WORKS_CHANCE = 0.45; // share of mornings the city digs somewhere
+export const WORKS_MAX = 2; // at once
+/** Is street tile i behind the cones? */
+export function worksAt(st, i) {
+  if (!st.works?.length) return false;
+  for (const w of st.works) if (w.tiles.includes(i)) return true;
+  return false;
+}
+/** The stretch of street to dig up this morning: three tiles in a row, on a busy street or one of your lines. */
+function pickWorks(st, r) {
+  const taken = new Set((st.works ?? []).flatMap((w) => w.tiles));
+  const ok = (i) => drivable(st, i) && st.grid[i] !== "~" && st.open.includes(st.grid[i]) && !(st.track[i] & TUNNEL) && !isStreetJunction(st, i) && !taken.has(i) && !stationAt(st, i % W, (i / W) | 0);
+  let pool = [];
+  if (r() < 0.6) {
+    // most often somewhere your trams or buses run in the street: you'll notice
+    for (const l of st.lines) if (!l.ferry) for (const [x, y] of l.path ?? []) { const i = idx(x, y); if (ok(i)) pool.push(i); }
+  }
+  if (!pool.length) {
+    const tl = trafficLevels(st);
+    for (let i = 0; i < W * H; i++) if (ok(i) && tl.level(i) > 0.15) pool.push(i);
+  }
+  if (!pool.length) return null;
+  const at = pool[Math.floor(r() * pool.length)];
+  const x = at % W, y = (at / W) | 0;
+  // along the street: the way it runs here
+  const okAt = (nx, ny) => inBounds(nx, ny) && ok(idx(nx, ny));
+  const across = okAt(x - 1, y) || okAt(x + 1, y) ? [1, 0] : [0, 1];
+  const tiles = [at];
+  for (const sg of [1, -1]) {
+    for (let k = 1; k <= 2 && tiles.length < 3; k++) {
+      const nx = x + across[0] * k * sg, ny = y + across[1] * k * sg;
+      if (!okAt(nx, ny)) break;
+      tiles.push(idx(nx, ny));
+    }
+  }
+  const near = st.stations.filter(isHead).sort((a, b) => Math.abs(a.x - x) + Math.abs(a.y - y) - (Math.abs(b.x - x) + Math.abs(b.y - y)))[0];
+  const where = near && Math.abs(near.x - x) + Math.abs(near.y - y) <= 6 ? `by ${near.name}` : `in ${DISTRICTS[st.grid[at]]?.name ?? "town"}`;
+  return { tiles, x, y, where };
+}
+/** Once a game second: finish the day's roadworks, and some mornings start new ones. */
+function runWorks(st) {
+  st.works ??= [];
+  for (const w of [...st.works]) {
+    if (st.t < w.end) continue;
+    st.works = st.works.filter((q) => q !== w);
+    st.worksVer = (st.worksVer ?? 0) + 1;
+    emit(st, { type: "worksDone", works: w });
+    emit(st, { type: "news", text: `The roadworks ${w.where} are done${w.hurried ? " (in record time)" : ""}: smooth new asphalt, and the cones go back in the van.` });
+  }
+  if (st.mode === "challenge" || st.backdrop || st.tutorial != null) return;
+  if (st.mode === "career" && st.t < WEEK) return; // the first week is for settling in
+  const now = timeOf(st);
+  if (Math.floor(now.hour) !== 7 || st._worksDay === now.day) return;
+  st._worksDay = now.day;
+  const r = st.rand ?? Math.random;
+  if (st.works.length >= WORKS_MAX || r() > WORKS_CHANCE) return;
+  const pick = pickWorks(st, r);
+  if (!pick) return;
+  const w = { id: (st.worksId = (st.worksId ?? 0) + 1), ...pick, start: st.t, end: st.t + DAY };
+  st.works.push(w);
+  st.worksVer = (st.worksVer ?? 0) + 1;
+  const hit = st.lines.filter((l) => !l.ferry && l.path?.some(([px, py]) => w.tiles.includes(idx(px, py)))).map((l) => l.number);
+  emit(st, { type: "works", works: w, lines: hit });
+}
+/** Pay the crew to finish within the hour. */
+export function hurryWorks(st, id) {
+  const w = st.works?.find((q) => q.id === id);
+  if (!w) return { ok: false, reason: "Those roadworks are already done." };
+  if (w.hurried) return { ok: false, reason: "The crew is already going as fast as it can." };
+  if (st.money < WORKS_HURRY) return { ok: false, reason: "Not enough money." };
+  st.money -= WORKS_HURRY;
+  st.spent += WORKS_HURRY;
+  w.hurried = true;
+  w.end = Math.min(w.end, st.t + GAME_HOUR);
+  emit(st, { type: "news", text: `The roadworks crew ${w.where} gets a bonus and a box of cinnamon buns. Shovels at double speed!` });
+  return { ok: true };
+}
+
 /** Nearest street tile to (x, y), for cars (or bikes) to start and end at. */
 function nearestStreet(st, x, y, bikes = false) {
   x = Math.round(x); y = Math.round(y);

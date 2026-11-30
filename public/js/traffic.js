@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { parts, toWorld, LAND_TOP, WATER_Y, MOUTH, LANE, RAIL_Y, UNDER, hash } from "./geo.js";
-import { trafficLevels, drivable, idx, drivesRight, ctlAt, stationAt, isOpenDistrict, SIGNAL_CYCLE, GAME_HOUR, N, S, E, WEST, isStreetJunction, TUNNEL, lineById, VEHICLES } from "./world.js";
+import { trafficLevels, drivable, idx, drivesRight, ctlAt, stationAt, isOpenDistrict, SIGNAL_CYCLE, GAME_HOUR, N, S, E, WEST, isStreetJunction, TUNNEL, lineById, VEHICLES, worksAt } from "./world.js";
 import { W, H, ZONE, DISTRICTS } from "./map.js";
 import { MODEL } from "./fleet.js";
 import { boatGeo, sectionGeo, jointGeo } from "./vehicleGeo.js";
@@ -158,7 +158,7 @@ export function createTraffic(ctx) {
     const era = ctx.st.mode === "career" ? ctx.st.era ?? 1 : 4;
     const tl = trafficLevels(ctx.st);
     // placed once per traffic update, for the busiest hour; the rush fades them in and out
-    const key = `${tl.at}|${era}`;
+    const key = `${tl.at}|${era}|${ctx.st.worksVer ?? 0}`;
     if (key === carKey) return;
     const peak = (i) => Math.min(1, (tl.level(i) * RUSH_MAX) / tl.rush);
     carKey = key;
@@ -166,7 +166,7 @@ export function createTraffic(ctx) {
     carMeshes = carMeshesFor(era);
     for (const c of carMeshes) carGroup.add(c.mesh);
     // runs of street (broken at stations and depots), each with its average traffic
-    const street = (x, y) => x >= 0 && y >= 0 && x < W && y < H && drivable(ctx.st, idx(x, y)) && ctx.st.streetRule?.[idx(x, y)] !== 2 && !surfaceStop(x, y);
+    const street = (x, y) => x >= 0 && y >= 0 && x < W && y < H && drivable(ctx.st, idx(x, y)) && ctx.st.streetRule?.[idx(x, y)] !== 2 && !surfaceStop(x, y) && !worksAt(ctx.st, idx(x, y));
     const runs = [];
     for (const h of [true, false]) {
       const A = h ? H : W, B = h ? W : H;
