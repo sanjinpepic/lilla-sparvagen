@@ -825,6 +825,25 @@ export function createTraffic(ctx) {
     ctx.stationsKit.stationGroup.add(g);
     if (fits(side)) for (const k of [-1, 0, 1]) nextEntrances.add(idx(cx + along[0] * k, cy + along[1] * k));
   }
+  // where an intercity route leaves the map: a signal gantry over the track, a blue board with the
+  // destination's arrow, green lights for the way out
+  const portalGeo = (() => {
+    const p = parts(), steel = "#5b646b";
+    for (const z of [-0.46, 0.46]) p.add(new THREE.BoxGeometry(0.03, 0.82, 0.03), steel, { y: 0.41, z });
+    p.add(new THREE.BoxGeometry(0.04, 0.04, 0.96), steel, { y: 0.8 });
+    p.add(new THREE.BoxGeometry(0.012, 0.12, 0.5), "#1f4e8c", { x: 0.012, y: 0.7 });
+    p.add(new THREE.BoxGeometry(0.013, 0.02, 0.3), "#f4f1ea", { x: 0.013, y: 0.7 }); // the arrow's shaft
+    for (const sg of [-1, 1]) p.add(new THREE.BoxGeometry(0.013, 0.02, 0.08), "#f4f1ea", { x: 0.013, y: 0.7 + sg * 0.022, z: 0.12, rx: sg * 0.7 });
+    for (const z of [-LANE, LANE]) { p.add(new THREE.BoxGeometry(0.03, 0.08, 0.04), "#22262a", { y: 0.58, z }); p.add(new THREE.BoxGeometry(0.032, 0.022, 0.022), "#4cdc6a", { x: 0.002, y: 0.6, z }); }
+    return p.merge();
+  })();
+  function portalModel(s, wx, wz, vertical) {
+    const m = new THREE.Mesh(portalGeo, ctx.vcMat);
+    m.position.set(wx, (s.high ? ELEV : s.under ? -0.6 : 0) + LAND_TOP, wz);
+    m.rotation.y = vertical ? Math.PI / 2 : 0;
+    m.castShadow = true;
+    return m;
+  }
   let nextEntrances = new Set();
   function buildStations() {
     nextEntrances = new Set();
@@ -841,6 +860,7 @@ export function createTraffic(ctx) {
       const tier = Math.min(2, Math.max(head.id === ctx.st.central ? 2 : 0, head.tier ?? 0)); // Centralen always gets the big hall
       if (s.id === head.id && (head.tier ?? 0) >= 3) grandCentral(s);
       if (s.airport) { ctx.stationsKit.stationGroup.add(ctx.airportModel(s)); continue; }
+      if (s.portal) { ctx.stationsKit.stationGroup.add(portalModel(s, wx, wz, !!vertical)); continue; }
       if (s.bus) { ctx.stationsKit.stationGroup.add(ctx.busStopModel(s)); continue; }
       if (s.ferry) { ctx.stationsKit.stationGroup.add(ctx.pierModel(s)); continue; }
       const kind = DISTRICTS[ctx.st.grid[i]]?.kind ?? "city";
@@ -1245,6 +1265,9 @@ export function createTraffic(ctx) {
       if (l.bus) busPaths.add(l.path);
       alive.add(v.id);
       let g = vehicleMeshes.get(v.id);
+      // an intercity train away beyond the edge of the map
+      if (v.away) { if (g) g.visible = false; continue; }
+      if (g && !g.visible && !g.userData.hidden) g.visible = true;
       if (!g || g.userData.color !== l.color || g.userData.type !== v.type) {
         if (g) ctx.scene.remove(g);
         g = vehicleGroup(v, l.color);

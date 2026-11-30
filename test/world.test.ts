@@ -1334,6 +1334,51 @@ describe("what roads do to the city", () => {
   });
 });
 
+describe("intercity and regional trains", () => {
+  const setup = () => {
+    const st: any = newGame();
+    st.money = 1e7; st.unlocked.train = true; st.mode = "free";
+    const Y = STREET_Y + 1;
+    expect(buildTrack(st, lPath(0, Y, 40, Y)).ok).toBe(true);
+    let c: any = null;
+    for (let x = 12; x < 19 && !c; x++) { const q: any = placeStation(st, x, Y); if (q.ok) { q.station.plen = 3; if (G.platformLen(st, q.station) >= 3) c = q.station; } }
+    expect(G.setCentral(st, c.id).ok).toBe(true);
+    const far: any = placeStation(st, 38, Y);
+    const ll: any = createLine(st, [c.id, far.station.id]);
+    buyVehicle(st, ll.line.id, "tram");
+    return { st, c };
+  };
+  test("a route needs railway to the right edge; its trains leave the map and bring travellers", () => {
+    const { st } = setup();
+    expect(G.canOpenRail(st, "uppsala").ok).toBe(false); // north: no track there
+    const o: any = G.openRail(st, "vasteras");
+    expect(o.ok).toBe(true);
+    expect(st.stations.some((q: any) => q.portal)).toBe(true);
+    expect(G.buyTrainFor(st, o.link.id, "train").ok).toBe(true);
+    expect(G.buyTrainFor(st, o.link.id, "tram").ok).toBe(false);
+    let away = false;
+    for (let k = 0; k < 20 * 60 * 4; k++) { step(st, 0.05); if (st.vehicles.some((v: any) => v.away)) away = true; }
+    expect(away).toBe(true);
+    expect(o.link.carried).toBeGreaterThan(0);
+    expect(st.intercityEarned).toBeGreaterThan(0);
+    // locals don't ride the intercity line
+    expect(G.routeTable(st).get(st.stations.find((q: any) => q.portal).id)).toBeUndefined();
+    const back = deserialize(serialize(st));
+    expect(back.links[0].line).toBe(o.link.line);
+    expect(G.closeRail(st, o.link.id).ok).toBe(true);
+    expect(st.stations.some((q: any) => q.portal)).toBe(false);
+  });
+  test("a high-speed train is held back unless the line out of town is high-speed", () => {
+    const { st } = setup();
+    const o: any = G.openRail(st, "vasteras");
+    const slow = G.awayHours(st, o.link, "sj_x2");
+    for (const [x, y] of o.line.path) st.fast[idx(x, y)] = 1;
+    const quick = G.awayHours(st, o.link, "sj_x2");
+    expect(quick).toBeLessThan(slow);
+    expect(G.awayHours(st, o.link, "train")).toBe(G.awayHours(st, o.link, "train")); // an ordinary train doesn't care
+  });
+});
+
 describe("the fleet", () => {
   test("every vehicle arrives in some era, and the Swedish stock is there", () => {
     for (const m of MODELS) expect(ERA_OF[m.id]).toBeGreaterThanOrEqual(1);

@@ -388,7 +388,9 @@ function regionHtml() {
     };
     const linked = (ctx.st.links ?? []).some((q) => q.to === c.id);
     const office = ctx.st.mode === "career" && linked ? `<button class="btn dark" data-act="visit" data-city="${c.id}">${hasOffice(c.id) ? `Go to ${ctx.esc(c.name)}` : `Open operations in ${ctx.esc(c.name)}`}</button>` : "";
-    return `<div class="cityRow"><div class="cityRowHead"><b>${ctx.esc(c.name)}</b><small>${km} km</small>${office}</div>${modeRow("rail")}</div>`;
+    // old-style services (from before real trains) still show here; new routes are below
+    const legacy = (ctx.st.links ?? []).some((q) => q.to === c.id && q.mode === "rail" && q.line == null);
+    return office || legacy ? `<div class="cityRow"><div class="cityRowHead"><b>${ctx.esc(c.name)}</b><small>${km} km</small>${office}</div>${legacy ? modeRow("rail") : ""}</div>` : "";
   }).join("");
   return `<div class="chartTitle">Your Sweden <span>intercity</span></div>
     <div class="regionBox">${swedenSvg()}
@@ -399,7 +401,34 @@ function regionHtml() {
       </div>
     </div>
     ${rows}
+    ${railHtml(central)}
     ${airHtml(airport)}`;
+}
+/** Regional and intercity trains: every destination from here, and your routes with their trains. */
+function railHtml(central) {
+  const dests = Object.entries(G.RAIL_DEST[G.CITY.id] ?? {});
+  if (!dests.length) return "";
+  const ARROW = { N: "↑", S: "↓", E: "→", W: "←" };
+  const row = ([id, d]) => {
+    const l = (ctx.st.links ?? []).find((q) => q.to === id && q.mode === "rail" && q.line != null);
+    const head = `<div class="routeHead"><b>${ctx.esc(d.name)}</b><small>${ARROW[d.side]} ${d.km} km · ${ctx.kr(G.railFare(id))}</small>${l ? `<button class="btn ghost iconBtn" data-act="closeRail" data-link="${l.id}" type="button" title="Close the route (trains sold at half price)" aria-label="Close the route">${icon("close", 14)}</button>` : ""}</div>`;
+    if (!l) {
+      const c = G.canOpenRail(ctx.st, id);
+      return `<div class="routeRow">${head}<div class="fleetChips"><button class="btn${c.ok ? "" : " ghost"}" data-act="openRail" data-to="${id}" type="button" ${c.ok ? "" : "disabled"}>Open · ${ctx.kr(G.railRouteFee(id))}</button>${c.ok ? "" : `<small>${ctx.esc(c.reason)}</small>`}</div></div>`;
+    }
+    const load = G.railLoad(ctx.st, l), served = load.demand ? Math.min(1, load.carried / load.demand) : 0;
+    const trains = ctx.st.vehicles.filter((v) => v.line === l.line);
+    const chips = trains.map((v) => `<span class="planeChip">${ctx.esc(MODEL[G.VEHICLES[v.type]?.base ?? v.type]?.short ?? G.VEHICLES[v.type]?.name ?? "")}${v.away ? " ·  away" : ""}</span>`).join("");
+    const note = !load.seats ? "Buy a train to start running" : load.seats > load.demand * 1.6 ? "Half empty: too many seats" : load.seats < load.demand * 0.9 ? `${(load.demand - load.seats).toLocaleString("sv-SE")} a day can't get a seat` : "Well matched";
+    return `<div class="routeRow">${head}
+      <div class="fleetChips">${chips || '<small class="muted">No trains yet</small>'}<button class="btn small" data-act="buyTrain" data-link="${l.id}" type="button">+ Train</button></div>
+      <span class="meter wide${!load.seats || load.seats < load.demand * 0.9 ? " warm" : ""}"><i style="width:${Math.round(served * 100)}%"></i></span>
+      <div class="barLabel small"><span>${load.carried.toLocaleString("sv-SE")} of ${load.demand.toLocaleString("sv-SE")} a day</span><span>${note}</span></div></div>`;
+  };
+  const group = (title, list) => (list.length ? `<h4 class="subTitle">${title}</h4>${list.map(row).join("")}` : "");
+  return `<div class="chartTitle">Trains out of town <span>${central ? `from ${ctx.esc(central.name)}` : "from your Centralen"}</span></div>
+    <p class="tip-note">Lay railway from your Centralen to the edge of the map on the side a town lies, then open the route and buy trains for it. They run on your track and leave the map at the edge.</p>
+    ${group("Regional", dests.filter(([, d]) => d.regional))}${group("Intercity", dests.filter(([, d]) => !d.regional))}`;
 }
 /** Your air routes: each with its planes, and how well their seats match the people who want to fly. */
 function airHtml(airport) {
@@ -703,6 +732,16 @@ ctx.$("tabBody").addEventListener("click", (e) => {
     ctx.checkpoint("intercity");
     const r = G.openLink(ctx.st, b.dataset.to, b.dataset.mode);
     if (r.ok) { play("goal"); ctx.toast(b.dataset.mode === "air" ? "✈️" : "🚄", `${G.LINK_MODES[b.dataset.mode].name} to ${G.CITIES[b.dataset.to].name}`, "Travellers will start arriving at your terminal"); ctx.news(`New ${b.dataset.mode === "air" ? "flights" : "trains"} to ${G.CITIES[b.dataset.to].name}! The whole city wants a ticket.`); } else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
+  } else if (act === "openRail") {
+    ctx.checkpoint("rail route");
+    const r = G.openRail(ctx.st, b.dataset.to);
+    if (r.ok) { play("goal"); ctx.R.rebuildStations(); ctx.syncLabels(true); ctx.news(`New trains to ${r.line.name}! The timetable is printed, the platform clock wound.`); ctx.trainCard(r.link.id); } else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
+  } else if (act === "buyTrain") {
+    ctx.trainCard(Number(b.dataset.link));
+    return;
+  } else if (act === "closeRail") {
+    ctx.checkpoint("close rail route");
+    if (G.closeRail(ctx.st, Number(b.dataset.link)).ok) { play("bulldoze"); ctx.R.rebuildStations(); ctx.syncLabels(true); }
   } else if (act === "openRoutes") {
     ctx.airRoutesCard();
     return;

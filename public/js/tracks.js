@@ -423,7 +423,7 @@ export function createTracks(ctx) {
         for (const [pair, ry] of CORNERS) if (has(pair[0]) && has(pair[1])) add(k + "Arc" + (k === "ballast" ? edgeOf(tx, ty, pair) : ""), wx, y, wz, ry);
       } else {
         for (const d of dirs) add(!street && streetTrackNext(tx, ty, d) ? "ballastEdge" : k + "Half", wx, y, wz, ROT[d]);
-        if (dirs.length === 1) add("buffer", wx, y, wz, ROT[dirs[0]]);
+        if (dirs.length === 1 && tx > 0 && ty > 0 && tx < W - 1 && ty < H - 1) add("buffer", wx, y, wz, ROT[dirs[0]]); // none at the map edge: the track runs on beyond it
       }
       // no wire under a viaduct: the deck is in the way
       if (!(bitsAt(ctx.st, i, 2) & HAS)) hang(tx, ty, wx, wz, y, dirs, !street, street ? "span" : wet ? "portalHigh" : "portalLow", !!station || isLevelCrossing(ctx.st, i), true);
@@ -459,7 +459,7 @@ export function createTracks(ctx) {
         for (const [pair, ry] of CORNERS) if (has(pair[0]) && has(pair[1])) add("ballastArc", wx, y, wz, ry);
       } else {
         for (const d of dirs) add("ballastHalf", wx, y, wz, ROT[d]);
-        if (dirs.length === 1) add("buffer", wx, y, wz, ROT[dirs[0]]);
+        if (dirs.length === 1 && tx > 0 && ty > 0 && tx < W - 1 && ty < H - 1) add("buffer", wx, y, wz, ROT[dirs[0]]); // none at the map edge: the track runs on beyond it
       }
       const vert = straightNS && !has("E") && !has("W"), horiz = straightEW && !has("N") && !has("S");
       const slim = (vert || horiz) && !stationAt(ctx.st, tx, ty, 2);

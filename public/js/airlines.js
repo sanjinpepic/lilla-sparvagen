@@ -74,5 +74,40 @@ export function createAirlines(ctx) {
     }));
   }
 
-  return { routesCard, aircraftCard };
+  /** The trains for one rail route: what each would carry there, and what it costs. */
+  function trainCard(linkId) {
+    const l = ctx.st.links?.find((q) => q.id === linkId && q.mode === "rail");
+    if (!l?.line) return;
+    const d = G.RAIL_DEST[G.CITY.id]?.[l.to], load = G.railLoad(ctx.st, l), fast = G.fastShare(ctx.st, l);
+    const types = Object.entries(G.VEHICLES).filter(([id, v]) => v.kind === "train" && v.units === 1 && v.base === id);
+    const rows = types.map(([id, v]) => {
+      const lock = G.vehicleLock(ctx.st, id);
+      const trips = G.railTripsPerDay(ctx.st, l, id), held = v.hs && fast < 0.5;
+      return `<div class="acRow${lock ? " locked" : ""}">
+        <div class="acInfo"><b>${esc(v.name)}${v.hs ? ` <span class="tag${held ? "" : " good"}">High-speed</span>` : ""}</b>
+          <small>${v.cap} seats · ${G.trainKmh(id)} km/h${held ? " · held to 160 km/h: the line out of town isn't high-speed" : ""}</small>
+          <small>${lock ? `<span class="bad">${esc(lock)}</span>` : `Here: ${trips.toFixed(1)} round trips a day, ${Math.round(v.cap * trips).toLocaleString("sv-SE")} seats a day each way · ${kr(v.run)}/h to run`}</small></div>
+        <button class="btn" data-buy="${id}" type="button" ${lock || ctx.st.money < v.cost ? "disabled" : ""}>Buy · ${kr(v.cost)}</button></div>`;
+    }).join("");
+    ctx.showCard(`<h2 class="withIcon">${icon("route", 24)} ${esc(d?.name ?? l.to)}</h2>
+      <div class="statTiles four">
+        <div><small>Distance</small><b>${km(d?.km ?? 0)}</b></div>
+        <div><small>Ticket</small><b>${kr(G.railFare(l.to))}</b></div>
+        <div><small>Want to travel</small><b>${load.demand.toLocaleString("sv-SE")}/day</b></div>
+        <div><small>Your seats</small><b class="${load.seats && load.seats < load.demand ? "bad" : ""}">${load.seats.toLocaleString("sv-SE")}/day</b></div>
+      </div>
+      <p class="muted">${Math.round(fast * 100)}% of the way out of town is high-speed track, viaduct or tunnel.${fast < 0.5 ? " Make it more than half and high-speed trains run flat out." : ""}</p>
+      <div class="acList">${rows}</div>`, [{ label: "Done", cls: "dark", do: () => {} }], () => {});
+    ctx.$("card").classList.add("wide");
+    ctx.$("card").querySelectorAll("[data-buy]").forEach((b) => b.addEventListener("click", () => {
+      ctx.checkpoint("train");
+      const r = G.buyTrainFor(ctx.st, l.id, b.dataset.buy);
+      if (!r.ok) { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); return; }
+      play("buy");
+      ctx.renderPanel();
+      trainCard(l.id);
+    }));
+  }
+
+  return { routesCard, aircraftCard, trainCard };
 }

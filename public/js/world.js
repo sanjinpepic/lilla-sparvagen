@@ -232,7 +232,8 @@ function servedDistricts(st, line) {
   return new Set(line.stations.map((id) => stationById(st, id)?.d).filter(Boolean));
 }
 function runningLines(st) {
-  return st.lines.filter((l) => !l.broken && st.vehicles.some((v) => v.line === l.id));
+  // intercity lines carry travellers to other cities, not people across town
+  return st.lines.filter((l) => !l.broken && !l.intercity && st.vehicles.some((v) => v.line === l.id));
 }
 /** Is this goal met? */
 function goalMet(st, g) {
@@ -931,6 +932,7 @@ export function tileFun(st, i) {
 }
 
 function updateCatchment(st, s) {
+  if (s.portal) { s.res = s.jobs = s.fun = 0; return; } // the edge of the map: nobody lives at a portal
   let res = 0, jobs = 0, fun = 0;
   for (const i of catchmentTiles(s.x, s.y, stationLevel(s).radius)) { res += tileRes(st, i); jobs += tileJobs(st, i); fun += tileFun(st, i); }
   s.res = Math.round(res); // whole people (lots of homes or shops count in fractions)
@@ -1663,6 +1665,8 @@ function arrive(st, v, line, sid) {
     });
   }
   v.dwell = lvl.dwell;
+  if (s.portal) { v.dwell = awayHours(st, st.links?.find((q) => q.id === line.intercity) ?? {}, v.type) * GAME_HOUR; v.away = true; } // off the map and back
+  else v.away = false;
   v.trips++;
   emit(st, { type: "arrive", vehicle: v.id, station: sid, off: n, on: boarded });
 }
@@ -1778,6 +1782,7 @@ function moveVehicle(st, v, dt) {
     return;
   }
   if (v.dwell > 0) { v.dwell -= dt; v.speed = 0; return; }
+  if (v.away) v.away = false; // back from the trip beyond the edge
   const spec = VEHICLES[v.type];
   const { accel, brake } = drivingOf(spec);
 
@@ -3344,6 +3349,155 @@ export function setServices(st, linkId, delta) {
   return { ok: true, link: l };
 }
 
+// ---------------------------------------------------------------- intercity and regional trains: real trains on your track
+// Open a route from your Centralen to a town or city off the map: it needs railway reaching the map
+// edge on that side. A portal station goes on the edge, and a line runs from Centralen out to it.
+// Trains you buy for the route run on your own track (high-speed track, viaducts and tunnels make
+// them quicker), leave the map at the portal, and are away for the trip there and back. Seats a day
+// (each train's seats × round trips a day) up to how many want to travel, brings travellers into
+// town at Centralen and takes them out from all over it; each pays a fare that grows with the
+// distance. A high-speed train only runs flat out away from town if the line out of the city is
+// high-speed too (high-speed track, viaducts or tunnels for most of the way to the edge).
+export const RAIL_DEST = {
+  stockholm: {
+    sodertalje: { name: "Södertälje", km: 36, pop: 0.55, side: "S", regional: true },
+    uppsala: { name: "Uppsala", km: 70, pop: 0.9, side: "N", regional: true },
+    vasteras: { name: "Västerås", km: 110, pop: 0.6, side: "W", regional: true },
+    norrkoping: { name: "Norrköping", km: 160, pop: 0.55, side: "S" },
+    sundsvall: { name: "Sundsvall", km: 380, pop: 0.4, side: "N" },
+    goteborg: { name: "Göteborg", km: 470, pop: 1, side: "W" },
+    oslo: { name: "Oslo", km: 530, pop: 0.6, side: "W" },
+    malmo: { name: "Malmö", km: 610, pop: 0.85, side: "S" },
+  },
+  goteborg: {
+    kungsbacka: { name: "Kungsbacka", km: 28, pop: 0.5, side: "S", regional: true },
+    boras: { name: "Borås", km: 65, pop: 0.7, side: "E", regional: true },
+    trollhattan: { name: "Trollhättan", km: 75, pop: 0.55, side: "N", regional: true },
+    malmo: { name: "Malmö", km: 270, pop: 0.8, side: "S" },
+    oslo: { name: "Oslo", km: 290, pop: 0.6, side: "N" },
+    copenhagen: { name: "Copenhagen", km: 320, pop: 0.7, side: "S" },
+    stockholm: { name: "Stockholm", km: 470, pop: 1, side: "E" },
+  },
+  malmo: {
+    lund: { name: "Lund", km: 18, pop: 0.9, side: "N", regional: true },
+    copenhagen: { name: "Copenhagen", km: 40, pop: 1, side: "W", regional: true },
+    ystad: { name: "Ystad", km: 60, pop: 0.4, side: "E", regional: true },
+    helsingborg: { name: "Helsingborg", km: 60, pop: 0.7, side: "N", regional: true },
+    goteborg: { name: "Göteborg", km: 270, pop: 0.8, side: "N" },
+    stockholm: { name: "Stockholm", km: 610, pop: 1, side: "N" },
+    hamburg: { name: "Hamburg", km: 530, pop: 0.5, side: "S" },
+  },
+};
+export const RAIL_DEMAND = 1200; // travellers a day each way on the busiest route
+const railDest = (to) => RAIL_DEST[CITY.id]?.[to];
+export const railFare = (to) => Math.round((60 + (railDest(to)?.km ?? 200) * 0.45) / 5) * 5;
+export const railRouteFee = (to) => Math.round((15000 + (railDest(to)?.km ?? 200) * 60) / 1000) * 1000;
+/** A train's speed in km/h, from its speed on the map. */
+export const trainKmh = (type) => Math.round((VEHICLES[type]?.speed ?? 3) * 40);
+/** The line of a route, and the share of its way to the edge that's fast (high-speed track, viaduct, tunnel). */
+export function routeLine(st, l) { return l.line != null ? lineById(st, l.line) : null; }
+export function fastShare(st, l) {
+  const line = routeLine(st, l);
+  if (!line?.path?.length) return 0;
+  let fast = 0;
+  for (const [x, y, lv] of line.path) if (lv || st.fast?.[idx(x, y)]) fast++;
+  return fast / line.path.length;
+}
+/** Hours a train of this type is away beyond the edge, there and back. */
+export function awayHours(st, l, type) {
+  const d = railDest(l.to);
+  let kmh = trainKmh(type);
+  if (VEHICLES[type]?.hs && fastShare(st, l) < 0.5) kmh = Math.min(kmh, 160); // held back by a slow line out of town
+  return (2 * (d?.km ?? 200)) / kmh;
+}
+/** Round trips a day for one train: in service 17 hours, each trip the time away, the run across town and an hour's turnaround. */
+export const RAIL_SERVICE_HOURS = 17;
+export function railTripsPerDay(st, l, type) {
+  const line = routeLine(st, l);
+  const tiles = line?.path?.length ?? 10;
+  const onMap = (2 * tiles) / Math.max(0.5, VEHICLES[type]?.speed ?? 3) / GAME_HOUR;
+  return RAIL_SERVICE_HOURS / (awayHours(st, l, type) + onMap + 1);
+}
+/** What a rail route carries: seats a day, travellers who want to go, and those it takes (each way). */
+export function railLoad(st, l) {
+  const d = railDest(l.to);
+  const trains = st.vehicles.filter((v) => v.line === l.line);
+  const seats = Math.round(trains.reduce((a, v) => a + (VEHICLES[v.type]?.cap ?? 0) * railTripsPerDay(st, l, v.type), 0));
+  const eraMul = st.mode === "career" ? [0.5, 0.65, 0.85, 1][(st.era ?? 1) - 1] : 1;
+  const demand = Math.round((d?.pop ?? 0.6) * RAIL_DEMAND * eraMul * (d?.regional ? 1.2 : 1));
+  return { seats, demand, carried: Math.min(seats, demand), trains: trains.length };
+}
+/** The map edge tiles on a side that have track running off the map. */
+function edgeTracks(st, side) {
+  const out = [];
+  const tiles = side === "N" ? [...Array(W).keys()].map((x) => [x, 0]) : side === "S" ? [...Array(W).keys()].map((x) => [x, H - 1]) : side === "W" ? [...Array(H).keys()].map((y) => [0, y]) : [...Array(H).keys()].map((y) => [W - 1, y]);
+  for (const [x, y] of tiles) for (const lv of [SURFACE, ABOVE, UNDER]) if (bitsAt(st, idx(x, y), lv) & HAS) out.push([x, y, lv]);
+  return out;
+}
+export function canOpenRail(st, to) {
+  const d = railDest(to);
+  if (!d) return { ok: false, reason: "No trains go there from here." };
+  if (st.links?.some((l) => l.to === to && l.mode === "rail")) return { ok: false, reason: "You already run trains there." };
+  const central = terminalOf(st, "rail");
+  if (!central) return { ok: false, reason: "First make a station your Centralen (Station tab)." };
+  if (!edgeTracks(st, d.side).length) return { ok: false, reason: `Lay railway to the ${{ N: "north", S: "south", E: "east", W: "west" }[d.side]} edge of the map first: ${d.name} is that way.` };
+  if (st.money < railRouteFee(to)) return { ok: false, reason: "Not enough money." };
+  return { ok: true, cost: railRouteFee(to) };
+}
+/** Open a rail route: a portal on the edge (or the one already there) and a line from Centralen to it. */
+export function openRail(st, to) {
+  const c = canOpenRail(st, to);
+  if (!c.ok) return c;
+  const d = railDest(to), central = terminalOf(st, "rail");
+  let line = null, portal = null, made = null;
+  for (const [x, y, lv] of edgeTracks(st, d.side)) {
+    portal = st.stations.find((q) => q.portal && q.x === x && q.y === y) ?? null;
+    if (!portal) {
+      const money = st.money;
+      const r = placeStation(st, x, y, lv);
+      st.money = money; // the portal comes with the route fee
+      if (!r.ok) continue;
+      portal = r.station;
+      made = portal;
+      Object.assign(portal, { portal: true, name: `→ ${d.name}`, plenOld: MAX_PLATFORM, res: 0, jobs: 0, fun: 0 });
+    }
+    const lr = createLine(st, [central.id, portal.id]);
+    if (lr.ok) { line = lr.line; break; }
+    if (made) { st.stations = st.stations.filter((q) => q !== made); made = null; }
+  }
+  if (!line) return { ok: false, reason: `Your railway to the edge doesn't connect to ${central.name}. Join them with track (trains need railway, not street track).` };
+  st.links ??= [];
+  st.nextLink = (st.nextLink ?? 0) + 1;
+  const l = { id: st.nextLink, to, mode: "rail", line: line.id, carried: 0, opened: st.t };
+  line.intercity = l.id;
+  line.name = d.name;
+  st.links.push(l);
+  st.money -= c.cost;
+  st.spent += c.cost;
+  emit(st, { type: "link-open", link: l });
+  return { ok: true, link: l, line };
+}
+export function buyTrainFor(st, linkId, type) {
+  const l = st.links?.find((q) => q.id === linkId && q.mode === "rail");
+  if (!l?.line) return { ok: false, reason: "That route is gone." };
+  if (VEHICLES[type]?.kind !== "train") return { ok: false, reason: "Intercity routes take trains." };
+  return buyVehicle(st, l.line, type);
+}
+export function closeRail(st, linkId) {
+  const l = st.links?.find((q) => q.id === linkId && q.mode === "rail");
+  if (!l) return { ok: false };
+  const line = routeLine(st, l);
+  if (line) {
+    for (const v of st.vehicles.filter((q) => q.line === line.id)) st.money += Math.round((VEHICLES[v.type]?.cost ?? 0) / 2);
+    st.vehicles = st.vehicles.filter((q) => q.line !== line.id);
+    st.lines = st.lines.filter((q) => q !== line);
+    // the portal goes when no route uses it any more
+    for (const p of st.stations.filter((q) => q.portal)) if (!st.lines.some((q) => q.stations.includes(p.id))) st.stations = st.stations.filter((q) => q !== p);
+  }
+  st.links = st.links.filter((q) => q !== l);
+  return { ok: true };
+}
+
 // ---------------------------------------------------------------- airlines: routes, and the aircraft that fly them
 // From the airport you open routes (domestic, Nordic, Europe, long-haul) and buy aircraft for each.
 // A route carries as many travellers a day as its planes have seats for (seats × round trips, which
@@ -3414,15 +3568,17 @@ export function routeLoad(st, l) {
 }
 /** A link's strength in old-style services: rail by its trains, air by the travellers its planes carry. */
 export function linkUnits(st, l) {
+  if (l.mode === "rail" && l.line != null) return railLoad(st, l).carried / TRAVELLERS_PER_UNIT;
   if (l.mode !== "air") return l.services ?? 0;
   return routeLoad(st, l).carried / TRAVELLERS_PER_UNIT;
 }
 /** Running cost an hour: per train on rail, per seat on the planes. */
 export function linkRunCost(l) {
+  if (l.mode === "rail" && l.line != null) return 0; // its trains pay their own way, like any vehicle
   if (l.mode !== "air") return LINK_MODES[l.mode].run * (l.services ?? 0);
   return (l.planes ?? []).reduce((a, p) => a + AIRCRAFT[p.type].seats * PLANE_RUN, 0);
 }
-export const linkFare = (l) => (l.mode === "air" ? routeFare(l.to) : LINK_MODES[l.mode].fare);
+export const linkFare = (l) => (l.mode === "air" ? routeFare(l.to) : l.line != null ? railFare(l.to) : LINK_MODES[l.mode].fare);
 export function canOpenRoute(st, to) {
   if (!AIR_DEST[to]) return { ok: false, reason: "No airport there." };
   if (to === CITY.id) return { ok: false, reason: "That's this city." };

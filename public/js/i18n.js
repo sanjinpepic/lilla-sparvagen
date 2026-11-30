@@ -131,6 +131,10 @@ const SV = {
   "No through: only cars going there come in": "Ingen genomfart: bara bilar som ska dit kör in",
   "No sign: take the signs away": "Ingen skylt: ta bort skyltarna",
   "Build 6 tiles of promenade.": "Bygg 6 rutor promenad.", "Build 5 tiles of highway. The council cheers; the neighbours don't.": "Bygg 5 rutor motorväg. Fullmäktige jublar; grannarna gör det inte.", "Tear down 3 tiles of highway: rebuild them as streets, boulevards or promenades.": "Riv 3 rutor motorväg: bygg om dem till gator, boulevarder eller promenader.",
+  "Trains out of town": "Tåg ut ur stan", "Regional": "Regionaltåg", "Intercity": "Fjärrtåg", "No trains yet": "Inga tåg än", "+ Train": "+ Tåg", "Buy a train to start running": "Köp ett tåg för att börja köra", "Want to travel": "Vill resa", "Your seats": "Dina platser", "High-speed": "Höghastighet",
+  "Lay railway from your Centralen to the edge of the map on the side a town lies, then open the route and buy trains for it. They run on your track and leave the map at the edge.": "Bygg järnväg från din Centralen till kartans kant åt det håll en stad ligger, öppna sedan linjen och köp tåg till den. De går på dina spår och lämnar kartan vid kanten.",
+  "First make a station your Centralen (Station tab).": "Gör först en station till din Centralen (fliken Station).",
+  "You already run trains there.": "Du kör redan tåg dit.", "Intercity routes take trains.": "Fjärrlinjer tar tåg.",
   "Tram": "Spårvagn", "Train": "Tåg", "Street track": "Gatuspår", "Railway": "Järnväg", "High-speed": "Höghastighet", "Tram street": "Spårvagnsgata", "Street": "Gata", "One-way": "Enkelriktad", "Boulevard": "Boulevard", "Highway": "Motorväg", "/tile": "/ruta",
   "Tram track along a street, among the cars · Shift for a straight line": "Spårvagnsspår längs en gata, bland bilarna · Shift för en rak linje",
   "A new street with tram track down it, in one go": "En ny gata med spårvagnsspår i, i ett svep",
@@ -357,6 +361,12 @@ const SV = {
 };
 // phrases with numbers or names in them
 const SV_PATTERNS = [
+  [/^from (.+)$/, "från $1"],
+  [/^Lay railway to the (north|south|east|west) edge of the map first: (.+) is that way\.$/, (m, d, c) => `Bygg först järnväg till kartans ${{ north: "norra", south: "södra", east: "östra", west: "västra" }[d]} kant: ${c} ligger åt det hållet.`],
+  [/^(\d[\d ]*) a day can.t get a seat$/, "$1 om dagen får ingen plats"],
+  [/^(\d+)% of the way out of town is high-speed track, viaduct or tunnel\.( Make it more than half and high-speed trains run flat out\.)?$/, (m, p, more) => `${p}% av vägen ut ur stan är höghastighetsbana, viadukt eller tunnel.${more ? " Gör det till mer än hälften så kör snabbtågen för fullt." : ""}`],
+  [/^Here: ([\d.]+) round trips a day, ([\d ]+) seats a day each way · (.+)\/h to run$/, "Här: $1 tur och retur om dagen, $2 platser om dagen åt var håll · $3/h i drift"],
+  [/^(\d+) seats · (\d+) km\/h( · held to 160 km\/h: the line out of town isn.t high-speed)?$/, (m, c, k, held) => `${c} platser · ${k} km/h${held ? " · max 160 km/h: banan ut ur stan är inte höghastighet" : ""}`],
   [/^No coupled sets on this line\.$/, "Inga kopplade par på den här linjen."],
   [/^Arrives in (\d+) \((.+)\)\.$/, (m, y, t) => `Kommer ${y} (${{ "Electric trams": "Elektriska spårvagnar" }[t] ?? t}).`],
   [/^A new (.+) joins the (.+) route: (\d+) seats, and the crew already know the way\.$/, "Ett nytt $1 börjar flyga $2-linjen: $3 platser, och besättningen hittar redan."],
