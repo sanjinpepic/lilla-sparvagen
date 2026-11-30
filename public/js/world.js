@@ -10,10 +10,10 @@ export const DIRS = [
   [-1, 0, WEST, E],
 ];
 
-export const PRICES = { platform: 1200, street: 80, track: 120, demolish: 180, bridge: 700, tunnel: 450, tunnelWater: 850, viaduct: 400, viaductWater: 800, passage: 150, station: 1800, depot: 6000, busStop: 500, road: 70, roadBridge: 550, pier: 2500 };
+export const PRICES = { platform: 1200, street: 80, track: 120, demolish: 180, bridge: 700, tunnel: 450, tunnelWater: 850, viaduct: 400, viaductWater: 800, passage: 150, station: 1800, depot: 6000, busStop: 500, road: 70, roadBridge: 550, pier: 2500, highspeed: 300, highspeedBridge: 1100 };
 // every model in the catalog, keyed by id ("tram" and "train" are the Stockholm A32 and X60)
 export const VEHICLES = Object.fromEntries(
-  [...MODELS, ...COUPLED].map((m) => [m.id, { name: m.name, city: m.city, kind: m.kind, cap: m.cap, speed: m.speed, run: m.run * 2.5, cost: m.cost, needs: m.needs, len: consistLength(m), accel: m.accel, curve: m.curve, units: m.coupled ?? 1, base: m.base ?? m.id }]),
+  [...MODELS, ...COUPLED].map((m) => [m.id, { name: m.name, city: m.city, kind: m.kind, cap: m.cap, speed: m.speed, hs: !!m.hs, run: m.run * 2.5, cost: m.cost, needs: m.needs, len: consistLength(m), accel: m.accel, curve: m.curve, units: m.coupled ?? 1, base: m.base ?? m.id }]),
 );
 export const FOLLOW_GAP = 0.35; // tiles kept free behind the vehicle ahead in the same lane
 export const LINE_COLORS = ["#e4403a", "#2f8ae0", "#3fb35a", "#f2a516", "#9b59d0", "#e0559a", "#1fb5ad", "#8a6d3b"];
@@ -278,6 +278,9 @@ export function newGame(seed = 7) {
     deep: new Uint8Array(W * H),
     high: new Uint8Array(W * H),
     road: new Uint8Array(W * H),
+    roadType: new Uint8Array(W * H), // index into ROAD_TYPES: street, one-way, boulevard, highway
+    roadDir: new Uint8Array(W * H), // a one-way street: the direction bit cars may go
+    fast: new Uint8Array(W * H), // high-speed railway on the ground
     streetRule: new Uint8Array(W * H),
     stations: [],
     lines: [],
@@ -373,13 +376,28 @@ function dragLevels(st, tiles, mode) {
 }
 /** Price a stretch of track. mode: "surface" or "tunnel". Existing track is reused for free. */
 export function planTrack(st, tiles, mode = "surface") {
+  // the kinds of surface track: "street" keeps to streets, "fast" is high-speed railway (never in
+  // the street, not even across it: it goes over or under); both are surface track
+  const kind = mode;
+  if (mode === "street" || mode === "fast") mode = "surface";
   let cost = 0, bridges = 0, fresh = 0, demolish = 0, streets = 0, homes = 0, jobs = 0, under = 0, over = 0, through = 0, rail = 0, crossings = 0;
   const levels = dragLevels(st, tiles, mode);
   for (const [k, [x, y]] of tiles.entries()) {
     if (!inBounds(x, y)) return { ok: false, cost, reason: "That's off the edge of the map." };
     const i = idx(x, y);
-    if (bitsAt(st, i, levels[k]) & HAS) continue;
+    if (bitsAt(st, i, levels[k]) & HAS) {
+      // upgrading railway already there to high-speed: pay the difference
+      if (kind === "fast" && levels[k] === SURFACE && !st.fast?.[i]) {
+        if (st.zone[i] === ZONE.STREET && !isWater(st, i)) return { ok: false, cost, reason: "High-speed track can't run in or across a street: take it over on a viaduct or under in a tunnel." };
+        cost += isWater(st, i) ? PRICES.highspeedBridge - PRICES.bridge : PRICES.highspeed - PRICES.track;
+        fresh++;
+      }
+      continue;
+    }
     if (!isOpenTile(st, i)) return { ok: false, cost, reason: closedReason(st, i) };
+    if (levels[k] === SURFACE && mode === "surface" && isHighway(st, i)) return { ok: false, cost, reason: "Track can't run along or across a highway: take it over on a viaduct or under in a tunnel." };
+    if (kind === "street" && levels[k] === SURFACE && (st.zone[i] !== ZONE.STREET || isWater(st, i))) return { ok: false, cost, reason: "Street track goes along streets. For track through the blocks, use Railway (Train tab), or draw a Tram street in the Roads menu." };
+    if (kind === "fast" && levels[k] === SURFACE && st.zone[i] === ZONE.STREET && !isWater(st, i)) return { ok: false, cost, reason: "High-speed track can't run in or across a street: take it over on a viaduct or under in a tunnel." };
     if (mode === "tunnel" && hasSurfaceTrack(st, i)) under++; // passing under street track
     if (mode === "tunnel") {
       fresh++;
@@ -402,7 +420,7 @@ export function planTrack(st, tiles, mode = "surface") {
     const place = st.places?.find((q) => q.i === i);
     if (place) return { ok: false, cost, reason: `That's the new ${place.kind}. Go round it, or tunnel under.` };
     fresh++;
-    if (isWater(st, i)) { cost += PRICES.bridge; bridges++; }
+    if (isWater(st, i)) { cost += kind === "fast" ? PRICES.highspeedBridge : PRICES.bridge; bridges++; }
     else if (st.zone[i] === ZONE.STREET) {
       cost += PRICES.street; streets++;
       // straight across the street from off-street track on both sides: a level crossing
@@ -411,7 +429,7 @@ export function planTrack(st, tiles, mode = "surface") {
     }
     else {
       rail++;
-      cost += PRICES.track;
+      cost += kind === "fast" ? PRICES.highspeed : PRICES.track;
       const d = DISTRICTS[st.grid[i]];
       if (st.level[i] && d.kind !== "park") { cost += PRICES.demolish; demolish++; homes += tileRes(st, i); jobs += tileJobs(st, i); }
     }
@@ -463,6 +481,8 @@ function rampProblem(st, L = st) {
 export function buildTrack(st, tiles, mode = "surface") {
   const plan = planTrack(st, tiles, mode);
   if (!plan.ok) return plan;
+  const kind = mode;
+  if (mode === "street" || mode === "fast") mode = "surface";
   // lay it on a copy first so a bad tunnel mouth can be refused cleanly
   const L = draftOf(st), lv = plan.levels;
   tiles.forEach(([x, y], k) => {
@@ -483,6 +503,13 @@ export function buildTrack(st, tiles, mode = "surface") {
     const i = idx(x, y);
     if (isWater(st, i) || !st.level[i]) return;
     if (lv[k] === SURFACE && !hasSurfaceTrack(st, i)) clearLot(st, i);
+  });
+  st.fast ??= new Uint8Array(W * H);
+  tiles.forEach(([x, y], k) => {
+    const i = idx(x, y);
+    if (lv[k] !== SURFACE) return;
+    if (kind === "fast") st.fast[i] = 1;
+    else if (!(st.track[i] & HAS)) st.fast[i] = 0; // fresh ordinary track (an old flag from bulldozed track goes)
   });
   st.track = L.track;
   st.deep = L.deep;
@@ -1778,6 +1805,7 @@ function moveVehicle(st, v, dt) {
     limit = Math.min(limit, Math.sqrt(curveSpeed * curveSpeed + 2 * brake * toCurve));
   }
   limit *= st.weatherSlow ?? 1; // snow slows everything down
+  let boosted = false;
   if (!line.ferry) {
     const at = pathAt(line, v.pos, v.dir), ti = idx(Math.round(at.x), Math.round(at.y));
     if (at.lv < 0.5) {
@@ -1786,9 +1814,13 @@ function moveVehicle(st, v, dt) {
       // a train in the street (built before railway was a thing) crawls along it
       if (NEEDS_RAIL.has(spec.kind) && trackKind(st, ti) === "street") limit = Math.min(limit, STREET_CRAWL);
     }
+    // high-speed trains open up on high-speed track, and on viaducts and in tunnels (nothing crosses there)
+    if (spec.hs && (at.lv > 0.5 || at.lv < -0.5 || st.fast?.[ti])) { limit *= HS_BOOST; boosted = true; }
   }
   limit = Math.min(limit, Math.sqrt(2 * brake * dist) + 0.12);
-  let room = roomAhead(st, v, line, 4);
+  // a train looks 4 tiles ahead for what it may have to stop for, which tops it out at about
+  // 3 tiles a second; a high-speed train on high-speed track looks further and goes faster
+  let room = roomAhead(st, v, line, boosted ? 4 * HS_BOOST * HS_BOOST : 4);
   const box = line.ferry ? null : junctionHold(st, v, line);
   const waitJ = box && box.room < 0.08 ? box.j : null;
   if (waitJ !== v.waitJ) v.waitSince = waitJ == null ? null : st.t;
@@ -1830,6 +1862,7 @@ const CURVE_SPEED = 1.3; // tiles per second through a 90° bend
 /** Long, heavy trains take a bend slower than a tram: high speed only pays on long straight runs. */
 const CURVE_BY_KIND = { metro: 1.1, train: 0.9 };
 const STREET_CRAWL = 0.8; // tiles per second for a metro or train stuck on street track
+const HS_BOOST = 1.45; // how much faster a high-speed train runs where the track lets it
 const JERK_TIME = 0.5; // seconds for the pull-away push to build up to full
 /** Acceleration and braking, in tiles/s². Long trains are heavier and gentler. */
 const DRIVING = { tram: { accel: 1.3, brake: 1.7 }, metro: { accel: 1.1, brake: 1.5 }, bus: { accel: 1.0, brake: 1.5 }, train: { accel: 0.8, brake: 1.2 }, ferry: { accel: 0.45, brake: 0.6 } };
@@ -2234,7 +2267,7 @@ export function serialize(st) {
   const o = { ...st, events: [] };
   o.stations = st.stations.map((s) => (s.waiting?.length ? { ...s, waiting: s.waiting.map(packPassenger) } : s));
   o.vehicles = st.vehicles.map((v) => (v.load?.length ? { ...v, load: v.load.map(packPassenger) } : v));
-  for (const k of ["level", "variant", "use", "landmark", "track", "deep", "high", "zone", "road", "streetRule", "streetSign"]) if (st[k]) o[k] = Array.from(st[k]);
+  for (const k of ["level", "variant", "use", "landmark", "track", "deep", "high", "zone", "road", "roadType", "roadDir", "fast", "streetRule", "streetSign"]) if (st[k]) o[k] = Array.from(st[k]);
   return JSON.stringify(o);
 }
 
@@ -2253,6 +2286,7 @@ export function deserialize(json) {
   for (const v of o.vehicles) if (v.load) v.load = v.load.map(unpackPassenger);
   o.zone = Uint8Array.from(o.zone);
   o.road = o.road ? Uint8Array.from(o.road) : new Uint8Array(W * H);
+  for (const k of ["roadType", "roadDir", "fast"]) o[k] = o[k] ? Uint8Array.from(o[k]) : new Uint8Array(W * H);
   o.streetRule = o.streetRule ? Uint8Array.from(o.streetRule) : new Uint8Array(W * H);
   o.streetSign = o.streetSign ? Uint8Array.from(o.streetSign) : new Uint8Array(W * H);
   o.junctionCtl ??= {};
@@ -3440,6 +3474,7 @@ export function canPlaceBusStop(st, x, y) {
   if (depotAt(st, x, y)) return { ok: false, reason: "That's a depot." };
   if (!isOpenTile(st, i)) return { ok: false, reason: closedReason(st, i) };
   if (isWater(st, i) || st.zone[i] !== ZONE.STREET) return { ok: false, reason: "Bus stops go on a street." };
+  if (isHighway(st, i)) return { ok: false, reason: "No stops on a highway: put it on a street beside it." };
   if (PRICES.busStop > st.money) return { ok: false, reason: "Not enough money." };
   return { ok: true, cost: PRICES.busStop };
 }
@@ -3487,38 +3522,79 @@ function roadBfs(st, a, b) {
 
 // ---------------------------------------------------------------- roads
 // Draw streets for buses: on land a road buys out whatever stands there, over water it's a road
-// bridge. Existing streets are free. Trams can share them (draw track on top as usual).
-export function planRoad(st, tiles) {
-  let cost = 0, bridges = 0, fresh = 0, demolish = 0, homes = 0, jobs = 0;
-  for (const [x, y] of tiles) {
+// bridge. Trams can share them (draw track on top as usual). Each street is one of the road types:
+// drawing a type over a street that's another type rebuilds it as that.
+export const ROAD_TYPES = [
+  { id: "street", name: "Street", cost: 70, convert: 40, cap: 1, step: 2, speed: 1, walks: true, text: "Two lanes, a sidewalk each side." },
+  { id: "oneway", name: "One-way street", cost: 60, convert: 40, cap: 0.8, step: 2, speed: 1, walks: true, text: "One lane, one way: the way you drag it. Cyclists may go both ways." },
+  { id: "boulevard", name: "Boulevard", cost: 240, convert: 180, cap: 2, step: 2, speed: 1.1, walks: true, text: "Two lanes each way and a row of trees down the middle. Twice the cars." },
+  { id: "highway", name: "Highway", cost: 380, convert: 320, cap: 3.2, step: 1, speed: 1.7, walks: false, text: "Fast and wide: three times the cars. No stops, no cyclists, no sidewalks, and no track: trams and trains cross over or under it." },
+];
+export const roadTypeAt = (st, i) => ROAD_TYPES[st.roadType?.[i] ?? 0] ?? ROAD_TYPES[0];
+export const isHighway = (st, i) => st.zone[i] === ZONE.STREET && st.roadType?.[i] === 3;
+const OPP_BIT = { [N]: S, [S]: N, [E]: WEST, [WEST]: E };
+const bitOf = (dx, dy) => (dx > 0 ? E : dx < 0 ? WEST : dy > 0 ? S : N);
+/** May a car on (or into) tile i move by (dx, dy)? Not against a one-way street. */
+export function oneWayOk(st, i, dx, dy) {
+  if (st.roadType?.[i] !== 1) return true;
+  return st.roadDir[i] !== OPP_BIT[bitOf(dx, dy)];
+}
+export function planRoad(st, tiles, type = "street") {
+  const t = Math.max(0, ROAD_TYPES.findIndex((q) => q.id === type)), T = ROAD_TYPES[t];
+  let cost = 0, bridges = 0, fresh = 0, demolish = 0, homes = 0, jobs = 0, converted = 0;
+  for (const [k, [x, y]] of tiles.entries()) {
     if (!inBounds(x, y)) return { ok: false, cost, reason: "That's off the edge of the map." };
     const i = idx(x, y);
-    if (st.zone[i] === ZONE.STREET) continue;
+    if (t === 3) {
+      if (stationAt(st, x, y)) return { ok: false, cost, reason: "There's a stop or station on that street: a highway can't have one." };
+      if (hasSurfaceTrack(st, i)) return { ok: false, cost, reason: "There's track in that street: a highway can't carry it. Sink the track into a tunnel or lift it onto a viaduct first." };
+    }
+    if (st.zone[i] === ZONE.STREET) {
+      if (!isOpenTile(st, i)) return { ok: false, cost, reason: closedReason(st, i) };
+      const dir = t === 1 ? roadDirAt(tiles, k) : 0;
+      if ((st.roadType?.[i] ?? 0) === t && (st.roadDir?.[i] ?? 0) === dir) continue;
+      cost += isWater(st, i) ? Math.round(T.convert * 1.5) : T.convert;
+      converted++;
+      continue;
+    }
     if (!isOpenTile(st, i)) return { ok: false, cost, reason: closedReason(st, i) };
     if (st.landmark[i] >= 0) return { ok: false, cost, reason: `Can't build a road through ${LANDMARKS[st.landmark[i]].name.toLowerCase()}.` };
     if (st.places?.some((q) => q.i === i)) return { ok: false, cost, reason: "That's a council project." };
     if (stationAt(st, x, y) || depotAt(st, x, y)) return { ok: false, cost, reason: "There's a station there." };
     fresh++;
-    if (isWater(st, i)) { cost += PRICES.roadBridge; bridges++; }
+    if (isWater(st, i)) { cost += Math.round(PRICES.roadBridge * T.cost / ROAD_TYPES[0].cost); bridges++; }
     else {
-      cost += PRICES.road;
+      cost += T.cost;
       if (st.level[i] && DISTRICTS[st.grid[i]]?.kind !== "park") { cost += PRICES.demolish; demolish++; homes += tileRes(st, i); jobs += tileJobs(st, i); }
     }
   }
   homes = Math.round(homes); jobs = Math.round(jobs);
-  if (cost > st.money) return { ok: false, cost, bridges, fresh, demolish, homes, jobs, reason: "Not enough money." };
-  return { ok: true, cost, bridges, fresh, demolish, homes, jobs, reason: null };
+  if (cost > st.money) return { ok: false, cost, bridges, fresh, demolish, homes, jobs, converted, reason: "Not enough money." };
+  return { ok: true, cost, bridges, fresh, demolish, homes, jobs, converted, reason: null };
 }
-export function buildRoad(st, tiles) {
-  const plan = planRoad(st, tiles);
+/** A one-way street drawn from tiles[0] to the end: the way it goes at tile k. */
+function roadDirAt(tiles, k) {
+  const a = tiles[Math.max(0, k === tiles.length - 1 ? k - 1 : k)], b = tiles[Math.min(tiles.length - 1, k === tiles.length - 1 ? k : k + 1)];
+  if (!a || !b || (a[0] === b[0] && a[1] === b[1])) return E;
+  return bitOf(b[0] - a[0], b[1] - a[1]);
+}
+export function buildRoad(st, tiles, type = "street") {
+  const plan = planRoad(st, tiles, type);
   if (!plan.ok) return plan;
+  const t = Math.max(0, ROAD_TYPES.findIndex((q) => q.id === type));
   st.road ??= new Uint8Array(W * H);
-  for (const [x, y] of tiles) {
+  st.roadType ??= new Uint8Array(W * H);
+  st.roadDir ??= new Uint8Array(W * H);
+  for (const [k, [x, y]] of tiles.entries()) {
     const i = idx(x, y);
-    if (st.zone[i] === ZONE.STREET) continue;
-    if (st.level[i]) clearLot(st, i);
-    st.zone[i] = ZONE.STREET;
-    st.road[i] = 1;
+    if (st.zone[i] !== ZONE.STREET) {
+      if (st.level[i]) clearLot(st, i);
+      st.zone[i] = ZONE.STREET;
+      st.road[i] = 1;
+    }
+    st.roadType[i] = t;
+    st.roadDir[i] = t === 1 ? roadDirAt(tiles, k) : 0;
+    if (t === 3 && st.streetRule) st.streetRule[i] = 0; // a highway has no bus lanes or strollers
   }
   st.roadCount = (st.roadCount ?? 0) + 1;
   st.money -= plan.cost;
@@ -3756,13 +3832,16 @@ function routeFlows(st, pairs, amount, flow, bikes) {
         const x = i % W, y = (i / W) | 0;
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           // the next street tile; the city's own bridges carry cars over short stretches of water
+          // a one-way street lets cars go its own way only (cyclists may go both ways)
+          if (!bikes && !oneWayOk(st, i, dx, dy)) continue;
           for (let k = 1; k <= CAR_BRIDGE; k++) {
             const nx = x + dx * k, ny = y + dy * k;
             if (nx < 0 || ny < 0 || nx >= W || ny >= H) break;
             const j = idx(nx, ny);
             if (drivable(st, j)) {
-              if (bikes || st.streetRule?.[j] !== 2) {
-                const nd = d + k + (bikes ? 0 : SIGN_COST[st.streetSign?.[j] ?? 0]);
+              if (bikes ? !isHighway(st, j) : st.streetRule?.[j] !== 2 && oneWayOk(st, j, dx, dy)) {
+                // in half-tile steps: a highway is quick, so the traffic heads for it
+                const nd = d + k * (bikes ? 2 : roadTypeAt(st, j).step) + (bikes ? 0 : SIGN_COST[st.streetSign?.[j] ?? 0]);
                 if (nd < dist[j]) { dist[j] = nd; prev[j] = i; (buckets[nd] ??= []).push(j); }
               }
               break;
@@ -3817,7 +3896,7 @@ export function congestionAt(st, i) {
 /** Car trips a day this street tile carries before it fills up. */
 function capAt(st, i) {
   const ctl = ctlAt(st, i);
-  return STREET_CAP * (ctl === "roundabout" ? 1.6 : ctl === "lights" ? 1.25 : ctl === "priority" ? 1.15 : 1);
+  return STREET_CAP * roadTypeAt(st, i).cap * (ctl === "roundabout" ? 1.6 : ctl === "lights" ? 1.25 : ctl === "priority" ? 1.15 : 1);
 }
 
 // ---------------------------------------------------------------- street rules: bus lanes and car-free streets
@@ -4250,7 +4329,7 @@ export const TRAFFIC_CONTROLS = {
   nothrough: { name: "No through traffic", cost: 60, sign: 2 },
   nosign: { name: "No sign", cost: 0, sign: 0 },
 };
-const SIGN_COST = [0, 1, 6]; // extra route cost per tile: none, 30 zone, no through traffic
+const SIGN_COST = [0, 2, 12]; // extra route cost per tile (in half-tile steps): none, 30 zone, no through traffic
 /** A street tile where streets meet from both directions. */
 export function isStreetJunction(st, i) {
   if (!drivable(st, i)) return false;

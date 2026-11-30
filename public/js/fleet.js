@@ -370,7 +370,7 @@ export const MODELS = [
   },
   // ---- high-speed trains: fast, huge and dear
   {
-    id: "jp_0", name: "Shinkansen 0 series", short: "Shinkansen", city: "Japan", flag: "🇯🇵", kind: "train",
+    id: "jp_0", hs: true, name: "Shinkansen 0 series", short: "Shinkansen", city: "Japan", flag: "🇯🇵", kind: "train",
     blurb: "The first bullet train, 1964: white and blue, with that round nose. Tokyo to Osaka in four hours, and the world never looked back.",
     cap: 280, speed: 5.6, run: 17, cost: 34000, accel: 0.8, needs: "train",
     sections: cars(4, 0.9, 1), gap: 0.04,
@@ -378,7 +378,7 @@ export const MODELS = [
     shape: { floor: 0.06, height: 0.33, wd: 0.32, nose: "bullet", noseLen: 0.28, ws: 0.5, windows: "band", frame: 0.05, bogies: "hidden", roof: "rounded", collector: "panto", lights: "round", joints: "gangway", doors: [0.08, 0.92], stripes: [{ y: 0.06, h: 0.12, color: "stripe" }] },
   },
   {
-    id: "fr_tgv", name: "TGV Sud-Est", short: "TGV", city: "France", flag: "🇫🇷", kind: "train",
+    id: "fr_tgv", hs: true, name: "TGV Sud-Est", short: "TGV", city: "France", flag: "🇫🇷", kind: "train",
     blurb: "The orange TGV of 1981: a power car at each end, low coaches between, and a world record for a train on wheels.",
     cap: 260, speed: 6.0, run: 18, cost: 38000, accel: 0.7, needs: "train",
     sections: [
@@ -390,7 +390,7 @@ export const MODELS = [
     shape: { floor: 0.05, height: 0.31, wd: 0.31, nose: "wedge", noseLen: 0.24, ws: 0.42, windows: "band", frame: 0.06, bogies: "visible", roof: "rounded", collector: "panto", lights: "slit", joints: "gangway", doors: [0.07, 0.93], stripes: [{ y: 0.3, h: 0.05, color: "stripe" }] },
   },
   {
-    id: "de_ice1", name: "ICE 1", short: "ICE", city: "Germany", flag: "🇩🇪", kind: "train",
+    id: "de_ice1", hs: true, name: "ICE 1", short: "ICE", city: "Germany", flag: "🇩🇪", kind: "train",
     blurb: "Germany's white express with the red stripe: a power car at each end and a long row of quiet, wide coaches.",
     cap: 270, speed: 5.9, run: 17.5, cost: 37000, accel: 0.8, needs: "train",
     sections: [
@@ -402,7 +402,7 @@ export const MODELS = [
     shape: { floor: 0.05, height: 0.33, wd: 0.32, nose: "round", noseLen: 0.2, ws: 0.44, windows: "band", frame: 0.06, bogies: "visible", roof: "rounded", collector: "panto", lights: "slit", joints: "gangway", doors: [0.07, 0.93], stripes: [{ y: 0.1, h: 0.05, color: "stripe" }] },
   },
   {
-    id: "jp_e5", name: "Shinkansen E5 Hayabusa", short: "E5", city: "Japan", flag: "🇯🇵", kind: "train",
+    id: "jp_e5", hs: true, name: "Shinkansen E5 Hayabusa", short: "E5", city: "Japan", flag: "🇯🇵", kind: "train",
     blurb: "Green and white, with a pink stripe and a nose fifteen metres long to calm the tunnel boom. The quickest thing on your rails.",
     cap: 320, speed: 6.5, run: 20, cost: 42000, accel: 0.8, needs: "train",
     sections: cars(4, 0.92, 1), gap: 0.04,
@@ -422,7 +422,7 @@ export const MODELS = [
     shape: { floor: 0.07, height: 0.33, wd: 0.31, nose: "flat", noseLen: 0.03, ws: 0.5, windows: "separate", bogies: "visible", roof: "rounded", collector: "panto", lights: "round", joints: "gangway", doors: [0.07, 0.93], stripes: [{ y: 0.42, h: 0.025, color: "stripe" }] },
   },
   {
-    id: "sj_x2", name: "SJ X2", short: "X2", city: "Sweden", flag: "🇸🇪", kind: "train",
+    id: "sj_x2", hs: true, name: "SJ X2", short: "X2", city: "Sweden", flag: "🇸🇪", kind: "train",
     blurb: "The tilting X2000 express in dark anthracite: a wedge-nosed power car, coaches and a driving car at the back. It leans into bends.",
     cap: 230, speed: 5.4, run: 15, cost: 30000, accel: 0.7, curve: 1.6, needs: "train",
     sections: [{ len: 0.62, cab: 1, panto: true, role: "loco" }, ...coaches(2, 0.84), { len: 0.84, cab: -1, panto: false }], gap: 0.05,
@@ -438,7 +438,7 @@ export const MODELS = [
     shape: { floor: 0.05, height: 0.46, wd: 0.32, nose: "round", noseLen: 0.15, ws: 0.55, windows: "double", frame: 0.03, bogies: "visible", roof: "rounded", collector: "panto", lights: "slit", joints: "gangway", doors: [0.2, 0.8], stripes: [{ y: 0.04, h: 0.05, color: "stripe" }] },
   },
   {
-    id: "sj_x55", name: "SJ X55", short: "X55", city: "Sweden", flag: "🇸🇪", kind: "train",
+    id: "sj_x55", hs: true, name: "SJ X55", short: "X55", city: "Sweden", flag: "🇸🇪", kind: "train",
     blurb: "The Regina express in bare stainless steel, with a short grey nose and a wide body. Quick and quiet.",
     cap: 220, speed: 5.1, run: 14, cost: 26000, accel: 1.0, needs: "train",
     sections: cars(4, 0.76, 1), gap: 0.04,

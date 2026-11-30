@@ -1205,6 +1205,98 @@ describe("roads", () => {
   });
 });
 
+describe("road and track types", () => {
+  test("a one-way street goes the way it's drawn, costs a conversion, and survives a save", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    const tiles = lPath(40, STREET_Y, 46, STREET_Y);
+    const plan = G.planRoad(st, tiles, "oneway");
+    expect(plan.ok).toBe(true);
+    expect(plan.converted).toBeGreaterThan(0);
+    expect(plan.cost).toBe(plan.converted * G.ROAD_TYPES[1].convert);
+    expect(G.buildRoad(st, tiles, "oneway").ok).toBe(true);
+    const i = idx(43, STREET_Y);
+    expect(G.roadTypeAt(st, i).id).toBe("oneway");
+    expect(G.oneWayOk(st, i, 1, 0)).toBe(true); // eastwards, as drawn
+    expect(G.oneWayOk(st, i, -1, 0)).toBe(false); // not against it
+    expect(G.oneWayOk(st, i, 0, 1)).toBe(true); // turning off is fine
+    const back = deserialize(serialize(st));
+    expect(back.roadType[i]).toBe(1);
+    expect(back.roadDir[i]).toBe(st.roadDir[i]);
+    // drawing it the other way turns it round
+    expect(G.buildRoad(st, lPath(46, STREET_Y, 40, STREET_Y), "oneway").ok).toBe(true);
+    expect(G.oneWayOk(st, i, -1, 0)).toBe(true);
+    expect(G.oneWayOk(st, i, 1, 0)).toBe(false);
+  });
+  test("a boulevard carries twice the cars, a highway three times", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    expect(G.buildRoad(st, lPath(40, STREET_Y, 42, STREET_Y), "boulevard").ok).toBe(true);
+    expect(G.roadTypeAt(st, idx(41, STREET_Y)).cap).toBe(2);
+    expect(G.buildRoad(st, lPath(44, STREET_Y, 46, STREET_Y), "highway").ok).toBe(true);
+    expect(G.roadTypeAt(st, idx(45, STREET_Y)).cap).toBeGreaterThan(3);
+  });
+  test("a highway takes no stops and no track; track can't cross one at grade", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    expect(G.buildRoad(st, lPath(40, STREET_Y, 46, STREET_Y), "highway").ok).toBe(true);
+    expect(G.canPlaceBusStop(st, 43, STREET_Y).ok).toBe(false);
+    expect(planTrack(st, lPath(40, STREET_Y, 46, STREET_Y)).ok).toBe(false);
+    // street track already there keeps a street from becoming a highway
+    const st2: any = newGame();
+    st2.money = 1e6;
+    expect(buildTrack(st2, lPath(40, STREET_Y, 46, STREET_Y)).ok).toBe(true);
+    const r = G.planRoad(st2, lPath(40, STREET_Y, 46, STREET_Y), "highway");
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/track/);
+  });
+  test("street track keeps to the streets; high-speed track keeps out of them and costs more", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    expect(planTrack(st, lPath(40, STREET_Y, 46, STREET_Y), "street").ok).toBe(true);
+    // a stretch through the blocks between two cross streets
+    const lot = (x: number) => st.zone[idx(x, STREET_Y + 1)] !== ZONE.STREET;
+    let x0 = 30;
+    while (!(lot(x0) && lot(x0 + 1) && lot(x0 + 2))) x0++;
+    const blocks = lPath(x0, STREET_Y + 1, x0 + 2, STREET_Y + 1);
+    expect(planTrack(st, blocks, "street").ok).toBe(false);
+    const fast = planTrack(st, blocks, "fast"), slow = planTrack(st, blocks, "surface");
+    expect(fast.ok && slow.ok).toBe(true);
+    expect(fast.cost).toBeGreaterThan(slow.cost);
+    expect(planTrack(st, lPath(43, STREET_Y - 1, 43, STREET_Y + 1), "fast").ok).toBe(false); // across the street
+    expect(buildTrack(st, blocks, "fast").ok).toBe(true);
+    expect(st.fast[idx(x0 + 1, STREET_Y + 1)]).toBe(1);
+    expect(VEHICLES.sj_x2.hs).toBe(true);
+    expect(VEHICLES.train.hs).toBe(false);
+  });
+  test("a high-speed train runs faster where nothing crosses (a viaduct) than over level crossings", () => {
+    const time = (mode: string) => {
+      const st: any = newGame();
+      st.money = 1e7;
+      st.unlocked.train = true;
+      st.mode = "free";
+      const tiles = lPath(30, STREET_Y + 1, 60, STREET_Y + 1);
+      const r = buildTrack(st, tiles, mode);
+      if (!r.ok) return -1;
+      // stations a little in from the ends, on tiles with room for a long platform
+      const pick = (x0: number, dx: number) => { for (let x = x0; Math.abs(x - x0) < 8; x += dx) { const r = placeStation(st, x, STREET_Y + 1); if (r.ok) { r.station.plen = 3; if (G.platformLen(st, r.station) >= 3) return r; } } return null; };
+      const a = pick(34, 1), b = pick(56, -1);
+      if (!a || !b) return -2;
+      const l = createLine(st, [a.station.id, b.station.id]);
+      const bought = buyVehicle(st, l.line.id, "sj_x2");
+      if (!bought.ok) throw new Error(bought.reason);
+      const v = st.vehicles[0];
+      let t = 0;
+      for (; t < 4000 && !(v.dir < 0 || (v.pos > 0.98 * l.line.stops[l.line.stops.length - 1] && v.speed < 0.05)); t++) step(st, 0.05);
+      return t;
+    };
+    const fast = time("elevated"), slow = time("surface");
+    expect(fast).toBeGreaterThan(0);
+    expect(slow).toBeGreaterThan(0);
+    expect(fast).toBeLessThan(slow);
+  });
+});
+
 describe("the fleet", () => {
   test("every vehicle arrives in some era, and the Swedish stock is there", () => {
     for (const m of MODELS) expect(ERA_OF[m.id]).toBeGreaterThanOrEqual(1);
