@@ -83,16 +83,42 @@ Each city has its own districts, station names, goals, events, news and boats. C
 Your Sweden lives at the top of the City tab: a small map with your links.
 - **Centralen:** in the Station tab, make one station your Centralen (20 000 kr). Intercity trains arrive there.
 - **Airport:** build it at the city's airport site (Bromma, Säve or Bulltofta, 90 000 kr) from 1950, then connect it with a line.
-- **Intercity rail:** open a rail link to another city (priced by distance) and run 1–6 trains on it.
-  - Each train brings travellers to Centralen, who ride your lines into town, and sends people from all over town to Centralen.
-  - Every traveller your network carries pays an intercity fare. Links cost money to run.
+- **Trains out of town** (City tab): real trains on your own track to towns and cities off the map.
+  - Each city has its own destinations, each off one edge of the map. Regional: Uppsala, Västerås, Södertälje (Stockholm); Borås, Trollhättan, Kungsbacka (Göteborg); Lund, Helsingborg, Ystad, Copenhagen (Malmö). Intercity: Göteborg, Malmö, Stockholm, Oslo, Copenhagen, Hamburg, Sundsvall, Norrköping.
+  - Lay railway from Centralen to that edge and **Open** the route: a signal gantry marks the way out, and a line runs from Centralen to it. Buy trains for it on the route card (the cheapest that seats everyone is marked **Best fit**). They run on your track, leave the map at the edge and are away for the trip there and back (the route shows when each is back), then come home.
+  - A route carries its trains' seats a day (17 service hours, an hour's turnaround) up to how many want to travel; the travellers ride your lines into town from Centralen, and people from all over town ride to it. Each pays a fare by the distance; every round trip beyond the edge costs 8 kr a km.
+  - More people travel from a bigger city, with more local lines calling at Centralen (up to +40%), and with a line linking the airport and Centralen (+15%, flights too). The City tab shows the multipliers.
+  - **High-speed trains** (X2, X55, TGV, ICE, Shinkansen) only run flat out beyond the edge if more than half the line out of town is high-speed track, viaduct or tunnel; otherwise they're held to 160 km/h.
+  - Moving Centralen moves the routes with it; a cut line (track or station gone) carries nobody until it's mended. Intercity lines take trains only and stay out of the Lines tab. Old-style intercity services in older saves keep working.
 - **Air routes** (City tab, under your links): once the airport is built, **Open a route** to anywhere on the list: Göteborg, Malmö, Visby, Umeå, Luleå and Kiruna; Oslo, Copenhagen and Helsinki; Berlin, Amsterdam, London and Paris; and long-haul to New York, Tokyo and Bangkok. Opening a route costs a fee by distance, then you buy aircraft for it.
   - **The fleet:** the Saab 90 Scandia and Douglas DC-6 (from 1950), the Caravelle and the Boeing 747 (from 1968), and the Saab 340, ATR 72, Airbus A220, A320 and A350 (from 2002; all of them in free build). Each has its seats, range, speed and price; a plane can only fly routes within its range.
   - **Seats and demand:** a plane flies as many round trips a day as the distance allows (a Scandia hops to Visby seven times a day, a 747 makes one trip to New York), so a route offers seats × trips a day. Each destination has its own number of people who want to fly there. The route carries whichever is smaller, and the City tab shows it: "Well matched", "Half empty: too many seats", or how many a day can't get a seat. The aircraft card marks the **best fit**: the smallest plane that fills the route.
-  - **Money:** tickets grow with the distance (150 kr to Visby, over 1 000 kr to New York), paid by each traveller arriving and each one your network brings to the airport. Every plane costs 40 kr a seat an hour, flying full or not: a 747 to Visby loses money, a 747 to New York earns it.
+  - **Money:** tickets grow with the distance (150 kr to Visby, over 1 000 kr to New York), paid by each traveller your network carries to or from the airport (about a quarter of those who fly go on by your lines). Every plane costs 10 kr a seat an hour, flying full or not: an oversized plane about breaks even, a well-matched one pays.
   - Each aircraft type has its own toy model in the airline's navy and brass: propellers, jet engines under the wings, the Caravelle's engines at the tail, the 747's hump. They land, turn round and take off at the airport, heading the way their destination lies.
   - Click a plane's chip on a route to sell it (half price back); ✕ closes the route. Flights from older saves turn into planes of the day.
 - **More cities:** once a city is linked, **Open operations** there to play it too. Switch between your cities any time. The bank moves with you, and each city keeps its own clock, network and districts.
+
+## Building: track and roads
+
+The hotbar's **Transport** and **Roads** menus open tabs of tiles, all laid out the same way: the ways first, then the stops, then the depot. Each tile shows its price (greyed out when you can't afford one), and its tooltip reads "Name: what it does · the catch". The hint bar shows the tile in use and how to use it; a tool's key again steps through its tiles (2 for track, 9 for roads).
+
+- **Tram:** Street track (along streets, among the cars), Tram street (a new street with track down it), Stop, Depot.
+- **Train:** Railway (through the blocks, no cars, level crossings over streets), High-speed (300 kr a tile; never in or across a street, so it goes over or under; drag over railway to upgrade it), Viaduct, Station, Depot.
+- **Metro:** Tunnel, Sink track, Station, Depot. **Bus:** Street, Bus lane, Stop. **Ferry:** Pier.
+- **Roads:**
+  - **Street** (70 kr): two lanes, a raised sidewalk with a granite kerb each side.
+  - **One-way** (60 kr): one lane the way you drag it, white arrows; cars only go that way, cyclists both ways.
+  - **Boulevard** (240 kr): two lanes each way and a kerbed strip of trees down the middle. Twice the cars, and houses along it grow 60% faster.
+  - **Promenade** (260 kr): a boulevard with a paved walk down the middle, lamps, benches and people strolling. Twice the cars; houses and shops along it grow faster, and it counts as somewhere to go.
+  - **Highway** (380 kr): darker asphalt, two lanes each way, a steel barrier. Three times the cars and quicker, so the traffic heads for it, but districts with highway drive more (up to +25%) and houses beside it hardly grow. No stops, cyclists, sidewalks or track: trams and trains cross over or under it.
+  - **Tram street** (150 kr): a street and its track in one drag.
+  - Draw a type over a street of another kind to rebuild it as that. Click a street in Look mode for its kind, its traffic and what it does to its neighbours.
+  - The council can ask for an avenue (4 tiles of promenade or boulevard); achievements Avenyn, Motorvägen and Rivningen (tear a highway back down).
+- **Overhead wires:** street track gets a contact wire on span wires, hung from the facades where houses stand at the pavement and from poles where they don't; railway gets catenary on steel portals. Off in Settings ▸ Picture if you like.
+
+## The network map
+
+Lines tab ▸ **Map**: your lines as a transit diagram in the style of the SL and Västtrafik maps. Stations where they are in the city, routes straightened to 90° and 45°, lines sharing a stretch side by side, interchanges as bigger rings, ferries dotted, intercity lines dashed, the water shaded, a numbered badge at each end of a line and a legend. **Download SVG** to keep it.
 
 ## Getting around without a car
 
@@ -288,6 +314,14 @@ Each line can run "a vehicle every N minutes" (20 to 120 game minutes; a game da
 - **Yellow box:** junctions get a painted yellow box and a signal. A vehicle won't drive into a junction it can't get out of, so crossing traffic never gets stuck behind it. The signal turns red while someone waits.
 - **Priority:** give a line ⭐ priority on its card, and other lines give way to it at junctions.
 - **Busy junctions:** if vehicles keep queueing at one, it shows up in the problems view (P).
+
+## Street life and the year's lights
+
+- **Streets:** raised sidewalks, bikes leant on the facades, benches and bins along the parks, yellow post boxes, chalkboards and blade signs outside the shops, newspaper kiosks and green advertising columns on park corners. Shop signs, rooftop signs and kiosk windows light up after dark.
+- **Districts:** Gamla stan in tall narrow merchant houses with the odd gränd and Stortorget's well; Haga (and much of Majorna and Linné) in landshövdingehus; Möllevången in red brick around a market square. The old towns have wall lanterns.
+- **The water:** sailboats on fine days (many in summer, none in winter), little archipelago ferries shuttling between town quays (fewer as you run your own), quays with bollards and moored boats. In January and February the water freezes: ferries go at half speed.
+- **Weather:** snow settles white on the land and grey as slush on the ploughed streets; after rain the streets shine and puddles dry off slowly.
+- **The year:** påskris in April, maypoles with dancers in June, paper lanterns and marschaller in October and November, and in December Advent stars in the windows, lights across the shopping streets, Christmas trees on the squares and Lucia walking the squares in the morning and evening. The news says when they go up.
 
 ## Seasons
 
@@ -534,9 +568,13 @@ Open `http://localhost:3458/?sandbox` to play in a separate save slot without to
 - `public/js/modes.js`: the ways to play: challenges and their stars, the city of the day, free build
 - `public/js/tutorial.js`: the tutorial steps
 - `test/playtest.ts`: a bot that plays the career for a few weeks and reports on pacing (`bun test/playtest.ts 5`)
+- `test/smoke.mjs`: a browser smoke test (`npm run smoke`, needs Playwright with Chromium): loads all three cities on its own save slot and port, picks every build tile, opens every tab and the network map, and fails on any page error, console error or failed request
+- `public/vendor/three/`: three.js 0.160.1 and the add-ons the game uses, served with the game (no CDN needed)
 - `public/js/render.js`: the three.js diorama's core: scene, camera, lights, water, day and night, and the update loop. Each part of the city is its own module, built once by the renderer with a small `ctx` object that reads the renderer's live state:
   - `ground.js` (street surfaces, land, lamps), `cityscape.js` (buildings, seasons, grass, sky and air), `landmarks.js`, `tracks.js`, `tunnels.js` (road bridges and tunnel insides), `stations.js` (stations, bus stops, piers, the airport)
-  - `traffic.js` (cars, bikes, people, vehicles, city sound), `streetControl.js` (signals, roundabouts, signs, zebra crossings), `follow.js` (following and the cab view), `passengers.js`, `events.js`, `growth.js`, `overlays.js` (junction boxes, tutorial glow, smoke, the problems view), `ambient.js` (boats and gulls)
+  - `traffic.js` (cars, bikes, people, vehicles, city sound), `streetControl.js` (signals, roundabouts, signs, zebra crossings), `follow.js` (following and the cab view), `passengers.js`, `events.js` (city events, snow, rain, ice), `growth.js`, `overlays.js` (junction boxes, tutorial glow, smoke, the problems view), `ambient.js` (gulls)
+  - `furniture.js` (street furniture, lit signs, the squares), `waterlife.js` (sailboats, quay ferries, bollards), `seasonal.js` (the year's lights and customs)
+- `public/js/netmap.js`: the network map (SVG), and `airlines.js` (the aircraft and train cards)
   - `vehicleGeo.js` (tram, bus, train and boat bodies) and `geo.js` (shared constants and geometry helpers)
 - `public/js/main.js`: tools, pointer and keyboard input, the HUD and the game loop. Its interface pieces live beside it: `panels.js`, `cards.js`, `buildMenus.js`, `shop.js`, `minimap.js`, `finale.js`, `achievements.js`, `cityFiles.js` (files and share links) and `extras.js` (photo mode, what's new, the unit card). The boot lines sit at the very end of `main.js`, once every piece above exists.
 - `test/lint.test.ts`: catches the mistakes that have broken the game before: a function declared twice in one scope, a local name hiding an import, a name that refers to nothing, and startup code that reaches a `let`/`const` before its line has run. It uses `test/scope.ts`, a small scope resolver over the [acorn](https://github.com/acornjs/acorn) parser (`bun install` once).
