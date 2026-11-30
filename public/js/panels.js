@@ -182,6 +182,7 @@ function linePageHtml(l) {
       <div><small>A vehicle every</small><b>${ls ? `~${Math.max(1, Math.round(ls.every))} min` : "–"}</b></div>
       <div><small>How full</small><b class="${ls && ls.load > 0.85 ? "warn" : ""}">${ls ? Math.round(ls.load * 100) : 0}%</b></div>
     </div>
+    ${st.text === "Queueing" && ls && ls.load > 0.7 ? swapHtml(l) : ""}
     ${timetable}
     <div class="row lpSettings">
       <button class="btn ghost svc${l.service === false || noDepot ? " off" : ""}" data-act="service" data-line="${l.id}" title="Night service: worn vehicles are fixed at 02:00 in a depot connected to the line, for ${Math.round(G.SERVICE_COST * 100)}% of their price. Off saves money, but worn vehicles break down.">${icon("wrench", 16)} ${noDepot ? "No depot" : l.service === false ? "Service off" : "Service on"}</button>
@@ -195,6 +196,14 @@ function linePageHtml(l) {
     </div>
     <div class="vehTable">${vs.map((v) => vehicleRowHtml(v, l)).join("") || `<div class="empty small">No vehicles yet. Buy one to get the line running.</div>`}</div>
   </div>`;
+}
+/** A full-up line: more vehicles won't fit, bigger ones will. */
+function swapHtml(l) {
+  const sw = G.biggerVehicles(ctx.st, l);
+  if (!sw) return `<div class="lpAdvice">${icon("alert", 15)}<span>Full up: the vehicles queue nose to tail and none bigger are on sale yet. Give part of the route its own track as a second line.</span></div>`;
+  const m = MODEL[sw.type];
+  return `<div class="lpAdvice">${icon("alert", 15)}<span>Full up: more vehicles won't fit. Swap ${sw.n} for <b>${ctx.esc(m?.name ?? sw.type)}</b> (${m?.cap ?? ""} each), the old ones back at half price.</span>
+    <button class="btn" data-act="swap" data-line="${l.id}" data-type="${sw.type}" ${ctx.st.money < sw.cost ? "disabled" : ""}>Swap · ${ctx.kr(sw.cost)}</button></div>`;
 }
 function linesHtml() {
   const parts = [];
@@ -601,6 +610,12 @@ ctx.$("tabBody").addEventListener("click", (e) => {
   else if (act === "dropStop") ctx.toggleInLine(Number(b.dataset.station));
   else if (act === "toggleLoop") { const l = G.lineById(ctx.st, ctx.editing); if (l) ctx.applyEdit(l.stations, !l.loop, "loop change"); }
   else if (act === "reverse") { const l = G.lineById(ctx.st, ctx.editing); if (l) ctx.applyEdit([...l.stations].reverse(), l.loop, "reverse line"); }
+  else if (act === "swap") {
+    ctx.checkpoint("swap vehicles");
+    const res = G.swapVehicles(ctx.st, Number(b.dataset.line), b.dataset.type);
+    if (res.ok) { play("buy"); ctx.flashHint(`Swapped ${res.n} for bigger ones.${res.reason ? " " + res.reason : ""}`); }
+    else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(res.reason); }
+  }
   else if (act === "buy") {
     ctx.checkpoint("buy vehicle");
     const res = G.buyVehicle(ctx.st, Number(b.dataset.line), b.dataset.type);

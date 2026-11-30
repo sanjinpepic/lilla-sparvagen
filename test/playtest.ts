@@ -132,9 +132,11 @@ function tend() {
 }
 
 // the problems list's one-click fixes, as a player would press them (a few at a time)
-let fixesUsed = 0;
+let fixesUsed = 0, swaps = 0, upgrades = 0;
 function fixes() {
   for (const q of G.problemReport(st).list.slice(0, 4)) {
+    if (q.upgrade && st.money >= q.upgrade.cost + 15000) { if (G.upgradeStation(st, q.upgrade.id).ok) { fixesUsed++; upgrades++; } continue; }
+    if (q.swap && st.money >= q.swap.cost + 15000) { const r = G.swapVehicles(st, q.swap.line, q.swap.type); if (r.ok) { fixesUsed++; swaps += r.n; } continue; }
     if (!q.buy || st.money < q.buy.cost + 15000) continue;
     const l = G.lineById(st, q.buy.line);
     const vs = st.vehicles.filter((v: any) => v.line === l?.id);
@@ -206,7 +208,7 @@ while (week < WEEKS) {
     st.events.length = 0;
   }
   const r = st.weeks[st.weeks.length - 1];
-  log(`week ${String(r.week).padStart(2)} ${G.MONTHS[(G.monthOf(st) + 11) % 12].slice(0, 3)} ${G.yearOf(st)} | grade ${r.grade} happy ${Math.round(r.happy * 100)}% | riders ${r.riders} lost ${r.lost} | fares ${Math.round(r.fares)} run ${r.running} built ${r.built} upkeep ${r.upkeep} grant ${r.grant} | money ${r.money} | open ${st.open.length} lines ${st.lines.length} veh ${st.vehicles.length} depots ${st.depots.length} | breakdowns ${r.breakdowns} trust ${st.trust} ${r.verdict.map((v: any) => v.kind).join(",")} | carFree ${Math.round((st.tripStats?.carFree ?? 0) * 100)}% bike ${Math.round((st.tripStats?.bike ?? 0) * 100)}% people ${(st.residents ?? []).filter((q: any) => ["walk", "ride", "bike"].includes(q.mode)).length}/${(st.residents ?? []).length} | atCap ${atCap()}/${st.lines.length} fixes ${fixesUsed} | why ${JSON.stringify(st.lostWhy ?? {})} waiting ${st.stations.reduce((a: number, q: any) => a + q.waiting.length, 0)}`);
+  log(`week ${String(r.week).padStart(2)} ${G.MONTHS[(G.monthOf(st) + 11) % 12].slice(0, 3)} ${G.yearOf(st)} | grade ${r.grade} happy ${Math.round(r.happy * 100)}% | riders ${r.riders} lost ${r.lost} | fares ${Math.round(r.fares)} run ${r.running} built ${r.built} upkeep ${r.upkeep} grant ${r.grant} | money ${r.money} | open ${st.open.length} lines ${st.lines.length} veh ${st.vehicles.length} depots ${st.depots.length} | breakdowns ${r.breakdowns} trust ${st.trust} ${r.verdict.map((v: any) => v.kind).join(",")} | carFree ${Math.round((st.tripStats?.carFree ?? 0) * 100)}% bike ${Math.round((st.tripStats?.bike ?? 0) * 100)}% people ${(st.residents ?? []).filter((q: any) => ["walk", "ride", "bike"].includes(q.mode)).length}/${(st.residents ?? []).length} | atCap ${atCap()}/${st.lines.length} fixes ${fixesUsed} swaps ${swaps} upgrades ${upgrades} | why ${JSON.stringify(st.lostWhy ?? {})} waiting ${st.stations.reduce((a: number, q: any) => a + q.waiting.length, 0)}`);
   st.lostWhy = {};
   week++;
 }

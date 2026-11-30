@@ -1629,6 +1629,51 @@ export function moreVehicles(st, l, load = lineLoad(st, l)) {
   const n = Math.max(1, Math.min(4, Math.ceil(Math.max(1, vs.length) * (load / 0.65 - 1))));
   return { line: l.id, type, n, cost: n * (VEHICLES[type]?.cost ?? 0) };
 }
+/** A line whose running vehicles spend much of their time queueing behind each other is full up. */
+export function lineJammed(st, l) {
+  const vs = st.vehicles.filter((v) => v.line === l.id && !v.depot);
+  return vs.length >= 3 && vs.reduce((a, v) => a + (v.qSm ?? 0), 0) / vs.length > QUEUE_FULL;
+}
+/** How much bigger a vehicle has to be to be worth swapping in. */
+export const SWAP_GAIN = 1.2;
+/**
+ * A full-up line can't take more vehicles, but it can take bigger ones: the roomiest of the same
+ * kind you can buy now. null when nothing carries at least a fifth more than what runs there.
+ * { line, type, n, cost } where cost is after the old ones go back at half price.
+ */
+export function biggerVehicles(st, l) {
+  const vs = st.vehicles.filter((v) => v.line === l.id);
+  if (!vs.length) return null;
+  const kind = VEHICLES[vs[0].type]?.kind;
+  const type = Object.keys(VEHICLES)
+    .filter((id) => VEHICLES[id].kind === kind && !vehicleLock(st, id))
+    .sort((a, b) => VEHICLES[b].cap - VEHICLES[a].cap || VEHICLES[a].cost - VEHICLES[b].cost)[0];
+  if (!type) return null;
+  const small = vs.filter((v) => VEHICLES[v.type].kind === kind && VEHICLES[type].cap >= VEHICLES[v.type].cap * SWAP_GAIN);
+  if (!small.length) return null;
+  const cost = small.reduce((a, v) => a + VEHICLES[type].cost - Math.round(VEHICLES[v.type].cost / 2), 0);
+  return { line: l.id, type, n: small.length, cost };
+}
+/** Swap a line's small vehicles for bigger ones right where they are, passengers and all, as far as the money goes. */
+export function swapVehicles(st, lineId, type) {
+  const spec = VEHICLES[type], l = lineById(st, lineId);
+  if (!spec || !l) return { ok: false, n: 0, reason: "That line isn't running." };
+  const lock = vehicleLock(st, type);
+  if (lock) return { ok: false, n: 0, reason: lock };
+  let n = 0, reason = null;
+  for (const v of st.vehicles) {
+    if (v.line !== lineId || VEHICLES[v.type].kind !== spec.kind || spec.cap < VEHICLES[v.type].cap * SWAP_GAIN) continue;
+    const refund = Math.round(VEHICLES[v.type].cost / 2);
+    if (spec.cost - refund > st.money) { reason = "Not enough money for the rest."; break; }
+    st.money += refund - spec.cost;
+    st.spent += spec.cost;
+    v.type = type;
+    v.cond = 1;
+    n++;
+  }
+  if (n) emit(st, { type: "news", text: `Line ${l.number} swaps in ${n} roomy ${spec.name}${n === 1 ? "" : "s"}. Same timetable, ${Math.round(spec.cap)} seats and standing each.` });
+  return { ok: n > 0, n, reason: n ? reason : reason ?? "Nothing to swap: they're already the biggest you can buy." };
+}
 export function problemReport(st) {
   const routes = routesNow(st);
   const out = { stations: [], vehicles: [], unserved: [], desire: [], list: [] };
@@ -1653,10 +1698,18 @@ export function problemReport(st) {
       // the fullest line through it is the one to strengthen
       const through = st.lines.filter((l) => !l.broken && l.stations.some((id) => headOf(st, id)?.id === s.id));
       const busiest = through.map((l) => ({ l, load: lineLoad(st, l) })).sort((a, b) => b.load - a.load)[0];
-      const buy = busiest ? moreVehicles(st, busiest.l, Math.max(load, busiest.load)) : null;
-      out.list.push({ kind: "station", sev: 1 + load + Math.min(2, angry * 0.2), x: s.x, y: s.y, id: s.id, buy,
+      // a line already queueing nose to tail gains nothing from more vehicles: quicker boarding, or bigger ones, help instead
+      const jammed = busiest && lineJammed(st, busiest.l);
+      const next = STATION_LEVELS[(s.tier ?? 0) + 1];
+      const upgrade = jammed && next ? { id: s.id, cost: next.cost, name: next.name } : null;
+      const swap = jammed && !upgrade ? biggerVehicles(st, busiest.l) : null;
+      const buy = busiest && !jammed ? moreVehicles(st, busiest.l, Math.max(load, busiest.load)) : null;
+      out.list.push({ kind: "station", sev: 1 + load + Math.min(2, angry * 0.2), x: s.x, y: s.y, id: s.id, buy, upgrade, swap,
         text: `${s.name}: ${s.waiting.length}/${lvl.cap} waiting${angry > 0.3 ? ", people giving up" : ""}`,
-        fix: buy ? `Add ${buy.n} to line ${busiest.l.number}${lvl.name === "Hub" ? "" : ", or upgrade the station"}` : lvl.name === "Hub" ? "Add vehicles to its lines" : "Add vehicles, or upgrade the station" });
+        fix: upgrade ? `Line ${busiest.l.number} already queues: make it a ${next.name.toLowerCase()} so people board faster and more fit`
+          : swap ? `Line ${busiest.l.number} already queues: swap in bigger ${VEHICLES[swap.type].name}s`
+          : jammed ? `Line ${busiest.l.number} already queues: give part of it its own track as a second line`
+          : buy ? `Add ${buy.n} to line ${busiest.l.number}${lvl.name === "Hub" ? "" : ", or upgrade the station"}` : lvl.name === "Hub" ? "Add vehicles to its lines" : "Add vehicles, or upgrade the station" });
     }
   }
   for (const l of st.lines) {
@@ -1669,12 +1722,13 @@ export function problemReport(st) {
     const load = vs.reduce((a, v) => a + v.load.length, 0) / vs.reduce((a, v) => a + VEHICLES[v.type].cap, 0);
     // a line whose vehicles already wait nose to tail has no room for more
     const queued = vs.reduce((a, v) => a + (v.qSm ?? 0), 0) / vs.length;
-    const jammed = vs.length >= 3 && queued > QUEUE_FULL;
+    const jammed = lineJammed(st, l);
     if (load > 0.85 && !jammed) {
       const buy = moreVehicles(st, l);
       out.list.push({ kind: "line", sev: 1 + load, x: first.x, y: first.y, line: l.id, buy, text: `Line ${l.number}: packed (${Math.round(load * 100)}% full)`, fix: `Add ${buy.n} more ${buy.n === 1 ? "vehicle" : "vehicles"}, or bigger ones` });
     } else if (jammed) {
-      out.list.push({ kind: "line", sev: 1.4 + queued + (load > 0.85 ? 0.5 : 0), x: first.x, y: first.y, line: l.id, queued, text: `Line ${l.number}: its vehicles queue nose to tail (${Math.round(queued * 100)}% of the time)${load > 0.85 ? ", and they're packed" : ""}`, fix: load > 0.85 ? "More won't fit: swap in bigger ones, or give part of the route its own track as a second line" : "Too many for the track: sell one or two, or set a timetable so they spread out" });
+      const swap = load > 0.7 ? biggerVehicles(st, l) : null;
+      out.list.push({ kind: "line", sev: 1.4 + queued + (load > 0.85 ? 0.5 : 0), x: first.x, y: first.y, line: l.id, queued, swap, text: `Line ${l.number}: its vehicles queue nose to tail (${Math.round(queued * 100)}% of the time)${load > 0.85 ? ", and they're packed" : ""}`, fix: swap ? `More won't fit: swap in bigger ${VEHICLES[swap.type].name}s, or give part of the route its own track` : load > 0.85 ? "More won't fit, and none bigger yet: give part of the route its own track as a second line, or upgrade its busiest stops" : "Too many for the track: sell one or two, or set a timetable so they spread out" });
     }
   }
   out.vehicles = st.vehicles.filter((v) => !v.depot && v.load.length >= VEHICLES[v.type].cap * 0.9).map((v) => v.id);

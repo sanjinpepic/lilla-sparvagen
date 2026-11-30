@@ -1113,9 +1113,10 @@ export function createTraffic(ctx) {
       if (l.bus) busPaths.add(l.path);
       alive.add(v.id);
       let g = vehicleMeshes.get(v.id);
-      if (!g || g.userData.color !== l.color) {
+      if (!g || g.userData.color !== l.color || g.userData.type !== v.type) {
         if (g) ctx.scene.remove(g);
         g = vehicleGroup(v, l.color);
+        g.userData.type = v.type;
         vehicleMeshes.set(v.id, g);
       }
       const def = modelOf(v);

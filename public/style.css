@@ -1154,3 +1154,9 @@ h2.withIcon { display: flex; align-items: center; gap: 8px; }
 .kv > span { white-space: nowrap; }
 .kv > b { overflow-wrap: anywhere; }
 .toast .big { color: var(--brass); }
+
+/* a full-up line's advice on its page */
+.lpAdvice { display: flex; align-items: center; gap: 8px; margin: 6px 0; padding: 7px 9px; border-radius: 8px; background: #fbeee0; border: 1px solid #ecc9a3; font-size: 13px; color: var(--navy); }
+.lpAdvice > .ic { color: var(--signal); flex: none; }
+.lpAdvice span { flex: 1; min-width: 0; }
+.lpAdvice .btn { flex: none; white-space: nowrap; }

@@ -979,6 +979,11 @@ function refreshProblems(force = false) {
   const items = problems.list.slice(0, 6).map((q, k) => {
     const ico = icon({ station: "people", line: "tram", unserved: "home", breakdown: "alert", worn: "wrench", depot: "depot", junction: "route", desire: "line" }[q.kind] ?? "alert", 18);
     const row = `<button class="probRow sev${q.sev >= 2 ? 2 : q.sev >= 1.2 ? 1 : 0}" data-k="${k}" type="button"><span class="pi">${ico}</span><span><b>${esc(q.text)}</b><small>${esc(q.fix)}</small></span></button>`;
+    if (q.upgrade) return `<div class="probItem">${row}<button class="probBuy" data-upgrade="${k}" type="button" title="Make ${esc(G.stationById(st, q.upgrade.id)?.name ?? "it")} a ${esc(q.upgrade.name.toLowerCase())}: faster boarding, room for more">Upgrade · ${krShort(q.upgrade.cost)}</button></div>`;
+    if (q.swap) {
+      const m = MODEL[q.swap.type];
+      return `<div class="probItem">${row}<button class="probBuy" data-swap="${k}" type="button" title="Swap ${q.swap.n} for ${esc(m?.name ?? q.swap.type)} on line ${G.lineById(st, q.swap.line)?.number ?? ""}; the old ones go back at half price">Swap ${q.swap.n} · ${krShort(q.swap.cost)}</button></div>`;
+    }
     if (!q.buy) return row;
     const m = MODEL[q.buy.type];
     return `<div class="probItem">${row}<button class="probBuy" data-buy="${k}" type="button" title="Buy ${q.buy.n} × ${esc(m?.name ?? q.buy.type)} for line ${G.lineById(st, q.buy.line)?.number ?? ""}">Buy ${q.buy.n} · ${krShort(q.buy.cost)}</button></div>`;
@@ -987,7 +992,25 @@ function refreshProblems(force = false) {
 }
 $("problemList").addEventListener("click", (e) => {
   const fix = e.target.closest(".probBuy");
-  const fq = fix && problems?.list[Number(fix.dataset.buy)];
+  const uq = fix?.dataset.upgrade != null ? problems?.list[Number(fix.dataset.upgrade)] : null;
+  if (uq?.upgrade) {
+    checkpoint("station upgrade");
+    const res = G.upgradeStation(st, uq.upgrade.id);
+    if (res.ok) { play("goal"); R.rebuildStations(); R.popStation(G.groupOf(st, uq.upgrade.id)); flashHint(`${G.headOf(st, uq.upgrade.id)?.name} is now a ${res.level.name.toLowerCase()}.`); }
+    else { history.pop(); updateUndoButtons(); play("error"); flashHint(res.reason); }
+    refreshProblems(true);
+    return;
+  }
+  const sq = fix?.dataset.swap != null ? problems?.list[Number(fix.dataset.swap)] : null;
+  if (sq?.swap) {
+    checkpoint("swap vehicles");
+    const res = G.swapVehicles(st, sq.swap.line, sq.swap.type);
+    if (res.ok) { play("buy"); flashHint(`Swapped ${res.n} on line ${G.lineById(st, sq.swap.line)?.number ?? ""} for bigger ones.${res.reason ? " " + res.reason : ""}`); }
+    else { history.pop(); updateUndoButtons(); play("error"); flashHint(res.reason); }
+    refreshProblems(true);
+    return;
+  }
+  const fq = fix?.dataset.buy != null ? problems?.list[Number(fix.dataset.buy)] : null;
   if (fq?.buy) {
     // the one-click fix: buy the vehicles the problem asks for, as many as the bank allows
     checkpoint("buy vehicles");

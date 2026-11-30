@@ -191,6 +191,10 @@ const SV = {
   "Let's go": "Nu kör vi",
   "Drag along streets. Shift for a straight line. Pick another kind in the Roads menu, Traffic tab.": "Dra längs gator. Shift för en rak linje. Välj en annan sort i menyn Vägar, fliken Trafik.",
   "Click a junction where three or four streets meet. Click it again to take it away. Pick another kind in the Roads menu, Traffic tab.": "Klicka på en korsning där tre eller fyra gator möts. Klicka igen för att ta bort den. Välj en annan sort i menyn Vägar, fliken Trafik.",
+  "More won't fit, and none bigger yet: give part of the route its own track as a second line, or upgrade its busiest stops": "Fler får inte plats och större finns inte än: ge en del av sträckan eget spår som en andra linje, eller bygg ut de mest trafikerade hållplatserna",
+  "Full up: the vehicles queue nose to tail and none bigger are on sale yet. Give part of the route its own track as a second line.": "Fullt: fordonen köar tätt och större finns inte att köpa än. Ge en del av sträckan eget spår som en andra linje.",
+  "Not enough money for the rest.": "Pengarna räcker inte till resten.",
+  "Nothing to swap: they're already the biggest you can buy.": "Inget att byta: de är redan de största du kan köpa.",
 };
 // phrases with numbers or names in them
 const SV_PATTERNS = [
@@ -214,6 +218,17 @@ const SV_PATTERNS = [
   [/^(\d+) of (\d+) get there without a car$/, "$1 av $2 tar sig fram utan bil"],
   [/^from (.+)$/, "från $1"],
   [/^Line (\d+)$/, "Linje $1"],
+  [/^Upgrade · (.+)$/, "Bygg ut · $1"],
+  [/^Swap (\d+) · (.+)$/, "Byt $1 · $2"],
+  [/^Swap · (.+)$/, "Byt · $1"],
+  [/^Line (\d+) already queues: make it a (station|hub) so people board faster and more fit$/, (_m, n, k) => `Linje ${n} köar redan: gör den till ${k === "hub" ? "en knutpunkt" : "en station"} så går påstigningen fortare och fler får plats`],
+  [/^Line (\d+) already queues: swap in bigger (.+)s$/, "Linje $1 köar redan: byt till större $2"],
+  [/^Line (\d+) already queues: give part of it its own track as a second line$/, "Linje $1 köar redan: ge en del av den eget spår som en andra linje"],
+  [/^More won't fit: swap in bigger (.+)s, or give part of the route its own track$/, "Fler får inte plats: byt till större $1, eller ge en del av sträckan eget spår"],
+  [/^Swapped (\d+) on line (\d+) for bigger ones\.(.*)$/, "Bytte $1 på linje $2 mot större.$3"],
+  [/^Swapped (\d+) for bigger ones\.(.*)$/, "Bytte $1 mot större.$2"],
+  [/^Full up: more vehicles won't fit\. Swap (\d+) for$/, "Fullt: fler fordon får inte plats. Byt $1 mot"],
+  [/^\((\d+) each\), the old ones back at half price\.$/, "($1 var), de gamla tillbaka till halva priset."],
   [/^Editing line (\d*)$/, "Ändrar linje $1"],
   [/^Loop (\d+)$/, "Ringlinje $1"],
   [/^Bus (\d+)$/, "Buss $1"],

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import * as G from "../public/js/world.js";
 import { W, H, generateMap, LANDMARKS, ZONE } from "../public/js/map.js";
 import { MODELS, consistLength } from "../public/js/fleet.js";
 import { CHALLENGES, startMode, challengeStatus, dailyPlan, weekScore } from "../public/js/modes.js";
@@ -1759,5 +1760,33 @@ describe("saves", () => {
     const again: any = deserialize(JSON.stringify(old));
     expect(again.stations[0].waiting[1].event).toBe(7);
     expect(again.use.length).toBe(st.use.length);
+  });
+});
+
+describe("full-up lines", () => {
+  test("a queueing line swaps in bigger vehicles where they stand", () => {
+    const st = newGame();
+    const [a, b] = starter(st, 24, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    st.money = 1e6;
+    for (let k = 0; k < 3; k++) buyVehicle(st, line.id, "lis_28");
+    const sw: any = G.biggerVehicles(st, line);
+    expect(sw.n).toBe(3);
+    expect(G.VEHICLES[sw.type].kind).toBe("tram");
+    expect(G.VEHICLES[sw.type].cap).toBeGreaterThanOrEqual(22 * G.SWAP_GAIN);
+    st.vehicles[0].load = [{ dest: b.id, t0: 0, fare: 10, hue: 1, purpose: "work" }];
+    const money = st.money, ids = st.vehicles.map((v: any) => v.id);
+    const res: any = G.swapVehicles(st, line.id, sw.type);
+    expect(res.n).toBe(3);
+    expect(st.money).toBe(money - sw.cost);
+    expect(st.vehicles.map((v: any) => v.id)).toEqual(ids); // the same vehicles, passengers still aboard
+    expect(st.vehicles[0].load.length).toBe(1);
+    expect(st.vehicles.every((v: any) => v.type === sw.type)).toBe(true);
+    expect(G.biggerVehicles(st, line)).toBeNull(); // nothing bigger left
+    // the problems list offers it when the line queues nose to tail and is full
+    for (const v of st.vehicles) v.type = "lis_28";
+    for (const v of st.vehicles) { v.qSm = 0.8; v.depot = false; v.load = Array.from({ length: 22 }, () => ({ dest: b.id, t0: 0, fare: 1, hue: 0, purpose: "work" })); }
+    const q = G.problemReport(st).list.find((p: any) => p.line === line.id && p.swap);
+    expect(q?.swap?.n).toBe(3);
   });
 });
