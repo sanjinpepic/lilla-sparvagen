@@ -590,7 +590,25 @@ transformed.z += cos(windT * 0.9 + tph * 0.8) * tk * 0.5;`;
     });
   }
 
+  /**
+   * The facade a lot shows towards one of its sides (N, E, S or W): how far it stands from the
+   * lot's middle and how tall it is, or null if nothing stands near that edge. Span wires over
+   * street track hang from it.
+   */
+  function facadeAt(i, side) {
+    if (i < 0 || i >= W * H || ctx.st.zone[i] !== ZONE.LOT) return null;
+    let best = null;
+    const ns = side === "N" || side === "S", sg = side === "N" || side === "W" ? -1 : 1;
+    for (const b of specsFor(i)) {
+      if (b.t !== "body" || (b.y ?? 0) > 0.05 || b.rot) continue;
+      const reach = (ns ? b.d / 2 + sg * (b.dz ?? 0) : b.w / 2 + sg * (b.dx ?? 0)), top = (b.y ?? 0) + b.h;
+      if (reach > 0.38 && (!best || reach > best.reach)) best = { reach, top };
+    }
+    return best;
+  }
+
   return {
+    facadeAt,
     buildingIndex,
     pops,
     DAYLIGHT,

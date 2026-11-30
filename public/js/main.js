@@ -1431,13 +1431,14 @@ const cardsKit = createCards({
 const { showCard, HOW, helpCard, homeCard, welcomeCard, startChallenge, weekIntroCard, introCard } = cardsKit;
 // ---------------------------------------------------------------- settings
 const SETTINGS_KEY = "lilla.settings";
-const DEFAULT_SETTINGS = { shadows: true, scale: 1, labels: true, ui: 1, streetLife: 1, trafficSound: 1, citySound: 1, announce: true, lang: "en", palette: "classic", nature: 1 };
+const DEFAULT_SETTINGS = { shadows: true, scale: 1, labels: true, ui: 1, streetLife: 1, trafficSound: 1, citySound: 1, announce: true, lang: "en", palette: "classic", nature: 1, wires: true };
 let settings = { ...DEFAULT_SETTINGS };
 try { settings = { ...DEFAULT_SETTINGS, ...(JSON.parse(localStorage.getItem(SETTINGS_KEY)) ?? {}) }; } catch {}
 function applySettings() {
   R.setGraphics({ shadows: settings.shadows, scale: settings.scale });
   R.setStreetLife(settings.streetLife);
   R.setNature(settings.nature ?? 1);
+  R.setWires(settings.wires ?? true);
   setTrafficVolume(settings.trafficSound);
   setAnnouncements(settings.announce);
   setCityVolume(settings.citySound ?? 1);
@@ -1459,6 +1460,7 @@ function settingsCard() {
       row("Sharpness", "Lower is faster.", sel("scale", [[1, "Sharp"], [0.75, "Balanced"], [0.5, "Fast"]])),
       row("Street life", "Cars, wagons, cyclists and people out walking. Fewer is faster.", sel("streetLife", [[1, "Full"], [0.5, "Light"], [0, "Off"]])),
       row("Nature", "Grass, flowers, falling leaves, fireflies and morning mist. Less is faster.", sel("nature", [[1, "Full"], [0.5, "Light"], [0, "Off"]])),
+      row("Overhead wires", "The wires and poles over street track and railway.", chk("wires")),
       row("Station signs", "Names and waiting counts over the map.", chk("labels")),
       row("Interface size", "Bigger or smaller buttons and text.", sel("ui", [[0.9, "Small"], [1, "Normal"], [1.12, "Large"]])),
     ])}

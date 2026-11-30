@@ -22,7 +22,7 @@ export function createTracks(ctx) {
   }
   function laneArc(p, radius, street) {
     // quarter circle around (-0.5, 0.5) from the west edge (angle -90°) to the south edge (0°)
-    const n = 10, cx = -0.5, cz = 0.5;
+    const n = street ? 24 : 10, cx = -0.5, cz = 0.5; // street bed: fine steps, so the curve's edge stays smooth
     for (let k = 0; k < n; k++) {
       const a0 = -Math.PI / 2 + (k / n) * (Math.PI / 2), a1 = -Math.PI / 2 + ((k + 1) / n) * (Math.PI / 2), am = (a0 + a1) / 2;
       const ry = Math.atan2(-Math.cos(am), -Math.sin(am)); // box X axis along the tangent
@@ -46,6 +46,17 @@ export function createTracks(ctx) {
     GEO[key + "Half"] = (() => { const p = parts(); for (const z of [-LANE, LANE]) laneStraight(p, 0, 0.5, z, street); return p.merge(); })();
     GEO[key + "Arc"] = (() => { const p = parts(); laneArc(p, 0.5 - LANE, street); laneArc(p, 0.5 + LANE, street); return p.merge(); })();
   }
+  // railway running into street track: the ballast slopes down and the rails drop to the grooves,
+  // so they meet the street's rails at its edge instead of stepping down (local +X towards the street)
+  GEO.ballastEdge = (() => {
+    const p = parts(), RD = 0.075 - 0.016, BD = 0.045 - 0.012;
+    for (const z of [-LANE, LANE]) {
+      p.add(new THREE.BoxGeometry(0.505, 0.045, 0.27), BALLAST, { x: 0.25, y: 0.0285 - 0.0225, z, rz: -Math.atan2(BD, 0.5) });
+      for (let s = 0.06; s < 0.36; s += 0.125) p.add(new THREE.BoxGeometry(0.05, 0.022, 0.22), SLEEPER, { x: s, y: 0.056 - RD * s / 0.5, z });
+      for (const dz of [-0.07, 0.07]) p.add(new THREE.BoxGeometry(Math.hypot(0.5, RD) + 0.004, 0.028, 0.022), RAIL, { x: 0.25, y: 0.075 - RD / 2, z: z + dz, rz: -Math.atan2(RD, 0.5) });
+    }
+    return p.merge();
+  })();
   GEO.buffer = (() => {
     const p = parts();
     for (const z of [-LANE, LANE]) {
@@ -118,6 +129,83 @@ export function createTracks(ctx) {
     p.add(new THREE.BoxGeometry(1 / Math.cos(PITCH_UP), 0.05, 0.74), "#bdb7ab", { y: ELEV / 2 - 0.035, rz: PITCH_UP });
     return p.merge();
   })();
+  // ---------------------------------------------------------------- overhead wires
+  // A contact wire over each lane, just where the pantographs reach. Street track hangs it from
+  // span wires between two poles at the kerbs; railway gets proper catenary, a messenger wire
+  // above with droppers, on steel portals. Wire pieces have the wire at y = 0 (placed at WIRE_Y, or CAT_Y, over
+  // the rails) so they can tilt up a ramp; poles stand on y = 0.
+  const WIRE_Y = 0.64, CAT_Y = 0.72, WIRE = "#2a2e32", POLE = "#5b646b", MSG = 0.07;
+  const wire = (p, len, x, z, ry = 0, y = 0) => p.add(new THREE.BoxGeometry(len, 0.007, 0.007), WIRE, { x, y, z, ry });
+  function wireArc(p, cat) {
+    const n = 8, cx = -0.5, cz = 0.5;
+    for (const rad of [0.5 - LANE, 0.5 + LANE]) for (let k = 0; k < n; k++) {
+      const a0 = -Math.PI / 2 + (k / n) * (Math.PI / 2), a1 = a0 + Math.PI / 2 / n, am = (a0 + a1) / 2;
+      const ry = Math.atan2(-Math.cos(am), -Math.sin(am)), len = 2 * rad * Math.sin((a1 - a0) / 2) + 0.004;
+      const x = cx + rad * Math.cos(am), z = cz + rad * Math.sin(am);
+      wire(p, len, x, z, ry);
+      if (cat) { wire(p, len, x, z, ry, MSG); if (k % 3 === 1) p.add(new THREE.BoxGeometry(0.004, MSG, 0.004), WIRE, { x, y: MSG / 2, z }); }
+    }
+  }
+  GEO.wireHalf = (() => { const p = parts(); for (const z of [-LANE, LANE]) wire(p, 0.5, 0.25, z); return p.merge(); })();
+  GEO.catHalf = (() => {
+    const p = parts();
+    for (const z of [-LANE, LANE]) {
+      wire(p, 0.5, 0.25, z); wire(p, 0.5, 0.25, z, 0, MSG);
+      for (const x of [0.12, 0.37]) p.add(new THREE.BoxGeometry(0.004, MSG, 0.004), WIRE, { x, y: MSG / 2, z });
+    }
+    return p.merge();
+  })();
+  GEO.wireArc = (() => { const p = parts(); wireArc(p, false); return p.merge(); })();
+  GEO.catArc = (() => { const p = parts(); wireArc(p, true); return p.merge(); })();
+  // street: a span wire across, with a little ear holding each contact wire. Each half (local +X
+  // towards its kerb) ends at a pole, or, where a house stands at the pavement, at a rosette on
+  // its facade, the way the wires hang in the old streets
+  const spanHalf = (wall) => {
+    const p = parts(), top = WIRE_Y + 0.13, end = wall ? 0.5 : 0.47;
+    if (wall) {
+      p.add(new THREE.BoxGeometry(0.012, 0.05, 0.05), "#3a3f44", { x: 0.5, y: WIRE_Y + 0.05 }); // the rosette
+      p.add(new THREE.BoxGeometry(0.03, 0.012, 0.012), "#3a3f44", { x: 0.485, y: WIRE_Y + 0.05 });
+    } else {
+      p.add(new THREE.CylinderGeometry(0.014, 0.02, top, 6), POLE, { x: end, y: top / 2 });
+      p.add(new THREE.CylinderGeometry(0.02, 0.02, 0.02, 6), POLE, { x: end, y: top + 0.01 }); // the cap
+    }
+    p.add(new THREE.BoxGeometry(end, 0.005, 0.005), WIRE, { x: end / 2, y: WIRE_Y + 0.05 });
+    p.add(new THREE.BoxGeometry(0.01, 0.05, 0.018), "#3a3f44", { x: LANE, y: WIRE_Y + 0.025 });
+    return p.merge();
+  };
+  GEO.spanPole = spanHalf(false);
+  GEO.spanWall = spanHalf(true);
+  // railway: two lattice-ish masts and a beam across, droppers to the messenger wires
+  const portal = (half) => {
+    const p = parts(), top = CAT_Y + MSG + 0.06;
+    for (const z of [-half, half]) {
+      p.add(new THREE.BoxGeometry(0.035, top, 0.035), POLE, { y: top / 2, z });
+      p.add(new THREE.BoxGeometry(0.06, 0.03, 0.06), "#8d877e", { y: 0.015, z }); // foundation
+    }
+    p.add(new THREE.BoxGeometry(0.03, 0.035, half * 2 + 0.04), POLE, { y: top });
+    for (const z of [-LANE, LANE]) {
+      p.add(new THREE.BoxGeometry(0.006, 0.05, 0.006), WIRE, { y: top - 0.04, z });
+      p.add(new THREE.CylinderGeometry(0.01, 0.01, 0.03, 5), "#c9b48a", { y: CAT_Y + MSG + 0.02, z }); // insulator
+    }
+    return p.merge();
+  };
+  GEO.portalLow = portal(0.45);
+  GEO.portalHigh = portal(0.33); // on a viaduct deck, inside the railings
+  // on a bend: one pole on the outside corner, pulling both wires out round the curve
+  const cornerPole = (wy) => {
+    const p = parts(), top = wy + 0.13 + (wy === CAT_Y ? MSG : 0), px = 0.44, pz = -0.44, ix = -0.5 + 0.7071 * (0.5 - LANE), iz = 0.5 - 0.7071 * (0.5 - LANE);
+    p.add(new THREE.CylinderGeometry(0.014, 0.02, top, 6), POLE, { x: px, y: top / 2, z: pz });
+    p.add(new THREE.CylinderGeometry(0.02, 0.02, 0.02, 6), POLE, { x: px, y: top + 0.01, z: pz });
+    const len = Math.hypot(ix - px, iz - pz);
+    p.add(new THREE.BoxGeometry(len, 0.005, 0.005), WIRE, { x: (px + ix) / 2, y: wy + 0.02, z: (pz + iz) / 2, ry: Math.atan2(-(iz - pz), ix - px) });
+    return p.merge();
+  };
+  GEO.cornerPole = cornerPole(WIRE_Y);
+  GEO.cornerMast = cornerPole(CAT_Y);
+  const WIRE_KEYS = new Set(["wireHalf", "catHalf", "wireArc", "catArc"]);
+  let wiresOn = true;
+  const wireMeshes = [];
+
   GEO.highDeck = colored(new THREE.BoxGeometry(1.0, 0.12, 0.74).translate(0, -0.06, 0), "#cfc9bd");
   GEO.highDeckSquare = colored(new THREE.BoxGeometry(1.0, 0.12, 1.0).translate(0, -0.06, 0), "#cfc9bd");
 
@@ -190,11 +278,48 @@ export function createTracks(ctx) {
   function buildTrack() {
     if (trackGroup) ctx.world.remove(trackGroup);
     trackGroup = new THREE.Group();
+    wireMeshes.length = 0;
     buildBooms(trackGroup);
     const lists = {};
     // o: { ry, sy, sx, pitch }
     const add = (key, x, y, z, ry = 0, o = {}) => (lists[key] ??= []).push([x, y, z, ry, o.sy ?? 1, o.sx ?? 1, o.pitch ?? 0]);
     const OPP = { N: "S", S: "N", E: "W", W: "E" };
+    const STEP = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
+    /** Is the neighbour towards d street track (on the ground, in a street)? */
+    const streetTrackNext = (tx, ty, d) => {
+      const nx = tx + STEP[d][0], ny = ty + STEP[d][1];
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) return false;
+      const j = ny * W + nx, t = ctx.st.track[j];
+      return !!(t & HAS) && !(t & TUNNEL) && !isWater(ctx.st, j) && ctx.st.zone[j] === ZONE.STREET && !ctx.ramps.has(j) && !ctx.rampsUp.has(j);
+    };
+    // overhead wires over one tile, following the rails; poles on every other straight tile and on bends
+    const POLE_KEYS = new Set(["spanPole", "spanWall", "portalLow", "portalHigh", "cornerPole", "cornerMast"]);
+    const hang = (tx, ty, wx, wz, y, dirs, cat, poleKey, quiet) => {
+      const has = (d) => dirs.includes(d), half = cat ? "catHalf" : "wireHalf", arc = cat ? "catArc" : "wireArc", wy = y + (cat ? CAT_Y : WIRE_Y);
+      const straightNS = has("N") && has("S"), straightEW = has("E") && has("W");
+      if (dirs.length === 2 && !straightNS && !straightEW) {
+        const c = CORNERS.find(([pair]) => has(pair[0]) && has(pair[1]));
+        add(arc, wx, wy, wz, c[1]);
+        if (!quiet) add(cat ? "cornerMast" : "cornerPole", wx, y, wz, c[1]);
+        return;
+      }
+      if (dirs.length === 3) {
+        for (const d of straightNS ? ["N", "S"] : ["E", "W"]) add(half, wx, wy, wz, ROT[d]);
+        for (const [pair, ry] of CORNERS) if (has(pair[0]) && has(pair[1])) add(arc, wx, wy, wz, ry);
+        return;
+      }
+      for (const d of dirs) add(half, wx, wy, wz, ROT[d]);
+      if (dirs.length !== 2 || quiet || (tx + ty) % 2) return;
+      if (poleKey !== "span") { add(poleKey, wx, y, wz, straightNS ? Math.PI / 2 : 0); return; }
+      // street: each side to a facade if a tall enough house stands at the pavement, else a pole
+      for (const side of straightNS ? ["E", "W"] : ["N", "S"]) {
+        const [dx, dy] = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] }[side];
+        const nx = tx + dx, ny = ty + dy;
+        const f = nx >= 0 && ny >= 0 && nx < W && ny < H ? ctx.facadeAt?.(ny * W + nx, OPP[side]) : null;
+        if (f && f.top > WIRE_Y + 0.1) add("spanWall", wx, y, wz, ROT[side], { sx: (1 - f.reach) / 0.5 });
+        else add("spanPole", wx, y, wz, ROT[side]);
+      }
+    };
     for (let i = 0; i < W * H; i++) {
       const t = ctx.st.track[i];
       if (!(t & HAS)) continue;
@@ -232,6 +357,8 @@ export function createTracks(ctx) {
         const sx = 1 / Math.cos(PITCH_UP);
         add("ballastHalf", wx, y + ELEV / 2, wz, ROT[to], { pitch: PITCH_UP, sx });
         add("ballastHalf", wx, y + ELEV / 2, wz, ROT[OPP[to]], { pitch: -PITCH_UP, sx });
+        add("catHalf", wx, y + ELEV / 2 + CAT_Y, wz, ROT[to], { pitch: PITCH_UP, sx });
+        add("catHalf", wx, y + ELEV / 2 + CAT_Y, wz, ROT[OPP[to]], { pitch: -PITCH_UP, sx });
         continue;
       }
       if (ctx.ramps.has(i)) {
@@ -252,9 +379,11 @@ export function createTracks(ctx) {
         for (const d of through) add(k + "Half", wx, y, wz, ROT[d]);
         for (const [pair, ry] of CORNERS) if (has(pair[0]) && has(pair[1])) add(k + "Arc", wx, y, wz, ry);
       } else {
-        for (const d of dirs) add(k + "Half", wx, y, wz, ROT[d]);
+        for (const d of dirs) add(!street && streetTrackNext(tx, ty, d) ? "ballastEdge" : k + "Half", wx, y, wz, ROT[d]);
         if (dirs.length === 1) add("buffer", wx, y, wz, ROT[dirs[0]]);
       }
+      // no wire under a viaduct: the deck is in the way
+      if (!(bitsAt(ctx.st, i, 2) & HAS)) hang(tx, ty, wx, wz, y, dirs, !street, street ? "span" : wet ? "portalHigh" : "portalLow", !!station || isLevelCrossing(ctx.st, i));
       if (wet) {
         const horiz = straightEW && !has("N") && !has("S");
         const vert = straightNS && !has("E") && !has("W");
@@ -292,6 +421,7 @@ export function createTracks(ctx) {
       const vert = straightNS && !has("E") && !has("W"), horiz = straightEW && !has("N") && !has("S");
       const slim = (vert || horiz) && !stationAt(ctx.st, tx, ty, 2);
       add(slim ? "highDeck" : "highDeckSquare", wx, y, wz, vert ? Math.PI / 2 : 0);
+      hang(tx, ty, wx, wz, y, dirs, true, "portalHigh", !!stationAt(ctx.st, tx, ty, 2));
       if (slim) add("railing", wx, y, wz, vert ? Math.PI / 2 : 0);
       const wet = isWater(ctx.st, i);
       const base = wet ? -0.9 : LAND_TOP;
@@ -308,16 +438,21 @@ export function createTracks(ctx) {
         m.compose(new THREE.Vector3(x, y, z), q, sc.set(sx, sy, 1));
         mesh.setMatrixAt(k, m);
       });
-      mesh.castShadow = key !== "dash";
-      mesh.receiveShadow = true;
+      mesh.castShadow = key !== "dash" && !WIRE_KEYS.has(key);
+      mesh.receiveShadow = !WIRE_KEYS.has(key);
+      if (WIRE_KEYS.has(key) || POLE_KEYS.has(key)) { mesh.visible = wiresOn; wireMeshes.push(mesh); }
       trackGroup.add(mesh);
     }
     ctx.world.add(trackGroup);
   }
 
+  /** Show or hide the overhead wires and their poles (a setting). */
+  function setWires(v) { wiresOn = !!v; for (const m of wireMeshes) m.visible = wiresOn; }
+
   return {
     BIT,
     buildTrack,
+    setWires,
     updateBooms,
     boomsDown,
   };

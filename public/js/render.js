@@ -263,9 +263,9 @@ export function createRenderer(canvas) {
   // track geometry (double track): see tracks.js
   let boomAt = null;
   const boomDt = (now) => { const d = boomAt == null ? 0 : Math.min(0.1, (now - boomAt) / 1000); boomAt = now; return d; };
-  const { BIT, buildTrack, updateBooms, boomsDown } = createTracks({
+  const { BIT, buildTrack, updateBooms, boomsDown, setWires } = createTracks({
     get ramps() { return ramps; }, get rampsUp() { return rampsUp; }, get st() { return st; }, get surface() { return surface; },
-    get vcMat() { return vcMat; }, get world() { return world; }
+    get vcMat() { return vcMat; }, get world() { return world; }, get facadeAt() { return cityscapeKit.facadeAt; }
   });
   // stations: see stations.js
   const stationsKit = createStations({
@@ -756,7 +756,7 @@ export function createRenderer(canvas) {
     setLineView: (on) => trackViewKit.setLineView(on),
     get landUseOn() { return landKit.landUseOn; },
     get works() { return { sites: worksKit.siteCount, dozers: worksKit.dozerCount, walkers: lifeKit.walkerCount, vans: lifeKit.vanCount, cafes: lifeKit.cafeCount, repairs: lifeKit.repairCount }; },
-    scene, controls, trafficHum, soundscape, pickUnit, selectUnit, setNature, rebuildTrafficControls: () => buildTrafficControls(), get pickedUnit() { return trafficKit.picked; }, setTrafficView, showTrip, setStreetLife, setGraphics, setGuide, addPlace, setOverlay, openDistrict, popStation, pickVehicle, followVehicle, setCab, cabLook, get following() { return followKit.follow ? { id: followKit.follow.id, cab: followKit.follow.cab, mode: followKit.follow.mode ?? null, deep: followKit.follow.deep ?? 0 } : null; },
+    scene, controls, trafficHum, soundscape, pickUnit, selectUnit, setNature, rebuildTrafficControls: () => buildTrafficControls(), get pickedUnit() { return trafficKit.picked; }, setTrafficView, showTrip, setStreetLife, setGraphics, setWires, setGuide, addPlace, setOverlay, openDistrict, popStation, pickVehicle, followVehicle, setCab, cabLook, get following() { return followKit.follow ? { id: followKit.follow.id, cab: followKit.follow.cab, mode: followKit.follow.mode ?? null, deep: followKit.follow.deep ?? 0 } : null; },
     festVenues: () => eventsKit.fests.map((f) => ({ uid: f.e.uid, x: f.tile[0] + 0.5, y: f.tile[1] + 0.5 })),
   };
 }

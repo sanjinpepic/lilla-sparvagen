@@ -33,6 +33,7 @@ const SV = {
   "Done": "Klar", "Finish line": "Avsluta linjen", "Cancel": "Avbryt", "All day": "Hela dygnet", "Day only": "Bara dagtid", "Night only": "Bara natt", "Close": "Stäng", "OK": "OK", "Onwards!": "Framåt!", "Keep playing": "Spela vidare", "Keep building": "Bygg vidare", "Lovely": "Härligt", "Keep it": "Behåll den", "Keep my city": "Behåll min stad",
   "Shadows": "Skuggor", "Soft sun shadows. Turn off on slower computers.": "Mjuka solskuggor. Stäng av på långsammare datorer.",
   "Picture": "Bild", "Lower is faster.": "Lägre går snabbare.", "Sharp": "Skarp", "Balanced": "Balanserad", "Fast": "Snabb",
+  "Overhead wires": "Kontaktledningar", "The wires and poles over street track and railway.": "Ledningar och stolpar över spårvägen och järnvägen.",
   "Station signs": "Stationsskyltar", "Names and waiting counts over the map.": "Namn och antal väntande över kartan.",
   "Interface size": "Gränssnittets storlek", "Make buttons and text bigger or smaller.": "Gör knappar och text större eller mindre.", "Small": "Liten", "Normal": "Normal", "Large": "Stor",
   "Street life": "Gatuliv", "Cars, wagons, cyclists and people strolling. Fewer is faster.": "Bilar, vagnar, cyklister och flanörer. Färre går snabbare.", "Full": "Fullt", "Light": "Lätt", "Off": "Av",
