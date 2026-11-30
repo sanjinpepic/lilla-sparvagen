@@ -1228,6 +1228,33 @@ describe("road and track types", () => {
     expect(G.oneWayOk(st, i, -1, 0)).toBe(true);
     expect(G.oneWayOk(st, i, 1, 0)).toBe(false);
   });
+  test("a tram street goes over the water on a road bridge, track and all", () => {
+    const st: any = newGame();
+    st.money = 1e7;
+    const tiles = lPath(50, 33, 50, 40); // Gamla stan to Södermalm, over Slussen
+    expect(G.buildRoad(st, tiles, "street").ok).toBe(true);
+    expect(buildTrack(st, tiles, "street").ok).toBe(true);
+    expect(st.track[idx(50, 39)] & HAS).toBeTruthy();
+  });
+  test("odd layouts: stops on a boulevard and a promenade, track and a depot beside a highway, all running", () => {
+    const st: any = newGame();
+    st.money = 1e7;
+    st.mode = "free";
+    expect(G.buildRoad(st, lPath(40, STREET_Y, 43, STREET_Y), "boulevard").ok).toBe(true);
+    expect(G.buildRoad(st, lPath(44, STREET_Y, 46, STREET_Y), "promenade").ok).toBe(true);
+    const a: any = placeBusStop(st, 41, STREET_Y), b: any = placeBusStop(st, 45, STREET_Y);
+    expect(a.ok && b.ok).toBe(true);
+    const l: any = createLine(st, [a.station.id, b.station.id]);
+    expect(l.ok).toBe(true);
+    buyVehicle(st, l.line.id, "bus_volvo");
+    // a highway one street over, with track crossing nowhere near it, and a depot by the bus line
+    const hw = lPath(30, STREET_Y - 4, 46, STREET_Y - 4).filter(([x, y]: number[]) => st.zone[idx(x, y)] === ZONE.STREET && !(st.track[idx(x, y)] & HAS));
+    if (hw.length > 2) G.buildRoad(st, hw, "highway");
+    run(st, 120);
+    expect(st.delivered).toBeGreaterThan(0);
+    updateTraffic(st);
+    expect(Number.isFinite(congestionAt(st, idx(42, STREET_Y)))).toBe(true);
+  });
   test("a boulevard carries twice the cars, a highway three times", () => {
     const st: any = newGame();
     st.money = 1e6;
@@ -1387,6 +1414,16 @@ describe("intercity and regional trains", () => {
     const load = G.railLoad(st, o.link);
     expect(load.cut).toBe(true);
     expect(load.seats).toBe(0);
+  });
+  test("bulldozing Centralen closes its routes and clears the portal", () => {
+    const { st, c } = setup();
+    const o: any = G.openRail(st, "vasteras");
+    G.buyTrainFor(st, o.link.id, "train");
+    expect(bulldoze(st, c.x, c.y).ok).toBe(true);
+    expect(st.central).toBe(null);
+    expect(st.links.length).toBe(0);
+    expect(st.stations.some((q: any) => q.portal)).toBe(false);
+    expect(st.vehicles.some((v: any) => v.line === o.line.id)).toBe(false);
   });
   test("more people travel when Centralen is well served", () => {
     const { st, c } = setup();

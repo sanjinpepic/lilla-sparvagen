@@ -201,7 +201,7 @@ export function createSeasonal(ctx) {
         }
       }
       // and on every district square
-      for (const [j, sq] of ctx.squares?.() ?? []) if (j === sq.tiles[0] && sq.kind !== "market") { const [x, z] = toWorld(j % W, (j / W) | 0); trees.push([x + 0.3, LAND_TOP + 0.01, z - 0.3, 0]); } // (a market square is full of stalls)
+      for (const [j, sq] of ctx.squares?.() ?? []) if (j === sq.tiles[0] && sq.kind !== "market" && !ctx.festTiles?.has(j)) { const [x, z] = toWorld(j % W, (j / W) | 0); trees.push([x + 0.3, LAND_TOP + 0.01, z - 0.3, 0]); } // (not while a market fills the square) // (a market square is full of stalls)
       inst(starGeo, litMat, stars, false);
       glow(sp, sc, bigGlow); // a warm halo round each star
       if (anyWire) { const mesh = new THREE.Mesh(wire.merge(), ctx.vcMat); group.add(mesh); }

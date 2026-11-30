@@ -11,6 +11,25 @@ import { stationAt, isOpenDistrict, useOf, isLevelCrossing, HAS } from "./world.
 const BIKES = ["#c8352b", "#1f4e8c", "#2b2f33", "#e8e2d6", "#2f7d5b", "#e0892f", "#7aa6c9"];
 const SIGNS = ["#c8352b", "#1f4e8c", "#2f7d5b", "#e0a42f", "#7a3d6a", "#2b2f33", "#d9784a"];
 
+/**
+ * A kiosk or an advertising column on a park tile by a street in town, or null: where it stands
+ * (offset from the tile's middle), so the park's trees can keep off it.
+ */
+export function kioskAt(st, i) {
+  const d = DISTRICTS[st.grid[i]];
+  if (!d || !(st.zone[i] === ZONE.PARK || d.kind === "park") || !(d.kind === "city" || d.kind === "old" || d.kind === "modern" || DISTRICTS[st.grid[i]]?.kind === "park") || st.track[i] & HAS || st.landmark[i] >= 0) return null;
+  const roll = hash(i, 360);
+  if (roll > 0.35) return null;
+  const tx = i % W, ty = (i / W) | 0;
+  const street = (x, y) => x >= 0 && y >= 0 && x < W && y < H && st.zone[y * W + x] === ZONE.STREET;
+  const town = (x, y) => { const q = DISTRICTS[st.grid[y * W + x]]; return q && (q.kind === "city" || q.kind === "old" || q.kind === "modern"); };
+  const sides = [[0, -1], [0, 1], [1, 0], [-1, 0]].filter(([dx, dy]) => street(tx + dx, ty + dy) && town(tx + dx, ty + dy));
+  if (!sides.length) return null;
+  const [dx, dy] = sides[Math.floor(hash(i, 361) * sides.length)];
+  const u = hash(i, 362) < 0.5 ? -0.3 : 0.3;
+  return { kiosk: roll < 0.14, dx, dy, ox: dx * 0.36 + (dx ? 0 : u), oz: dy * 0.36 + (dy ? 0 : u) };
+}
+
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
 export function createFurniture(ctx) {
   let group = null;
@@ -262,7 +281,7 @@ export function createFurniture(ctx) {
           }
           // shops hang a blade sign over the pavement, up on the first floor
           if (shop && f.top > 0.36 && r(350) < 0.7) {
-            const [sx, sz] = along(r(351) < 0.5 ? -0.36 : 0.34, wall);
+            const [sx, sz] = along(r(351) < 0.5 ? -0.2 : 0.16, wall); // clear of the lamps on the corners and the span pole in the middle
             put("blade", sx, sz, out, SIGNS[Math.floor(r(352) * SIGNS.length)], LAND_TOP + 0.26);
           }
         }
@@ -277,16 +296,10 @@ export function createFurniture(ctx) {
         }
       }
       // a park or square on a street corner in town: a kiosk, or an advertising column
-      if ((st.zone[i] === ZONE.PARK || d.kind === "park") && dense && !(st.track[i] & HAS) && st.landmark[i] < 0) {
-        const roll = hash(i, 360);
-        if (roll > 0.35) continue;
+      const k = kioskAt(st, i);
+      if (k) {
         const [wx, wz] = toWorld(tx, ty);
-        const sides = SIDES.filter(([, dx, dy]) => isStreet(tx + dx, ty + dy));
-        if (!sides.length) continue;
-        const [, dx, dy] = sides[Math.floor(hash(i, 361) * sides.length)];
-        const u = hash(i, 362) < 0.5 ? -0.3 : 0.3;
-        const px = wx + dx * 0.36 + (dx ? 0 : u), pz = wz + dy * 0.36 + (dy ? 0 : u);
-        put(roll < 0.14 ? "kiosk" : "column", px, pz, yawTo(dx, dy), null, LAND_TOP);
+        put(k.kiosk ? "kiosk" : "column", wx + k.ox, wz + k.oz, yawTo(k.dx, k.dy), null, LAND_TOP);
       }
     }
 

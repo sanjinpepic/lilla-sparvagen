@@ -252,7 +252,7 @@ export function createRenderer(canvas) {
   const seasonalKit = createSeasonal({
     get st() { return st; }, get world() { return world; }, get vcMat() { return vcMat; }, get glowTex() { return glowTex; },
     get facadeAt() { return cityscapeKit.facadeAt; }, get squares() { return cityscapeKit.squares; },
-    get rebuildBuildings() { return buildBuildings; }
+    get rebuildBuildings() { return buildBuildings; }, get festTiles() { return festTiles; }
   });
   // the city at work: construction sites and bulldozers: see construction.js
   const worksKit = createConstruction({

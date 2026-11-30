@@ -1,4 +1,5 @@
 // buildings
+import { kioskAt } from "./furniture.js";
 import { maypoleSpots, isMidsummer } from "./seasonal.js";
 import * as THREE from "three";
 import { W, H, DISTRICTS, ZONE } from "./map.js";
@@ -112,7 +113,10 @@ export function createCityscape(ctx) {
     if ((z === ZONE.PARK || d.kind === "park") && [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => ctx.st.landmark[i + dy * W + dx] >= 0 && Math.abs(((i + dx) % W) - x) <= 1))) return out;
     if (z === ZONE.YARD) { trees(2 + Math.floor(r(1) * 2), 0.28); return out; }
     if (isMidsummer(ctx.st) && maypoleSpots(ctx.st).has(i)) return out; // a lawn for the maypole and the dancing
-    if (z === ZONE.PARK) { trees(1 + Math.floor(r(1) * 3), 0.36); return out; }
+    // trees, kept off a kiosk's or advertising column's spot by the street
+    const k = kioskAt(ctx.st, i);
+    const parkTrees = (n) => { if (!k) return trees(n, 0.36); for (let j = 0; j < n; j++) { const tx = (r(10 + j) - 0.5) * 0.72, tz = (r(20 + j) - 0.5) * 0.72; if (Math.hypot(tx - k.ox, tz - k.oz) > 0.32) tree(tx, tz, 0.8 + r(30 + j) * 0.6); } };
+    if (z === ZONE.PARK) { parkTrees(1 + Math.floor(r(1) * 3)); return out; }
     if (z === ZONE.STREET) {
       // boulevards get street trees, but never on track
       // which way the street runs, from its neighbours: trees only on straight stretches, never at
@@ -132,7 +136,7 @@ export function createCityscape(ctx) {
       return out;
     }
     if (d.kind === "park") {
-      trees(2 + Math.floor(r(1) * 3), 0.36);
+      parkTrees(2 + Math.floor(r(1) * 3));
       if (lv) out.push({ t: "body", style: "villa", w: 0.4, d: 0.35, h: 0.32, color: "#efe7d2" }, { t: "pitch", w: 0.46, d: 0.4, h: 0.22, y: 0.32, color: "#b23a2a" });
       return out;
     }

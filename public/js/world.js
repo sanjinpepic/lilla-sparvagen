@@ -397,7 +397,7 @@ export function planTrack(st, tiles, mode = "surface") {
     }
     if (!isOpenTile(st, i)) return { ok: false, cost, reason: closedReason(st, i) };
     if (levels[k] === SURFACE && mode === "surface" && isHighway(st, i)) return { ok: false, cost, reason: "Track can't run along or across a highway: take it over on a viaduct or under in a tunnel." };
-    if (kind === "street" && levels[k] === SURFACE && (st.zone[i] !== ZONE.STREET || isWater(st, i))) return { ok: false, cost, reason: "Street track goes along streets. For track through the blocks, use Railway (Train tab), or draw a Tram street in the Roads menu." };
+    if (kind === "street" && levels[k] === SURFACE && (st.zone[i] !== ZONE.STREET || (isWater(st, i) && !st.road?.[i]))) return { ok: false, cost, reason: "Street track goes along streets. For track through the blocks, use Railway (Train tab), or draw a Tram street in the Roads menu." };
     if (kind === "fast" && levels[k] === SURFACE && st.zone[i] === ZONE.STREET && !isWater(st, i)) {
       const n = tiles.filter(([xx, yy]) => inBounds(xx, yy) && st.zone[idx(xx, yy)] === ZONE.STREET && !isWater(st, idx(xx, yy))).length;
       return { ok: false, cost, reason: `High-speed track can't cross a street at level: this way crosses ${n} street tile${n === 1 ? "" : "s"}. Lay a viaduct (or a tunnel) over them, then draw high-speed track up to each end.` };
@@ -988,8 +988,9 @@ export function bulldoze(st, x, y) {
       if (l.stations.length < 2) deleteLine(st, l.id);
     }
     if (others.length && isHead(s)) {
-      // the station lives on: the next platform takes over the waiting crowd
+      // the station lives on: the next platform takes over the waiting crowd (and being Centralen)
       const heir = others[0];
+      if (st.central === s.id) st.central = heir.id;
       for (const q of others) q.group = heir.id;
       others.forEach((q, k) => (q.platform = k + 1));
       heir.waiting = s.waiting;
@@ -1000,6 +1001,7 @@ export function bulldoze(st, x, y) {
     } else if (others.length) {
       others.forEach((q, k) => (q.platform = k + 1));
     } else {
+      if (st.central === s.id) { st.central = null; emit(st, { type: "news", text: `${s.name} is gone, and with it your Centralen. Make another station Centralen for the trains out of town.` }); }
       for (const v of st.vehicles) v.load = v.load.filter((p) => p.dest !== s.id);
       for (const q of st.stations) q.waiting = q.waiting.filter((p) => p.dest !== s.id);
     }
@@ -1264,6 +1266,12 @@ export function deleteLine(st, id) {
   st.vehicles = st.vehicles.filter((v) => v.line !== id);
   st.lines = st.lines.filter((q) => q !== l);
   st.money += refund;
+  // an intercity line gone (Centralen or its portal bulldozed): its route closes, and an unused portal goes
+  if (l.intercity) {
+    const link = st.links?.find((q) => q.id === l.intercity);
+    if (link) { st.links = st.links.filter((q) => q !== link); emit(st, { type: "news", text: `The trains to ${l.name ?? "out of town"} have stopped: the line to the edge is gone. Open the route again from the City tab.` }); }
+    for (const p of st.stations.filter((q) => q.portal)) if (!st.lines.some((q) => q.stations.includes(p.id))) st.stations = st.stations.filter((q) => q !== p);
+  }
   return { ok: true, refund };
 }
 

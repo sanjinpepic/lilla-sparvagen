@@ -253,6 +253,28 @@ export function createTraffic(ctx) {
       }
     }
   }
+  /**
+   * A one-way street's cars come in round the corner from a side street at its start and turn off
+   * into one at its end (they're only drawn along the street itself, going its way).
+   */
+  function oneWayCorner(r, q) {
+    const dir = r.oneway, h = r.h;
+    const along = h ? q.gx : q.gy, enter = dir > 0 ? r.a : r.b, leave = dir > 0 ? r.b : r.a;
+    const street = (x, y) => x >= 0 && y >= 0 && x < W && y < H && drivable(ctx.st, idx(x, y));
+    const sideAt = (c) => { const pick = [1, -1].find((sg) => (h ? street(c, r.c + sg) : street(r.c + sg, c))); return pick ?? 0; };
+    const fx = h ? dir : 0, fy = h ? 0 : dir; // heading along the street
+    const SPAN = 0.45;
+    // distance gone from the start of the visible run, and still to go to its end
+    const done = (along - (enter - dir * 0.2)) * dir, left = (leave + dir * 0.2 - along) * dir;
+    let k = 0, sg = 0, out = true;
+    if (left < SPAN) { sg = sideAt(leave); k = 1 - left / SPAN; }
+    else if (done < SPAN) { sg = sideAt(enter); k = 1 - done / SPAN; out = false; }
+    if (!sg || k <= 0) return;
+    const sx = h ? 0 : sg, sy = h ? sg : 0; // towards the side street
+    const e = k * k * 0.32; // a curve: slow at first, then round the corner
+    if (out) { q.gx += sx * e; q.gy += sy * e; q.rot += Math.atan2(-(fy + sy * k), fx + sx * k) - Math.atan2(-fy, fx); }
+    else { q.gx += sx * e; q.gy += sy * e; q.rot += Math.atan2(-(fy - sy * k), fx - sx * k) - Math.atan2(-fy, fx); }
+  }
   /** In a roundabout, keep out of the island: swing round it, facing the way round. */
   function roundIsland(q, r) {
     const tx = Math.round(q.gx), ty = Math.round(q.gy);
@@ -437,6 +459,7 @@ export function createTraffic(ctx) {
       }
       if (!car.shown) continue;
       if (car.run.oneway && (q.turn || q.leg !== car.run.oneway)) continue; // round the block, out of sight
+      if (car.run.oneway) oneWayCorner(car.run, q);
       const [wx, wz] = toWorld(q.gx, q.gy);
       carDummy.position.set(wx, LAND_TOP, wz);
       carDummy.rotation.set(0, q.rot, 0);
