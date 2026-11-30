@@ -33,6 +33,7 @@ function railStarter(st: any, x0: number, x1: number, y = STREET_Y) {
   expect(buildTrack(st, lPath(x0, y, x1, y), "tunnel").ok).toBe(true);
   const a = placeStation(st, x0, y, G.UNDER), b = placeStation(st, x1, y, G.UNDER);
   expect(a.ok && b.ok).toBe(true);
+  a.station.plen = b.station.plen = 4; // long enough for any train
   return [a.station, b.station];
 }
 function starter(st: any, x0: number, x1: number, y = STREET_Y) {
@@ -2209,7 +2210,7 @@ describe("coupled sets", () => {
     expect(plan.lock).toMatch(/platforms/);
     expect(G.coupleVehicles(st, line.id).ok).toBe(false);
     expect(buyVehicle(st, line.id, "tram+2").ok).toBe(false);
-    upgradeStation(st, a.id); upgradeStation(st, b.id);
+    expect(G.lengthenFor(st, line.id, "tram+2").ok).toBe(true);
     expect(G.couplePlan(st, line).lock).toBeNull();
     const money = st.money;
     const r = G.coupleVehicles(st, line.id);
@@ -2369,6 +2370,8 @@ describe("railway and street track", () => {
     buildTrack(st, lPath(X0, STREET_Y, X1, STREET_Y), "tunnel");
     placeStation(st, X0, STREET_Y, G.UNDER); placeStation(st, X1, STREET_Y, G.UNDER);
     const l2 = createLine(st, [G.stationAt(st, X0, STREET_Y, G.UNDER).id, G.stationAt(st, X1, STREET_Y, G.UNDER).id]).line;
+    expect(buyVehicle(st, l2.id, "train").reason).toMatch(/3-tile platforms/); // and long platforms
+    expect(G.lengthenFor(st, l2.id, "train").ok).toBe(true);
     expect(buyVehicle(st, l2.id, "train").ok).toBe(true);
     expect(G.streetTilesOn(st, l2)).toBe(0);
     expect(l2.rail).toBe(true);

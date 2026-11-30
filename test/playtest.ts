@@ -106,7 +106,7 @@ function tend() {
     if ((queued > G.QUEUE_FULL || vs.length >= room) && load > 0.6) {
       // full up: couple them in pairs, lengthening the platforms first if need be
       const cp = G.couplePlan(st, l);
-      if (cp?.lock && st.money > 60000) for (const id of new Set(l.stations)) { const h = G.headOf(st, id); if (h && (h.tier ?? 0) < G.coupleTier(cp.type)) G.upgradeStation(st, h.id); }
+      if (cp?.lock && st.money > 60000) G.lengthenFor(st, l.id, cp.type);
       if (cp && G.coupleVehicles(st, l.id).ok) { couples += cp.pairs; continue; }
     }
     if (queued > G.QUEUE_FULL) continue;

@@ -198,6 +198,12 @@ function linePageHtml(l) {
     <div class="vehTable">${vs.map((v) => vehicleRowHtml(v, l)).join("") || `<div class="empty small">No vehicles yet. Buy one to get the line running.</div>`}</div>
   </div>`;
 }
+/** Lengthen a line's platforms for a vehicle (or say why there's no room). */
+function lengthenBtn(l, type) {
+  const lp = G.lengthenPlan(ctx.st, l, type);
+  if (lp.blocked.length) return `<small class="bad">No room at ${ctx.esc(lp.blocked[0])}</small>`;
+  return `<button class="btn" data-act="lengthenLine" data-line="${l.id}" data-type="${type}" type="button" ${ctx.st.money < lp.cost ? "disabled" : ""}>Lengthen ${lp.stops.length} · ${ctx.kr(lp.cost)}</button>`;
+}
 /** Couple a line's vehicles in pairs (or split the sets again). */
 function coupleHtml(l, vs) {
   const plan = G.couplePlan(ctx.st, l), sets = vs.filter((v) => (G.VEHICLES[v.type]?.units ?? 1) > 1).length;
@@ -205,7 +211,7 @@ function coupleHtml(l, vs) {
   const m = plan && MODEL[plan.type];
   const offer = plan
     ? `<span>Couple ${plan.pairs * 2} ${ctx.esc(MODEL[plan.base]?.short ?? MODEL[plan.base]?.name ?? "")} in pairs: ${plan.pairs} set${plan.pairs === 1 ? "" : "s"} of ${m?.cap ?? ""}, one driver each, one slot on the track.${plan.lock ? `<small class="bad">${ctx.esc(plan.lock)}</small>` : ""}</span>
-      <button class="btn" data-act="couple" data-line="${l.id}" type="button" ${plan.lock || ctx.st.money < plan.fee ? "disabled" : ""}>Couple · ${ctx.kr(plan.fee)}</button>`
+      ${plan.lock ? lengthenBtn(l, plan.type) : `<button class="btn" data-act="couple" data-line="${l.id}" type="button" ${ctx.st.money < plan.fee ? "disabled" : ""}>Couple · ${ctx.kr(plan.fee)}</button>`}`
     : `<span>${sets} coupled set${sets === 1 ? "" : "s"} on this line.</span>`;
   return `<div class="lpCouple">${icon("tram", 15)}${offer}${sets ? `<button class="btn ghost small" data-act="uncouple" data-line="${l.id}" type="button">Uncouple</button>` : ""}</div>`;
 }
@@ -272,7 +278,7 @@ function infoHtml() {
       : ctx.st.central === s.id ? `<div class="centralBadge">${icon("star", 15)} Centralen: intercity trains arrive here</div>`
       : (ctx.st.mode === "career" || ctx.st.mode === "free") ? `<div class="upgrade"><b>Make this your Centralen</b><ul><li>Intercity trains to other cities arrive and leave here</li><li>Pick a well-connected station: travellers ride your lines into town</li></ul><button class="btn" data-act="central" data-station="${s.id}" ${ctx.st.money < G.CENTRAL_COST ? "disabled" : ""}>${ctx.st.central ? "Move Centralen here" : "Make it Centralen"} · ${ctx.kr(G.CENTRAL_COST)}</button></div>` : ""}
     <div class="chartTitle">Platforms <span>${platforms.length}</span></div>
-    <div class="platforms">${platforms.map((p) => `<div class="platform"><b>Platform ${p.platform ?? 1}</b>${twoLevels ? `<small class="lvl">${p.under ? "Underground" : p.high ? "Viaduct" : "Street level"}</small>` : ""}${lineChips(p.id)}</div>`).join("")}</div>
+    <div class="platforms">${platforms.map((p) => { const len = G.platformLen(ctx.st, p), more = len < G.MAX_PLATFORM && G.platformTiles(ctx.st, p, len + 1).length > len; return `<div class="platform"><b>Platform ${p.platform ?? 1}</b>${twoLevels ? `<small class="lvl">${p.under ? "Underground" : p.high ? "Viaduct" : "Street level"}</small>` : ""}${lineChips(p.id)}<small class="plen" title="Vehicles up to ${(len + G.PLATFORM_SLACK).toFixed(1)} tiles long fit">${len} tile${len === 1 ? "" : "s"} long</small>${more ? `<button class="btn ghost small" data-act="lengthen" data-station="${p.id}" type="button" title="Room for longer trams and trains" ${ctx.st.money < G.PRICES.platform ? "disabled" : ""}>+1 tile · ${ctx.kr(G.PRICES.platform)}</button>` : ""}</div>`; }).join("")}</div>
     ${twoLevels ? `<div class="tip-note">${icon("route", 14)} On several levels: passengers change between them here, without going outside.</div>` : ""}
     <div class="tip-note">Busy station? Build a second track alongside and put a station on it right beside this one. It becomes another platform, so lines stop queueing behind each other.</div>
     <div class="row"><button class="btn ghost" data-act="focusStation" data-station="${s.id}">${icon("search", 16)} Show</button>${s.airport ? "" : `<button class="btn ghost" data-act="moveStation" data-station="${s.id}" title="Pick it up and click where it should go. Lines follow it over the track.">${icon("route", 16)} Move</button>`}<button class="btn danger" data-act="demolish" data-station="${s.id}">Bulldoze station</button></div>`;
@@ -650,6 +656,12 @@ ctx.$("tabBody").addEventListener("click", (e) => {
     ctx.checkpoint("swap vehicles");
     const res = G.swapVehicles(ctx.st, Number(b.dataset.line), b.dataset.type);
     if (res.ok) { play("buy"); ctx.flashHint(`Swapped ${res.n} for bigger ones.${res.reason ? " " + res.reason : ""}`); }
+    else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(res.reason); }
+  }
+  else if (act === "lengthen" || act === "lengthenLine") {
+    ctx.checkpoint("lengthen platform");
+    const res = act === "lengthen" ? G.lengthenPlatform(ctx.st, Number(b.dataset.station)) : G.lengthenFor(ctx.st, Number(b.dataset.line), b.dataset.type);
+    if (res.ok) { play("build"); ctx.rebuildStations(); ctx.flashHint(act === "lengthen" ? `The platform is ${res.len} tiles long now.` : `${res.n} platform${res.n === 1 ? "" : "s"} lengthened to ${res.need} tiles.`); }
     else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(res.reason); }
   }
   else if (act === "couple" || act === "uncouple") {

@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { parts, toWorld, LAND_TOP, WATER_Y, MOUTH, LANE, RAIL_Y, UNDER, ELEV, hash } from "./geo.js";
-import { trafficLevels, drivable, idx, drivesRight, ctlAt, stationAt, isOpenDistrict, SIGNAL_CYCLE, GAME_HOUR, N, S, E, WEST, isStreetJunction, TUNNEL, lineById, VEHICLES, worksAt, bitsAt } from "./world.js";
+import { trafficLevels, drivable, idx, drivesRight, ctlAt, stationAt, isOpenDistrict, SIGNAL_CYCLE, GAME_HOUR, N, S, E, WEST, isStreetJunction, TUNNEL, lineById, VEHICLES, worksAt, bitsAt, platformTiles } from "./world.js";
 import { W, H, ZONE, DISTRICTS } from "./map.js";
 import { MODEL } from "./fleet.js";
 import { boatGeo, sectionGeo, jointGeo } from "./vehicleGeo.js";
@@ -869,6 +869,13 @@ export function createTraffic(ctx) {
         if (tier) {
           addTier(ctx.straightTier(tier, kind));
           g.add(ctx.glowPoints([[-0.45, 0.42, -0.44], [0.45, 0.42, -0.44], [-0.45, 0.42, 0.44], [0.45, 0.42, 0.44], ...(tier >= 2 ? [[0, 0.62, 0], [-0.3, 0.6, 0], [0.3, 0.6, 0]] : [])], ctx.stationGlowMat));
+        }
+        // a longer platform carries on along the track either side
+        for (const ti of platformTiles(ctx.st, s).slice(1)) {
+          const ox = (ti % W) - s.x, oy = ((ti / W) | 0) - s.y;
+          const ext = new THREE.Mesh(ctx.platformGeo, ctx.vcMat);
+          ext.position.set(vertical ? -oy : ox, 0, 0);
+          g.add(ext);
         }
         const lines = ctx.st.lines.filter((l) => l.stations.includes(s.id));
         lines.slice(0, 4).forEach((l, k) => {

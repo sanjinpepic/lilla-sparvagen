@@ -18,16 +18,24 @@ function shopCard(lineId) {
   const byOrder = (a, b) => { const x = order(a), y = order(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
   const render = () => {
     const tabs = Object.entries(KIND_LABEL).filter(([k]) => (l.ferry ? k === "ferry" : l.bus ? k === "bus" : k !== "bus" && k !== "ferry")).map(([k, label]) => `<button class="seg${k === shopKind ? " active" : ""}" data-kind="${k}" type="button">${label}</button>`).join("");
+    const trainsOk = G.railOk(ctx.st, l);
     const items = MODELS.filter((m) => m.kind === shopKind).sort(byOrder).map((m) => {
-      const lock = G.vehicleLock(ctx.st, m.id);
+      // what this line would need for it: railway, and platforms long enough
+      const needRail = G.NEEDS_RAIL.has(m.kind) && !trainsOk;
+      const need = G.platformNeed(m.id), short = !needRail && G.platformLock(ctx.st, l, m.id);
+      const plan = short ? G.lengthenPlan(ctx.st, l, m.id) : null;
+      const lock = G.vehicleLock(ctx.st, m.id) ?? (needRail ? "Needs railway: this line runs in the street" : plan?.blocked.length ? `No room for ${need}-tile platforms at ${plan.blocked[0]}` : null);
       const tags = [
         isLocal(m, G.CITY.name) ? `<span class="tag local">Local</span>` : "",
         ctx.st.mode === "career" && G.ERA_OF[m.id] === ctx.st.era && !lock ? `<span class="tag new">New</span>` : "",
         m.accel >= 1.4 ? `<span class="tag">Quick off the mark</span>` : m.accel && m.accel <= 0.65 ? `<span class="tag">Slow to start</span>` : "",
         m.curve ? `<span class="tag">Tilts in bends</span>` : "",
+        G.NEEDS_RAIL.has(m.kind) ? `<span class="tag">Railway only</span>` : "",
+        need > 1 ? `<span class="tag${short ? " warn" : ""}">${need}-tile platforms</span>` : "",
       ].join("");
       const locked = !!lock;
-      const poor = ctx.st.money < m.cost;
+      const extra = plan && !plan.blocked.length ? plan.cost : 0;
+      const poor = ctx.st.money < m.cost + extra;
       return `<div class="shopItem${locked ? " locked" : ""}">
         ${vehicleSvg(m)}
         <div class="shopHead"><strong>${ctx.esc(m.name)}</strong><span>${m.flag} ${ctx.esc(m.city)}</span></div>
@@ -39,7 +47,7 @@ function shopCard(lineId) {
           <span title="Running cost per game hour">${icon("wrench", 14)} ${ctx.kr(G.VEHICLES[m.id].run * ctx.GAME_HOUR)}/h</span>
           <span title="Price per seat">${icon("coin", 14)} ${ctx.kr(Math.round(m.cost / m.cap))}/seat</span>
         </div>
-        <button class="btn${poor || locked ? "" : " dark"}" data-buy="${m.id}" type="button" ${poor || locked ? "disabled" : ""}>${locked ? `${icon("lock", 15)} ${ctx.esc(lock.replace(/\.$/, ""))}` : `Buy · ${ctx.kr(m.cost)}`}</button>
+        <button class="btn${poor || locked ? "" : " dark"}" data-buy="${m.id}" type="button" ${poor || locked ? "disabled" : ""}>${locked ? `${icon("lock", 15)} ${ctx.esc(lock.replace(/\.$/, ""))}` : extra ? `Lengthen ${plan.stops.length} platform${plan.stops.length === 1 ? "" : "s"} + buy · ${ctx.kr(m.cost + extra)}` : `Buy · ${ctx.kr(m.cost)}`}</button>
       </div>`;
     }).join("");
     ctx.$("card").className = "card wide";
@@ -51,6 +59,12 @@ function shopCard(lineId) {
     ctx.$("card").querySelectorAll("[data-buy]").forEach((b) => b.addEventListener("click", () => {
       const m = MODEL[b.dataset.buy];
       ctx.checkpoint("buy vehicle");
+      // platforms too short for it: lengthen them first (one click, one undo)
+      if (G.platformLock(ctx.st, l, m.id)) {
+        const r = G.lengthenFor(ctx.st, lineId, m.id);
+        if (!r.ok) { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); return; }
+        ctx.rebuildStations();
+      }
       const res = G.buyVehicle(ctx.st, lineId, m.id);
       if (!res.ok) { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(res.reason); return; }
       play("buy");

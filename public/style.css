@@ -1172,6 +1172,9 @@ h2.withIcon { display: flex; align-items: center; gap: 8px; }
 .lpCouple span { flex: 1; min-width: 0; }
 .lpCouple span small { display: block; margin-top: 2px; }
 .lpCouple .btn { flex: none; white-space: nowrap; }
+.platform .plen { font: 700 11.5px var(--font-body); color: var(--muted); font-variant-numeric: tabular-nums; }
+.platform .btn.small { margin-left: auto; }
+.tag.warn { background: #fbeee0; color: #9a4b12; border-color: #ecc9a3; }
 
 /* the week report: passengers on the left, the money as a ledger that adds up on the right */
 .wkCols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 10px 0 8px; }

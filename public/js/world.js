@@ -10,7 +10,7 @@ export const DIRS = [
   [-1, 0, WEST, E],
 ];
 
-export const PRICES = { street: 80, track: 120, demolish: 180, bridge: 700, tunnel: 450, tunnelWater: 850, viaduct: 400, viaductWater: 800, passage: 150, station: 1800, depot: 6000, busStop: 500, road: 70, roadBridge: 550, pier: 2500 };
+export const PRICES = { platform: 1200, street: 80, track: 120, demolish: 180, bridge: 700, tunnel: 450, tunnelWater: 850, viaduct: 400, viaductWater: 800, passage: 150, station: 1800, depot: 6000, busStop: 500, road: 70, roadBridge: 550, pier: 2500 };
 // every model in the catalog, keyed by id ("tram" and "train" are the Stockholm A32 and X60)
 export const VEHICLES = Object.fromEntries(
   [...MODELS, ...COUPLED].map((m) => [m.id, { name: m.name, city: m.city, kind: m.kind, cap: m.cap, speed: m.speed, run: m.run * 2.5, cost: m.cost, needs: m.needs, len: consistLength(m), accel: m.accel, curve: m.curve, units: m.coupled ?? 1, base: m.base ?? m.id }]),
@@ -1194,10 +1194,10 @@ export function buyVehicle(st, lineId, type = "tram") {
   if (lock) return { ok: false, reason: lock };
   if (l.ferry || spec.kind === "ferry") { if (!(l.ferry && spec.kind === "ferry")) return { ok: false, reason: l.ferry ? "Ferry lines need boats." : "Boats run on ferry lines, between piers." }; }
   else if ((spec.kind === "bus") !== !!l.bus) return { ok: false, reason: l.bus ? "Bus lines need buses." : "Buses run on bus lines (bus stops), not on track." };
+  if (NEEDS_RAIL.has(spec.kind)) { const n = railRoute(st, l); if (n) return { ok: false, reason: railReason(spec, l, n) }; }
   const short = platformLock(st, l, type);
   if (short) return { ok: false, reason: short };
   if (spec.cost > st.money) return { ok: false, reason: "Not enough money." };
-  if (NEEDS_RAIL.has(spec.kind)) { const n = railRoute(st, l); if (n) return { ok: false, reason: railReason(spec, l, n) }; }
   const n = st.vehicles.filter((v) => v.line === lineId).length;
   const k = l.stops.length > 1 ? (n * Math.max(1, Math.floor(l.stops.length / 2))) % (l.stops.length - (l.loop ? 1 : 0)) : 0;
   // starts in the depot and rolls out as soon as its first stop is clear
@@ -1230,6 +1230,17 @@ function railRoute(st, l) {
   if (n && !had) { l.rail = false; recomputeLine(st, l); }
   return n;
 }
+/** Could trains run on line l (a railway route between all its stops), without changing anything? */
+export function railOk(st, l) {
+  if (!l || l.bus || l.ferry) return false;
+  const seq = l.loop ? [...l.stations, l.stations[0]] : l.stations;
+  for (let k = 0; k < seq.length; k++) {
+    const s = stationById(st, seq[k]);
+    if (!s || (levelOfStation(s) === SURFACE && trackKind(st, idx(s.x, s.y)) === "street")) return false;
+    if (k && !bfs(st, stationById(st, seq[k - 1]), s, true)) return false;
+  }
+  return true;
+}
 const railReason = (spec, l, n) => `The ${spec.name} needs railway, but line ${l.number} runs ${n} tile${n === 1 ? "" : "s"} along a street. Give it railway off the street (it can cross streets), in a tunnel or on a viaduct.`;
 /** Can vehicle vid run on line lineId? Trams and trains on track, buses on bus lines, boats on ferry lines. */
 export function canTransfer(st, vid, lineId) {
@@ -1240,9 +1251,9 @@ export function canTransfer(st, vid, lineId) {
   const kind = VEHICLES[v.type]?.kind;
   if (!!l.ferry !== (kind === "ferry")) return { ok: false, reason: l.ferry ? "Ferry lines need boats." : "Boats only sail between piers." };
   if (!l.ferry && !!l.bus !== (kind === "bus")) return { ok: false, reason: l.bus ? "Bus lines need buses." : "Buses can't run on track." };
+  if (NEEDS_RAIL.has(kind)) { const n = railRoute(st, l); if (n) return { ok: false, reason: railReason(VEHICLES[v.type], l, n) }; }
   const short = platformLock(st, l, v.type);
   if (short) return { ok: false, reason: short };
-  if (NEEDS_RAIL.has(kind)) { const n = railRoute(st, l); if (n) return { ok: false, reason: railReason(VEHICLES[v.type], l, n) }; }
   return { ok: true };
 }
 /** Whoever's aboard v gets off at the nearest stop on line l, to wait for the next one. */
@@ -1273,14 +1284,90 @@ export function transferVehicle(st, vid, lineId) {
 // platforms: every stop on the line a Station for trams, a Hub for metros and trains.
 export const COUPLE_FEE = 400; // the workshop's fee for each pair coupled
 /** The station tier every stop needs for this vehicle: 0 for single ones. */
-export const coupleTier = (type) => ((VEHICLES[type]?.units ?? 1) < 2 ? 0 : VEHICLES[type].kind === "tram" ? 1 : 2);
-/** Why line l's platforms are too short for this vehicle (null when they're long enough). */
+// ---------------------------------------------------------------- platform length
+// A platform runs along the track either side of its stop, 1 to 6 tiles long, and a vehicle only
+// calls where it fits: a tram on one tile, a metro on two or three, a long-distance train on four.
+// A vehicle may overhang the ends a little (0.6 of a tile in all).
+export const MAX_PLATFORM = 6, PLATFORM_SLACK = 0.6;
+/** The platform length (tiles) a vehicle of this type needs. */
+export const platformNeed = (type) => Math.max(1, Math.ceil((VEHICLES[type]?.len ?? 1) - PLATFORM_SLACK - 1e-9));
+/** The tiles platform s covers: its own, then along the track either way (straight, same level, free). */
+export function platformTiles(st, s, want = s?.plen ?? 1) {
+  if (!s || s.bus || s.ferry || s.airport) return s ? [idx(s.x, s.y)] : [];
+  const level = levelOfStation(s), i0 = idx(s.x, s.y);
+  const m = bitsAt(st, i0, level) & 15;
+  const out = [i0];
+  // straight through, or the end of the line (it grows back along the track)
+  const end = m === N || m === S || m === E || m === WEST;
+  if (m !== (N | S) && m !== (E | WEST) && !end) return out; // bends and junctions: just the one tile
+  const axis = m & (N | S) ? N | S : E | WEST;
+  const [dx, dy] = axis === (N | S) ? [0, 1] : [1, 0];
+  const ok = (x, y) => {
+    if (!inBounds(x, y)) return false;
+    const i = idx(x, y), mi = bitsAt(st, i, level) & 15;
+    if (!mi || (mi & ~axis) || stationAt(st, x, y, level)) return false;
+    if (level === SURFACE && (rampDir(st, i) || rampUpDir(st, i) || isLevelCrossing(st, i) || (st.zone[i] === ZONE.STREET && isStreetJunction(st, i)))) return false;
+    return true;
+  };
+  const open = { 1: !end || m === S || m === E, [-1]: !end || m === N || m === WEST };
+  for (let d = 1; out.length < want && (open[1] || open[-1]); d++) {
+    for (const side of [1, -1]) {
+      if (out.length >= want || !open[side]) continue;
+      const x = s.x + dx * d * side, y = s.y + dy * d * side;
+      if (ok(x, y)) out.push(idx(x, y)); else open[side] = false;
+    }
+  }
+  return out;
+}
+/** How long platform s is now (older saves keep the length their vehicles needed). */
+export const platformLen = (st, s) => Math.max(platformTiles(st, s).length, s?.plenOld ?? 1);
+/** Why line l's platforms are too short for this vehicle (null when they all fit it). */
 export function platformLock(st, l, type) {
-  const need = coupleTier(type);
-  if (!need || !l) return null;
-  const short = [...new Set(l.stations)].map((id) => headOf(st, id)).filter((q) => q && (q.tier ?? 0) < need);
+  if (!l || l.bus || l.ferry || !VEHICLES[type]) return null;
+  const need = platformNeed(type);
+  if (need <= 1) return null;
+  const short = [...new Set(l.stations)].map((id) => stationById(st, id)).filter((q) => q && platformLen(st, q) < need);
   if (!short.length) return null;
-  return `Coupled sets need longer platforms: make ${short.length === 1 ? short[0].name : `${short.length} of the stops`} a ${STATION_LEVELS[need].name} (Look tool, click a stop).`;
+  return `The ${VEHICLES[type].name} needs ${need}-tile platforms: ${short.length === 1 ? `${short[0].name} is` : `${short.length} stops are`} too short. Lengthen them (on the line page, or a stop's card).`;
+}
+/** What lengthening line l's short platforms for this vehicle would take: { need, stops, tiles, cost, blocked } */
+export function lengthenPlan(st, l, type) {
+  const need = platformNeed(type), stops = [], blocked = [];
+  let tiles = 0;
+  for (const id of new Set(l?.stations ?? [])) {
+    const q = stationById(st, id);
+    if (!q || platformLen(st, q) >= need) continue;
+    const can = platformTiles(st, q, need).length;
+    if (can < need) { blocked.push(q.name); continue; }
+    stops.push(q);
+    tiles += need - platformTiles(st, q).length;
+  }
+  return { need, stops, tiles, cost: tiles * PRICES.platform, blocked };
+}
+/** Lengthen line l's platforms so this vehicle fits everywhere. */
+export function lengthenFor(st, lineId, type) {
+  const l = lineById(st, lineId), p = lengthenPlan(st, l, type);
+  if (p.blocked.length) return { ok: false, reason: `No room to lengthen ${p.blocked.join(", ")}: the platform needs ${p.need} tiles of straight track (no junctions, ramps, crossings or other stops in the way).` };
+  if (!p.stops.length) return { ok: false, reason: "The platforms already fit it." };
+  if (p.cost > st.money) return { ok: false, reason: "Not enough money." };
+  for (const q of p.stops) q.plen = p.need;
+  st.money -= p.cost;
+  st.spent += p.cost;
+  emit(st, { type: "news", text: `Longer platforms at ${p.stops.map((q) => q.name).join(", ")}: ${p.need} tiles now, room for longer trains.` });
+  return { ok: true, n: p.stops.length, cost: p.cost, need: p.need };
+}
+/** Lengthen one platform by a tile. */
+export function lengthenPlatform(st, id) {
+  const q = stationById(st, id);
+  if (!q || q.bus || q.ferry || q.airport) return { ok: false, reason: "That's not a platform." };
+  const now = platformTiles(st, q).length;
+  if (now >= MAX_PLATFORM) return { ok: false, reason: `Platforms go up to ${MAX_PLATFORM} tiles.` };
+  if (platformTiles(st, q, now + 1).length <= now) return { ok: false, reason: "No room: a platform needs straight track either side (no junctions, ramps, crossings or other stops)." };
+  if (PRICES.platform > st.money) return { ok: false, reason: "Not enough money." };
+  q.plen = now + 1;
+  st.money -= PRICES.platform;
+  st.spent += PRICES.platform;
+  return { ok: true, len: now + 1 };
 }
 /** How line l could couple its single vehicles in pairs: { base, type, pairs, fee, lock } or null. */
 export function couplePlan(st, l) {
@@ -2137,6 +2224,14 @@ export function deserialize(json) {
   o.weekStart ??= weekStart(o);
   o.nextEvent ??= 1;
   attachRandom(o);
+  // older saves: every platform is as long as the vehicles calling there already need
+  for (const sq of o.stations) {
+    if (sq.plen != null || sq.bus || sq.ferry || sq.airport) continue;
+    let need = 1;
+    for (const l of o.lines) if (l.stations.includes(sq.id)) for (const v of o.vehicles) if (v.line === l.id) need = Math.max(need, platformNeed(v.type));
+    sq.plen = Math.min(MAX_PLATFORM, need);
+    if (need > 1) sq.plenOld = sq.plen;
+  }
   // lines that already run metros or trains keep to the railway where they can (older saves)
   for (const l of o.lines) if (!l.bus && !l.ferry && o.vehicles.some((v) => v.line === l.id && NEEDS_RAIL.has(VEHICLES[v.type]?.kind))) l.rail = true;
   recomputeLines(o);

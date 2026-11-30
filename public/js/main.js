@@ -984,7 +984,7 @@ const { setTab, renderPanel, whenOf, toggleTrafficView, syncEventMarkers, openLi
   get startEdit() { return startEdit; }, get startGame() { return startGame; }, get startMove() { return startMove; },
   get syncLabels() { return syncLabels; }, get tab() { return tab; }, set tab(v) { tab = v; },
   get toast() { return toast; }, get toggleInLine() { return toggleInLine; }, get tool() { return tool; },
-  get updateHud() { return updateHud; }, get updateUndoButtons() { return updateUndoButtons; }
+  get updateHud() { return updateHud; }, get updateUndoButtons() { return updateUndoButtons; }, get rebuildStations() { return R.rebuildStations; }
 });
 // ---------------------------------------------------------------- riding along: follow a vehicle, or sit in the cab
 let lastFollowHud = 0;
@@ -1572,7 +1572,7 @@ const { shopCard, closeShop } = createShop({
   get $() { return $; }, get GAME_HOUR() { return GAME_HOUR; }, get checkpoint() { return checkpoint; },
   get esc() { return esc; }, get flashHint() { return flashHint; }, get history() { return history; },
   get kr() { return kr; }, get renderPanel() { return renderPanel; }, get st() { return st; },
-  get updateHud() { return updateHud; }, get updateUndoButtons() { return updateUndoButtons; }
+  get updateHud() { return updateHud; }, get updateUndoButtons() { return updateUndoButtons; }, get rebuildStations() { return R.rebuildStations; }
 });
 // air routes and their aircraft: see airlines.js
 const { routesCard: airRoutesCard, aircraftCard } = createAirlines({
