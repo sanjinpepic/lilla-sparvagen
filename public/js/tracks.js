@@ -132,9 +132,10 @@ export function createTracks(ctx) {
   // ---------------------------------------------------------------- overhead wires
   // A contact wire over each lane, just where the pantographs reach. Street track hangs it from
   // span wires between two poles at the kerbs; railway gets proper catenary, a messenger wire
-  // above with droppers, on steel portals. Wire pieces have the wire at y = 0 (placed at WIRE_Y, or CAT_Y, over
+  // above with droppers, on steel portals. Both hang the contact wire at the same height, so it
+  // runs straight on where railway meets street track. Wire pieces have the wire at y = 0 (placed at WIRE_Y, or CAT_Y, over
   // the rails) so they can tilt up a ramp; poles stand on y = 0.
-  const WIRE_Y = 0.64, CAT_Y = 0.72, WIRE = "#2a2e32", POLE = "#5b646b", MSG = 0.07;
+  const WIRE_Y = 0.66, CAT_Y = WIRE_Y, WIRE = "#2a2e32", POLE = "#5b646b", MSG = 0.07;
   const wire = (p, len, x, z, ry = 0, y = 0) => p.add(new THREE.BoxGeometry(len, 0.007, 0.007), WIRE, { x, y, z, ry });
   function wireArc(p, cat) {
     const n = 8, cx = -0.5, cz = 0.5;
@@ -192,16 +193,24 @@ export function createTracks(ctx) {
   GEO.portalLow = portal(0.45);
   GEO.portalHigh = portal(0.33); // on a viaduct deck, inside the railings
   // on a bend: one pole on the outside corner, pulling both wires out round the curve
-  const cornerPole = (wy) => {
-    const p = parts(), top = wy + 0.13 + (wy === CAT_Y ? MSG : 0), px = 0.44, pz = -0.44, ix = -0.5 + 0.7071 * (0.5 - LANE), iz = 0.5 - 0.7071 * (0.5 - LANE);
+  const cornerPole = (wy, cat) => {
+    const p = parts(), top = wy + 0.13 + (cat ? MSG : 0), px = 0.44, pz = -0.44, ix = -0.5 + 0.7071 * (0.5 - LANE), iz = 0.5 - 0.7071 * (0.5 - LANE);
     p.add(new THREE.CylinderGeometry(0.014, 0.02, top, 6), POLE, { x: px, y: top / 2, z: pz });
     p.add(new THREE.CylinderGeometry(0.02, 0.02, 0.02, 6), POLE, { x: px, y: top + 0.01, z: pz });
     const len = Math.hypot(ix - px, iz - pz);
     p.add(new THREE.BoxGeometry(len, 0.005, 0.005), WIRE, { x: (px + ix) / 2, y: wy + 0.02, z: (pz + iz) / 2, ry: Math.atan2(-(iz - pz), ix - px) });
     return p.merge();
   };
-  GEO.cornerPole = cornerPole(WIRE_Y);
-  GEO.cornerMast = cornerPole(CAT_Y);
+  GEO.cornerPole = cornerPole(WIRE_Y, false);
+  GEO.cornerMast = cornerPole(CAT_Y, true);
+  // a bend with a house on its outside corner: the pull-off wire runs to a rosette on the corner of its facade
+  GEO.cornerWall = (() => {
+    const p = parts(), px = 0.5, pz = -0.5, ix = -0.5 + 0.7071 * (0.5 - LANE), iz = 0.5 - 0.7071 * (0.5 - LANE), wy = WIRE_Y + 0.02;
+    const len = Math.hypot(ix - px, iz - pz);
+    p.add(new THREE.BoxGeometry(len, 0.005, 0.005), WIRE, { x: (px + ix) / 2, y: wy, z: (pz + iz) / 2, ry: Math.atan2(-(iz - pz), ix - px) });
+    p.add(new THREE.BoxGeometry(0.04, 0.05, 0.04), "#3a3f44", { x: px - 0.01, y: wy, z: pz + 0.01, ry: Math.PI / 4 });
+    return p.merge();
+  })();
   const WIRE_KEYS = new Set(["wireHalf", "catHalf", "wireArc", "catArc"]);
   let wiresOn = true;
   const wireMeshes = [];
@@ -293,14 +302,20 @@ export function createTracks(ctx) {
       return !!(t & HAS) && !(t & TUNNEL) && !isWater(ctx.st, j) && ctx.st.zone[j] === ZONE.STREET && !ctx.ramps.has(j) && !ctx.rampsUp.has(j);
     };
     // overhead wires over one tile, following the rails; poles on every other straight tile and on bends
-    const POLE_KEYS = new Set(["spanPole", "spanWall", "portalLow", "portalHigh", "cornerPole", "cornerMast"]);
-    const hang = (tx, ty, wx, wz, y, dirs, cat, poleKey, quiet) => {
+    const POLE_KEYS = new Set(["spanPole", "spanWall", "portalLow", "portalHigh", "cornerPole", "cornerMast", "cornerWall"]);
+    const facadeNext = (tx, ty, d) => {
+      const nx = tx + STEP[d][0], ny = ty + STEP[d][1];
+      const f = nx >= 0 && ny >= 0 && nx < W && ny < H ? ctx.facadeAt?.(ny * W + nx, OPP[d]) : null;
+      return f && f.top > WIRE_Y + 0.1 ? f : null;
+    };
+    const hang = (tx, ty, wx, wz, y, dirs, cat, poleKey, quiet, ground = false) => {
       const has = (d) => dirs.includes(d), half = cat ? "catHalf" : "wireHalf", arc = cat ? "catArc" : "wireArc", wy = y + (cat ? CAT_Y : WIRE_Y);
       const straightNS = has("N") && has("S"), straightEW = has("E") && has("W");
       if (dirs.length === 2 && !straightNS && !straightEW) {
         const c = CORNERS.find(([pair]) => has(pair[0]) && has(pair[1]));
         add(arc, wx, wy, wz, c[1]);
-        if (!quiet) add(cat ? "cornerMast" : "cornerPole", wx, y, wz, c[1]);
+        const outside = ["N", "E", "S", "W"].filter((d) => !has(d));
+        if (!quiet) add(cat ? "cornerMast" : outside.some((d) => facadeNext(tx, ty, d)) ? "cornerWall" : "cornerPole", wx, y, wz, c[1]);
         return;
       }
       if (dirs.length === 3) {
@@ -308,15 +323,16 @@ export function createTracks(ctx) {
         for (const [pair, ry] of CORNERS) if (has(pair[0]) && has(pair[1])) add(arc, wx, wy, wz, ry);
         return;
       }
-      for (const d of dirs) add(half, wx, wy, wz, ROT[d]);
-      if (dirs.length !== 2 || quiet || (tx + ty) % 2) return;
+      // railway running into street track: the messenger wire ends at a mast here, and only the
+      // contact wire carries on over the street
+      const meets = cat && ground && dirs.some((d) => streetTrackNext(tx, ty, d));
+      for (const d of dirs) add(meets && streetTrackNext(tx, ty, d) ? "wireHalf" : half, wx, wy, wz, ROT[d]);
+      if (dirs.length !== 2 || quiet || ((tx + ty) % 2 && !meets)) return;
       if (poleKey !== "span") { add(poleKey, wx, y, wz, straightNS ? Math.PI / 2 : 0); return; }
       // street: each side to a facade if a tall enough house stands at the pavement, else a pole
       for (const side of straightNS ? ["E", "W"] : ["N", "S"]) {
-        const [dx, dy] = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] }[side];
-        const nx = tx + dx, ny = ty + dy;
-        const f = nx >= 0 && ny >= 0 && nx < W && ny < H ? ctx.facadeAt?.(ny * W + nx, OPP[side]) : null;
-        if (f && f.top > WIRE_Y + 0.1) add("spanWall", wx, y, wz, ROT[side], { sx: (1 - f.reach) / 0.5 });
+        const f = facadeNext(tx, ty, side);
+        if (f) add("spanWall", wx, y, wz, ROT[side], { sx: (1 - f.reach) / 0.5 });
         else add("spanPole", wx, y, wz, ROT[side]);
       }
     };
@@ -383,7 +399,7 @@ export function createTracks(ctx) {
         if (dirs.length === 1) add("buffer", wx, y, wz, ROT[dirs[0]]);
       }
       // no wire under a viaduct: the deck is in the way
-      if (!(bitsAt(ctx.st, i, 2) & HAS)) hang(tx, ty, wx, wz, y, dirs, !street, street ? "span" : wet ? "portalHigh" : "portalLow", !!station || isLevelCrossing(ctx.st, i));
+      if (!(bitsAt(ctx.st, i, 2) & HAS)) hang(tx, ty, wx, wz, y, dirs, !street, street ? "span" : wet ? "portalHigh" : "portalLow", !!station || isLevelCrossing(ctx.st, i), true);
       if (wet) {
         const horiz = straightEW && !has("N") && !has("S");
         const vert = straightNS && !has("E") && !has("W");
