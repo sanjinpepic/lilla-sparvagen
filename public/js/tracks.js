@@ -20,9 +20,12 @@ export function createTracks(ctx) {
       for (const dz of [-0.07, 0.07]) p.add(new THREE.BoxGeometry(len, 0.028, 0.022), RAIL, { x: cx, y: 0.075, z: z + dz });
     }
   }
-  function laneArc(p, radius, street) {
-    // quarter circle around (-0.5, 0.5) from the west edge (angle -90°) to the south edge (0°)
-    const n = street ? 24 : 10, cx = -0.5, cz = 0.5; // street bed: fine steps, so the curve's edge stays smooth
+  const RD = 0.075 - 0.016, BD = 0.045 - 0.012; // how far railway rails and ballast drop to meet street track
+  function laneArc(p, radius, street, edge = "") {
+    // quarter circle around (-0.5, 0.5) from the west edge (angle -90°) to the south edge (0°).
+    // edge "A" (west end) and/or "B" (south end) meets street track: rails and ballast slope down there
+    const n = street || edge ? 24 : 10, cx = -0.5, cz = 0.5; // fine steps: a smooth edge, a smooth slope
+    const drop = (t) => Math.min(1, Math.max(edge.includes("A") ? 1 - t / 0.5 : 0, edge.includes("B") ? (t - 0.5) / 0.5 : 0, 0));
     for (let k = 0; k < n; k++) {
       const a0 = -Math.PI / 2 + (k / n) * (Math.PI / 2), a1 = -Math.PI / 2 + ((k + 1) / n) * (Math.PI / 2), am = (a0 + a1) / 2;
       const ry = Math.atan2(-Math.cos(am), -Math.sin(am)); // box X axis along the tangent
@@ -33,10 +36,10 @@ export function createTracks(ctx) {
         p.add(new THREE.BoxGeometry(chord(radius), 0.012, 0.26), STREETBED, { x: b.x, y: 0.006, z: b.z, ry });
         for (const dr of [-0.07, 0.07]) { const q = at(radius + dr); p.add(new THREE.BoxGeometry(chord(radius + dr), 0.02, 0.02), GROOVE, { x: q.x, y: 0.016, z: q.z, ry }); }
       } else {
-        const b = at(radius);
-        p.add(new THREE.BoxGeometry(chord(radius) + 0.01, 0.045, 0.27), BALLAST, { x: b.x, y: 0.0225, z: b.z, ry });
-        if (k % 2 === 0) p.add(new THREE.BoxGeometry(0.05, 0.022, 0.22), SLEEPER, { x: b.x, y: 0.056, z: b.z, ry });
-        for (const dr of [-0.07, 0.07]) { const q = at(radius + dr); p.add(new THREE.BoxGeometry(chord(radius + dr), 0.028, 0.022), RAIL, { x: q.x, y: 0.075, z: q.z, ry }); }
+        const b = at(radius), t0 = k / n, t1 = (k + 1) / n, f = drop((t0 + t1) / 2), df = drop(t1) - drop(t0);
+        p.add(new THREE.BoxGeometry(chord(radius) + 0.01, 0.045, 0.27), BALLAST, { x: b.x, y: 0.0225 - BD * f, z: b.z, ry, rz: -Math.atan2(BD * df, chord(radius)) });
+        if (k % (edge ? 4 : 2) === 0 && f < 0.7) p.add(new THREE.BoxGeometry(0.05, 0.022, 0.22), SLEEPER, { x: b.x, y: 0.056 - RD * f, z: b.z, ry });
+        for (const dr of [-0.07, 0.07]) { const q = at(radius + dr); p.add(new THREE.BoxGeometry(chord(radius + dr) + (edge ? 0.003 : 0), 0.028, 0.022), RAIL, { x: q.x, y: 0.075 - RD * f, z: q.z, ry, rz: -Math.atan2(RD * df, chord(radius + dr)) }); }
       }
     }
   }
@@ -46,10 +49,11 @@ export function createTracks(ctx) {
     GEO[key + "Half"] = (() => { const p = parts(); for (const z of [-LANE, LANE]) laneStraight(p, 0, 0.5, z, street); return p.merge(); })();
     GEO[key + "Arc"] = (() => { const p = parts(); laneArc(p, 0.5 - LANE, street); laneArc(p, 0.5 + LANE, street); return p.merge(); })();
   }
+  for (const edge of ["A", "B", "AB"]) GEO["ballastArc" + edge] = (() => { const p = parts(); laneArc(p, 0.5 - LANE, false, edge); laneArc(p, 0.5 + LANE, false, edge); return p.merge(); })();
   // railway running into street track: the ballast slopes down and the rails drop to the grooves,
   // so they meet the street's rails at its edge instead of stepping down (local +X towards the street)
   GEO.ballastEdge = (() => {
-    const p = parts(), RD = 0.075 - 0.016, BD = 0.045 - 0.012;
+    const p = parts();
     for (const z of [-LANE, LANE]) {
       p.add(new THREE.BoxGeometry(0.505, 0.045, 0.27), BALLAST, { x: 0.25, y: 0.0285 - 0.0225, z, rz: -Math.atan2(BD, 0.5) });
       for (let s = 0.06; s < 0.36; s += 0.125) p.add(new THREE.BoxGeometry(0.05, 0.022, 0.22), SLEEPER, { x: s, y: 0.056 - RD * s / 0.5, z });
@@ -156,6 +160,17 @@ export function createTracks(ctx) {
     }
     return p.merge();
   })();
+  // where catenary gives way to plain street wire: the messenger comes down to meet the contact wire
+  GEO.catEnd = (() => {
+    const p = parts(), run = 0.32;
+    for (const z of [-LANE, LANE]) {
+      wire(p, 0.5, 0.25, z);
+      p.add(new THREE.BoxGeometry(Math.hypot(run, MSG), 0.007, 0.007), WIRE, { x: run / 2, y: MSG / 2, z, rz: -Math.atan2(MSG, run) });
+      p.add(new THREE.BoxGeometry(0.004, MSG * (1 - 0.12 / run), 0.004), WIRE, { x: 0.12, y: MSG * (1 - 0.12 / run) / 2, z });
+      p.add(new THREE.BoxGeometry(0.02, 0.012, 0.012), "#3a3f44", { x: run, y: 0.004, z }); // the clamp where they join
+    }
+    return p.merge();
+  })();
   GEO.wireArc = (() => { const p = parts(); wireArc(p, false); return p.merge(); })();
   GEO.catArc = (() => { const p = parts(); wireArc(p, true); return p.merge(); })();
   // street: a span wire across, with a little ear holding each contact wire. Each half (local +X
@@ -211,7 +226,7 @@ export function createTracks(ctx) {
     p.add(new THREE.BoxGeometry(0.04, 0.05, 0.04), "#3a3f44", { x: px - 0.01, y: wy, z: pz + 0.01, ry: Math.PI / 4 });
     return p.merge();
   })();
-  const WIRE_KEYS = new Set(["wireHalf", "catHalf", "wireArc", "catArc"]);
+  const WIRE_KEYS = new Set(["wireHalf", "catHalf", "catEnd", "wireArc", "catArc"]);
   let wiresOn = true;
   const wireMeshes = [];
 
@@ -303,6 +318,8 @@ export function createTracks(ctx) {
     };
     // overhead wires over one tile, following the rails; poles on every other straight tile and on bends
     const POLE_KEYS = new Set(["spanPole", "spanWall", "portalLow", "portalHigh", "cornerPole", "cornerMast", "cornerWall"]);
+    /** Which ends of a bend (pair[0] = "A", pair[1] = "B") run into street track. */
+    const edgeOf = (tx, ty, pair) => (streetTrackNext(tx, ty, pair[0]) ? "A" : "") + (streetTrackNext(tx, ty, pair[1]) ? "B" : "");
     const facadeNext = (tx, ty, d) => {
       const nx = tx + STEP[d][0], ny = ty + STEP[d][1];
       const f = nx >= 0 && ny >= 0 && nx < W && ny < H ? ctx.facadeAt?.(ny * W + nx, OPP[d]) : null;
@@ -313,20 +330,22 @@ export function createTracks(ctx) {
       const straightNS = has("N") && has("S"), straightEW = has("E") && has("W");
       if (dirs.length === 2 && !straightNS && !straightEW) {
         const c = CORNERS.find(([pair]) => has(pair[0]) && has(pair[1]));
-        add(arc, wx, wy, wz, c[1]);
+        // a bend running into street track carries only the contact wire, like the street
+        add(cat && ground && c[0].some((d) => streetTrackNext(tx, ty, d)) ? "wireArc" : arc, wx, wy, wz, c[1]);
         const outside = ["N", "E", "S", "W"].filter((d) => !has(d));
         if (!quiet) add(cat ? "cornerMast" : outside.some((d) => facadeNext(tx, ty, d)) ? "cornerWall" : "cornerPole", wx, y, wz, c[1]);
         return;
       }
       if (dirs.length === 3) {
-        for (const d of straightNS ? ["N", "S"] : ["E", "W"]) add(half, wx, wy, wz, ROT[d]);
-        for (const [pair, ry] of CORNERS) if (has(pair[0]) && has(pair[1])) add(arc, wx, wy, wz, ry);
+        const st = (d) => cat && ground && streetTrackNext(tx, ty, d);
+        for (const d of straightNS ? ["N", "S"] : ["E", "W"]) add(st(d) ? "catEnd" : half, wx, wy, wz, ROT[d]);
+        for (const [pair, ry] of CORNERS) if (has(pair[0]) && has(pair[1])) add(pair.some(st) ? "wireArc" : arc, wx, wy, wz, ry);
         return;
       }
       // railway running into street track: the messenger wire ends at a mast here, and only the
       // contact wire carries on over the street
       const meets = cat && ground && dirs.some((d) => streetTrackNext(tx, ty, d));
-      for (const d of dirs) add(meets && streetTrackNext(tx, ty, d) ? "wireHalf" : half, wx, wy, wz, ROT[d]);
+      for (const d of dirs) add(meets && streetTrackNext(tx, ty, d) ? "catEnd" : half, wx, wy, wz, ROT[d]);
       if (dirs.length !== 2 || quiet || ((tx + ty) % 2 && !meets)) return;
       if (poleKey !== "span") { add(poleKey, wx, y, wz, straightNS ? Math.PI / 2 : 0); return; }
       // street: each side to a facade if a tall enough house stands at the pavement, else a pole
@@ -388,12 +407,12 @@ export function createTracks(ctx) {
       }
       if (dirs.length === 2 && !straightNS && !straightEW) {
         const c = CORNERS.find(([pair]) => has(pair[0]) && has(pair[1]));
-        add(k + "Arc", wx, y, wz, c[1]);
+        add(k + "Arc" + (street ? "" : edgeOf(tx, ty, c[0])), wx, y, wz, c[1]);
       } else if (dirs.length === 3) {
         // T junction: the through route straight, the branch curving off both ways
         const through = straightNS ? ["N", "S"] : ["E", "W"];
-        for (const d of through) add(k + "Half", wx, y, wz, ROT[d]);
-        for (const [pair, ry] of CORNERS) if (has(pair[0]) && has(pair[1])) add(k + "Arc", wx, y, wz, ry);
+        for (const d of through) add(!street && streetTrackNext(tx, ty, d) ? "ballastEdge" : k + "Half", wx, y, wz, ROT[d]);
+        for (const [pair, ry] of CORNERS) if (has(pair[0]) && has(pair[1])) add(k + "Arc" + (street ? "" : edgeOf(tx, ty, pair)), wx, y, wz, ry);
       } else {
         for (const d of dirs) add(!street && streetTrackNext(tx, ty, d) ? "ballastEdge" : k + "Half", wx, y, wz, ROT[d]);
         if (dirs.length === 1) add("buffer", wx, y, wz, ROT[dirs[0]]);
