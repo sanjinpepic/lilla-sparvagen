@@ -49,6 +49,8 @@ function syncToolButtons() {
     const shown = groupOf(cat)?.dataset.last;
     if (shown && groupOf(cat).querySelector(`.catTiles[data-sub="${shown}"] .tool.active`)) sub = shown;
   }
+  // a menu opened to show the tutorial what it's pointing at stays open until the step is done
+  if (openG?.querySelector(".tutHi") && cat !== ctx.catOpen) return;
   if (cat && home && !ctx.menuLock) {
     if (ctx.catOpen !== cat) { ctx.catOpen = cat; openCat(cat, sub); }
     else if (groupOf(cat).dataset.last !== sub) showSub(cat, sub);
