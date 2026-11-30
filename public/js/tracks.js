@@ -1,7 +1,7 @@
 // track geometry (double track)
 import * as THREE from "three";
 import { parts, LANE, colored, PITCH, DROP, toWorld, WATER_Y, LAND_TOP, ELEV, PITCH_UP } from "./geo.js";
-import { N, E, S, WEST, HAS, TUNNEL, isWater, idx, stationAt, bitsAt, linkOf } from "./world.js";
+import { N, E, S, WEST, HAS, TUNNEL, isWater, idx, stationAt, bitsAt, linkOf, isLevelCrossing, crossingsBusy } from "./world.js";
 import { W, H, ZONE } from "./map.js";
 
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
@@ -121,9 +121,76 @@ export function createTracks(ctx) {
   GEO.highDeck = colored(new THREE.BoxGeometry(1.0, 0.12, 0.74).translate(0, -0.06, 0), "#cfc9bd");
   GEO.highDeckSquare = colored(new THREE.BoxGeometry(1.0, 0.12, 1.0).translate(0, -0.06, 0), "#cfc9bd");
 
+  // ---------------------------------------------------------------- level crossings
+  // Where railway crosses a street: a boom on each side of the rails, red and white, with red lamps.
+  // They swing down while a train or tram is near, and cars wait at them.
+  const boomPostGeo = (() => {
+    const p = parts();
+    p.add(new THREE.CylinderGeometry(0.018, 0.022, 0.3, 6), "#e9e6df", { y: 0.15 });
+    p.add(new THREE.BoxGeometry(0.06, 0.05, 0.05), "#2a2f33", { y: 0.26 });
+    // the St Andrew's cross on top
+    p.add(new THREE.BoxGeometry(0.16, 0.025, 0.006), "#e9e6df", { y: 0.33, rz: Math.PI / 4 });
+    p.add(new THREE.BoxGeometry(0.16, 0.025, 0.006), "#e9e6df", { y: 0.33, rz: -Math.PI / 4 });
+    return p.merge();
+  })();
+  const boomArmGeo = (() => {
+    const p = parts();
+    for (let k = 0; k < 6; k++) p.add(new THREE.BoxGeometry(0.075, 0.022, 0.022), k % 2 ? "#e9e6df" : "#d23b33", { x: 0.04 + k * 0.075 });
+    return p.merge();
+  })();
+  const boomLampMat = new THREE.MeshBasicMaterial({ color: "#ff3b2f" });
+  const boomLampGeo = new THREE.BoxGeometry(0.03, 0.03, 0.03);
+  let booms = [];
+  const boomsDown = new Set();
+  function buildBooms(group) {
+    booms = [];
+    for (let i = 0; i < W * H; i++) {
+      if (!isLevelCrossing(ctx.st, i)) continue;
+      const tx = i % W, ty = (i / W) | 0, [wx, wz] = toWorld(tx, ty);
+      const ns = (bitsAt(ctx.st, i, 0) & (N | S)) !== 0; // rails run north–south, the street east–west
+      const g = new THREE.Group();
+      g.position.set(wx, LAND_TOP, wz);
+      g.rotation.y = ns ? 0 : Math.PI / 2;
+      const arms = [], lamps = [];
+      // one on each side of the rails, each closing its own half of the street
+      for (const side of [-1, 1]) {
+        const post = new THREE.Mesh(boomPostGeo, ctx.vcMat);
+        post.position.set(side * 0.4, 0, side * 0.44);
+        const pivot = new THREE.Group();
+        pivot.position.set(side * 0.4, 0.26, side * 0.44);
+        pivot.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2; // the arm reaches across the carriageway
+        const arm = new THREE.Mesh(boomArmGeo, ctx.vcMat);
+        pivot.add(arm);
+        const lamp = new THREE.Mesh(boomLampGeo, boomLampMat);
+        lamp.position.set(side * 0.4, 0.22, side * 0.44 - side * 0.03);
+        lamp.visible = false;
+        g.add(post, pivot, lamp);
+        arms.push(pivot);
+        lamps.push(lamp);
+      }
+      group.add(g);
+      booms.push({ i, arms, lamps, a: 0 });
+    }
+  }
+  /** Swing the booms: down (and the lamps blinking) while a vehicle is near. Cars read boomsDown. */
+  function updateBooms(t, dt) {
+    if (!booms.length || !ctx.st) { boomsDown.clear(); return; }
+    const busy = crossingsBusy(ctx.st);
+    boomsDown.clear();
+    const blink = Math.floor(t * 2.4) % 2 === 0;
+    for (const b of booms) {
+      const want = busy.has(b.i) ? 1 : 0;
+      b.a += Math.max(-dt * 1.2, Math.min(dt * 1.6, want - b.a));
+      if (want || b.a > 0.05) boomsDown.add(b.i);
+      for (const p of b.arms) p.rotation.z = (1 - b.a) * (Math.PI / 2) * 0.95; // upright when open, flat across when shut
+      for (const [k, l] of b.lamps.entries()) l.visible = want > 0 && (k % 2 === 0 ? blink : !blink);
+    }
+  }
+
   function buildTrack() {
     if (trackGroup) ctx.world.remove(trackGroup);
     trackGroup = new THREE.Group();
+    buildBooms(trackGroup);
     const lists = {};
     // o: { ry, sy, sx, pitch }
     const add = (key, x, y, z, ry = 0, o = {}) => (lists[key] ??= []).push([x, y, z, ry, o.sy ?? 1, o.sx ?? 1, o.pitch ?? 0]);
@@ -251,5 +318,7 @@ export function createTracks(ctx) {
   return {
     BIT,
     buildTrack,
+    updateBooms,
+    boomsDown,
   };
 }

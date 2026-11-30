@@ -450,6 +450,9 @@ function trackTip(plan, mode) {
   const bits = [kr(plan.cost)];
   if (mode === "tunnel") bits.push(`${plan.fresh} tiles underground`);
   if (mode === "elevated") bits.push(`${plan.fresh} tiles up on the viaduct`);
+  if (plan.rail) bits.push(`${plan.rail} tile${plan.rail > 1 ? "s" : ""} of railway`);
+  if (plan.streets - plan.crossings > 0) bits.push(`${plan.streets - plan.crossings} in the street (trams only)`);
+  if (plan.crossings) bits.push(`${plan.crossings} level crossing${plan.crossings > 1 ? "s" : ""}`);
   if (plan.over) bits.push(`over ${plan.over} tile${plan.over > 1 ? "s" : ""} of street track`);
   if (plan.through) bits.push(`${plan.through} house${plan.through > 1 ? "s" : ""} rebuilt round it`);
   if (plan.under) bits.push(`under ${plan.under} tile${plan.under > 1 ? "s" : ""} of street track`);

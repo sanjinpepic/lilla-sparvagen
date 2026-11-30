@@ -261,7 +261,9 @@ export function createRenderer(canvas) {
   });
   const { buildLandmarks } = landmarksKit;
   // track geometry (double track): see tracks.js
-  const { BIT, buildTrack } = createTracks({
+  let boomAt = null;
+  const boomDt = (now) => { const d = boomAt == null ? 0 : Math.min(0.1, (now - boomAt) / 1000); boomAt = now; return d; };
+  const { BIT, buildTrack, updateBooms, boomsDown } = createTracks({
     get ramps() { return ramps; }, get rampsUp() { return rampsUp; }, get st() { return st; }, get surface() { return surface; },
     get vcMat() { return vcMat; }, get world() { return world; }
   });
@@ -289,7 +291,7 @@ export function createRenderer(canvas) {
     get headGlowMat() { return headGlowMat; }, get kioskGeo() { return kioskGeo; },
     get kioskTier() { return kioskTier; }, get lastTime() { return lastTime; }, get people() { return people; },
     get pierModel() { return pierModel; }, get plainMat() { return plainMat; },
-    get platformGeo() { return platformGeo; }, get crossingPlatformGeo() { return crossingPlatformGeo; }, get portalGeo() { return portalGeo; }, get ramps() { return ramps; }, get rampsUp() { return rampsUp; },
+    get boomsDown() { return boomsDown; }, get platformGeo() { return platformGeo; }, get crossingPlatformGeo() { return crossingPlatformGeo; }, get portalGeo() { return portalGeo; }, get ramps() { return ramps; }, get rampsUp() { return rampsUp; },
     get riderAt() { return riderAt; }, get scene() { return scene; }, get signNow() { return signNow; },
     get st() { return st; }, get stationGlowMat() { return stationGlowMat; },
     get stationsKit() { return stationsKit; }, get straightTier() { return straightTier; },
@@ -687,7 +689,7 @@ export function createRenderer(canvas) {
       }
     }
     updateAir(t);
-    if (st) { worksKit.updateWorks(t, now); lifeKit.updateStreetLife(); landKit.updateLandUse(); trackViewKit.updateTrackView(t); trackViewKit.updateLineView(); updateVehicles(t); updateWindowPeople(); updatePeople(t); updatePickMarker(t); updateFests(t); updateSnow(t); updateRain(t); animateStationPops(now); updateClouds(t, now); updateRises(now); updateOverlay(t); updateSmoke(t); updateSignals(); updateGuide(t); updatePlanes(t); updateCars(); updateBikesAndPeople(); updateTrafficView(t); }
+    if (st) { worksKit.updateWorks(t, now); lifeKit.updateStreetLife(); landKit.updateLandUse(); trackViewKit.updateTrackView(t); trackViewKit.updateLineView(); updateVehicles(t); updateBooms(now / 1000, boomDt(now)); updateWindowPeople(); updatePeople(t); updatePickMarker(t); updateFests(t); updateSnow(t); updateRain(t); animateStationPops(now); updateClouds(t, now); updateRises(now); updateOverlay(t); updateSmoke(t); updateSignals(); updateGuide(t); updatePlanes(t); updateCars(); updateBikesAndPeople(); updateTrafficView(t); }
     stepFly(now);
     if (followKit.follow) updateFollow(dt);
     if (!followKit.follow?.cab) {

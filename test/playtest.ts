@@ -98,7 +98,7 @@ function tend() {
     const load = vs.reduce((a: number, v: any) => a + v.load.length, 0) / Math.max(1, vs.reduce((a: number, v: any) => a + G.VEHICLES[v.type].cap, 0));
     // a line only fits so many vehicles: about one per three tiles of route, both ways
     const room = Math.max(4, Math.floor((l.path?.length ?? 12) / 2.5));
-    const best = l.stations.length > 6 ? bestFast() : bestTram();
+    const best = l.stations.length > 6 && !G.streetTilesOn(st, l) ? bestFast() : bestTram();
     if (vs.length > room) { G.sellVehicle(st, vs[vs.length - 1].id); continue; }
     // vehicles queueing nose to tail: the track is full, more only makes it worse
     const queued = vs.reduce((q: number, v: any) => q + (v.qSm ?? 0), 0) / Math.max(1, vs.length);

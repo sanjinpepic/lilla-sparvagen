@@ -28,6 +28,13 @@ const STREET_Y = 44;
 const SLUSSEN_X = 50;
 
 /** Street track between two tiles and stations at both ends. */
+/** A railway line for metros and trains: a tunnel under the street with a stop at each end. */
+function railStarter(st: any, x0: number, x1: number, y = STREET_Y) {
+  expect(buildTrack(st, lPath(x0, y, x1, y), "tunnel").ok).toBe(true);
+  const a = placeStation(st, x0, y, G.UNDER), b = placeStation(st, x1, y, G.UNDER);
+  expect(a.ok && b.ok).toBe(true);
+  return [a.station, b.station];
+}
 function starter(st: any, x0: number, x1: number, y = STREET_Y) {
   expect(buildTrack(st, lPath(x0, y, x1, y)).ok).toBe(true);
   const a = placeStation(st, x0, y), b = placeStation(st, x1, y);
@@ -321,7 +328,11 @@ describe("running trams", () => {
     run(st, 3);
     expect(st.unlocked.train).toBe(true);
     expect(st.goals.find((g: any) => g.id === "underground").done).toBe(true);
-    expect(buyVehicle(st, line.id, "train").ok).toBe(true);
+    const r = buyVehicle(st, line.id, "train");
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/railway/);
+    const [ra, rb] = railStarter(st, 30, 40, 48);
+    expect(buyVehicle(st, createLine(st, [ra.id, rb.id]).line.id, "train").ok).toBe(true);
   });
 
   test("vehicles going the same way queue instead of overlapping", () => {
@@ -726,8 +737,11 @@ describe("vehicle catalog", () => {
     expect(buyVehicle(st, line.id, "sthlm_c20").reason).toMatch(/unlock/);
     st.unlocked.train = true;
     st.money = 100000;
-    expect(buyVehicle(st, line.id, "sthlm_c20").ok).toBe(true);
-    expect(buyVehicle(st, line.id, "par_mi09").ok).toBe(true);
+    expect(buyVehicle(st, line.id, "sthlm_c20").reason).toMatch(/railway/); // not in the street
+    const [ra, rb] = railStarter(st, 24, 46, 48);
+    const metro = createLine(st, [ra.id, rb.id]).line;
+    expect(buyVehicle(st, metro.id, "sthlm_c20").ok).toBe(true);
+    expect(buyVehicle(st, metro.id, "par_mi09").ok).toBe(true);
     expect(buyVehicle(st, line.id, "nope").ok).toBe(false);
     run(st, 120);
     expect(st.delivered).toBeGreaterThan(20);
@@ -890,7 +904,9 @@ describe("eras", () => {
     run(st, 1.1);
     expect(st.era).toBe(2);
     expect(st.events.some((e: any) => e.type === "era" && e.era.year === 1950)).toBe(true);
-    expect(buyVehicle(st, line.id, "sthlm_cx").ok).toBe(true);
+    st.money = 1e6;
+    const [ra, rb] = railStarter(st, 24, 46, 48);
+    expect(buyVehicle(st, createLine(st, [ra.id, rb.id]).line.id, "sthlm_cx").ok).toBe(true);
     // other modes aren't held back by eras
     const free: any = startMode("free");
     expect(vehicleLock(free, "tram")).toBeNull();
@@ -2308,5 +2324,53 @@ describe("lines at stations on several levels", () => {
     const l = createLine(st, ids);
     expect(l.ok).toBe(true);
     expect(l.line.stations.every((id: number) => G.stationById(st, id).under)).toBe(true);
+  });
+});
+
+describe("railway and street track", () => {
+  const fresh = () => { const st: any = startMode("free", { seed: 3 }); st.money = 1e8; return st; };
+  test("track in the street is street track; off it is railway; straight across a street is a level crossing", () => {
+    const st = fresh();
+    buildTrack(st, lPath(24, STREET_Y, 30, STREET_Y)); // along Hornsgatan
+    expect(G.trackKind(st, idx(27, STREET_Y))).toBe("street");
+    // find a plot row next to the street and run railway through it, across a side street
+    let y0 = -1, xs: number[] = [];
+    for (let y = STREET_Y + 2; y < STREET_Y + 8 && y0 < 0; y++) {
+      for (let x = 20; x < 70; x++) {
+        const i = idx(x, y);
+        if (st.zone[i] === 1 && st.zone[idx(x - 1, y)] !== 1 && st.zone[idx(x + 1, y)] !== 1 && st.zone[idx(x, y - 1)] === 1 && st.zone[idx(x, y + 1)] === 1) { y0 = y; xs = [x - 2, x + 2]; break; }
+      }
+    }
+    expect(y0).toBeGreaterThan(0);
+    expect(buildTrack(st, lPath(xs[0], y0, xs[1], y0)).ok).toBe(true);
+    const cx = xs[0] + 2;
+    expect(G.trackKind(st, idx(cx, y0))).toBe("crossing");
+    expect(G.trackKind(st, idx(xs[0], y0))).toBe("rail");
+    expect(G.trackKind(st, idx(27, STREET_Y), G.UNDER)).toBe("rail");
+    // a vehicle near the crossing brings the booms down
+    const a = placeStation(st, xs[0], y0).station, b = placeStation(st, xs[1], y0).station;
+    const l = createLine(st, [a.id, b.id]).line;
+    buyVehicle(st, l.id, "tram");
+    for (let k = 0; k < 40; k++) step(st, 0.1);
+    expect(G.crossingsBusy(st, 6).has(idx(cx, y0))).toBe(true);
+  });
+  test("metros and trains run on railway only, and a line with trains keeps to the railway", () => {
+    const st = fresh();
+    const X0 = 24, X1 = 40;
+    buildTrack(st, lPath(X0, STREET_Y, X1, STREET_Y)); // street track along Hornsgatan
+    const a = placeStation(st, X0, STREET_Y).station, b = placeStation(st, X1, STREET_Y).station;
+    const l = createLine(st, [a.id, b.id]).line;
+    expect(G.streetTilesOn(st, l)).toBeGreaterThan(0);
+    const r = buyVehicle(st, l.id, "train");
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/railway/);
+    expect(buyVehicle(st, l.id, "tram").ok).toBe(true); // trams are fine in the street
+    // a tunnel alongside from the same stops: now trains can use the line, and it keeps underground
+    buildTrack(st, lPath(X0, STREET_Y, X1, STREET_Y), "tunnel");
+    placeStation(st, X0, STREET_Y, G.UNDER); placeStation(st, X1, STREET_Y, G.UNDER);
+    const l2 = createLine(st, [G.stationAt(st, X0, STREET_Y, G.UNDER).id, G.stationAt(st, X1, STREET_Y, G.UNDER).id]).line;
+    expect(buyVehicle(st, l2.id, "train").ok).toBe(true);
+    expect(G.streetTilesOn(st, l2)).toBe(0);
+    expect(l2.rail).toBe(true);
   });
 });

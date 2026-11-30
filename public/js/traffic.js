@@ -333,6 +333,8 @@ export function createTraffic(ctx) {
       // a zebra crossing by a stop: give way while someone's on it
       const zb = ahead !== here ? ctx.zebraAt.get(ahead) : null;
       if (zb && zb.h === c.run.h && ctx.zebraBusy(ahead)) want = 0;
+      // a level crossing with its booms down: wait for the train
+      if (ahead !== here && ctx.boomsDown?.has(ahead)) want = 0;
       if (ahead !== here && streetCross[ahead] && c.claim !== ahead) {
         const j = crossing.get(ahead);
         const mine = c.run.h;

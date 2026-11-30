@@ -68,6 +68,34 @@ export function levelBits(L, i, level) {
 }
 export const bitsAt = (st, i, level) => levelBits(st, i, level);
 export const hasAnyTrack = (st, i) => LEVELS.some((lv) => levelBits(st, i, lv) & HAS);
+// ---------------------------------------------------------------- railway and street track
+// Track laid in a street is street track: trams (and the cars around them) share it. Track off the
+// street (through plots and parks, over water, in tunnels and up on viaducts) is railway: fenced off,
+// no cars, full speed. Metros and trains run on railway only; where railway meets a street it crosses
+// it straight, at a level crossing with booms.
+/** Railway crossing a street: straight across a street tile, with railway on both sides. */
+export function isLevelCrossing(st, i) {
+  if (st.zone[i] !== ZONE.STREET || isWater(st, i)) return false;
+  const m = levelBits(st, i, SURFACE) & 15;
+  if (m !== (N | S) && m !== (E | WEST)) return false;
+  const x = i % W, y = (i / W) | 0;
+  const ends = m === (N | S) ? [[x, y - 1], [x, y + 1]] : [[x - 1, y], [x + 1, y]];
+  return ends.every(([nx, ny]) => inBounds(nx, ny) && st.zone[idx(nx, ny)] !== ZONE.STREET && (levelBits(st, idx(nx, ny), SURFACE) & HAS) !== 0);
+}
+/** "rail" (railway), "crossing" (a level crossing) or "street" (street track) for one level of tile i. */
+export function trackKind(st, i, level = SURFACE) {
+  if (level !== SURFACE || st.zone[i] !== ZONE.STREET || isWater(st, i)) return "rail";
+  return isLevelCrossing(st, i) ? "crossing" : "street";
+}
+/** Vehicles that need railway (they don't run in the street). */
+export const NEEDS_RAIL = new Set(["metro", "train"]);
+/** How many tiles of a line's route run along a street (street track, not a level crossing). */
+export function streetTilesOn(st, l) {
+  let n = 0;
+  for (const p of l?.path ?? []) if (!p[2] && trackKind(st, idx(p[0], p[1])) === "street") n++;
+  return n;
+}
+
 /** Store one level of tile i, keeping the others. */
 function setLevelBits(L, i, level, bits) {
   bits &= 31;
@@ -339,7 +367,7 @@ function dragLevels(st, tiles, mode) {
 }
 /** Price a stretch of track. mode: "surface" or "tunnel". Existing track is reused for free. */
 export function planTrack(st, tiles, mode = "surface") {
-  let cost = 0, bridges = 0, fresh = 0, demolish = 0, streets = 0, homes = 0, jobs = 0, under = 0, over = 0, through = 0;
+  let cost = 0, bridges = 0, fresh = 0, demolish = 0, streets = 0, homes = 0, jobs = 0, under = 0, over = 0, through = 0, rail = 0, crossings = 0;
   const levels = dragLevels(st, tiles, mode);
   for (const [k, [x, y]] of tiles.entries()) {
     if (!inBounds(x, y)) return { ok: false, cost, reason: "That's off the edge of the map." };
@@ -369,16 +397,22 @@ export function planTrack(st, tiles, mode = "surface") {
     if (place) return { ok: false, cost, reason: `That's the new ${place.kind}. Go round it, or tunnel under.` };
     fresh++;
     if (isWater(st, i)) { cost += PRICES.bridge; bridges++; }
-    else if (st.zone[i] === ZONE.STREET) { cost += PRICES.street; streets++; }
+    else if (st.zone[i] === ZONE.STREET) {
+      cost += PRICES.street; streets++;
+      // straight across the street from off-street track on both sides: a level crossing
+      const off = (t) => t && inBounds(t[0], t[1]) && st.zone[idx(t[0], t[1])] !== ZONE.STREET;
+      if (off(tiles[k - 1]) && off(tiles[k + 1]) && (tiles[k - 1][0] !== tiles[k + 1][0]) !== (tiles[k - 1][1] !== tiles[k + 1][1])) crossings++;
+    }
     else {
+      rail++;
       cost += PRICES.track;
       const d = DISTRICTS[st.grid[i]];
       if (st.level[i] && d.kind !== "park") { cost += PRICES.demolish; demolish++; homes += tileRes(st, i); jobs += tileJobs(st, i); }
     }
   }
   homes = Math.round(homes); jobs = Math.round(jobs);
-  if (cost > st.money) return { ok: false, cost, bridges, fresh, demolish, streets, homes, jobs, under, over, through, levels, reason: "Not enough money." };
-  return { ok: true, cost, bridges, fresh, demolish, streets, homes, jobs, under, over, through, levels, reason: null };
+  if (cost > st.money) return { ok: false, cost, bridges, fresh, demolish, streets, homes, jobs, under, over, through, levels, rail, crossings, reason: "Not enough money." };
+  return { ok: true, cost, bridges, fresh, demolish, streets, homes, jobs, under, over, through, levels, rail, crossings, reason: null };
 }
 
 /** Street track on tile i leads down into a tunnel: returns the direction bit towards the tunnel, else 0. */
@@ -915,17 +949,17 @@ export function bulldoze(st, x, y) {
 /** A station's place in the track graph: its tile, on the tunnel level if it's underground. */
 const nodeOf = (s) => idx(s.x, s.y) + levelOfStation(s) * W * H;
 /** Track-graph nodes (tile + level × W·H) one step on from node c. */
-function nextNodes(st, c) {
+function nextNodes(st, c, railOnly = false) {
   const WH = W * H, t = c % WH, level = Math.floor(c / WH);
   const m = bitsAt(st, t, level), out = [];
   for (const [, , bit] of DIRS) {
     if (!(m & bit)) continue;
     const r = linkOf(st, t, level, bit);
-    if (r) out.push(r.n + r.level * WH);
+    if (r && !(railOnly && r.level === SURFACE && trackKind(st, r.n) === "street")) out.push(r.n + r.level * WH);
   }
   return out;
 }
-function bfs(st, a, b) {
+function bfs(st, a, b, railOnly = false) {
   const start = nodeOf(a), goal = nodeOf(b);
   if (start === goal) return [start];
   const prev = new Int32Array(3 * W * H).fill(-1);
@@ -934,7 +968,7 @@ function bfs(st, a, b) {
   for (let h = 0; h < q.length; h++) {
     const c = q[h];
     if (c === goal) break;
-    for (const n of nextNodes(st, c)) {
+    for (const n of nextNodes(st, c, railOnly)) {
       if (prev[n] !== -1) continue;
       prev[n] = c;
       q.push(n);
@@ -954,7 +988,8 @@ function recomputeLine(st, line) {
     const s = stationById(st, seq[k]);
     if (!s) { line.broken = true; line.path = null; return; }
     if (k === 0) { tiles.push(line.ferry ? s.berth ?? idx(s.x, s.y) : line.bus ? idx(s.x, s.y) : nodeOf(s)); stops.push(0); continue; }
-    const p = line.ferry ? waterBfs(st, stationById(st, seq[k - 1]), s) : line.bus ? roadBfs(st, stationById(st, seq[k - 1]), s) : bfs(st, stationById(st, seq[k - 1]), s);
+    const from = stationById(st, seq[k - 1]);
+    const p = line.ferry ? waterBfs(st, from, s) : line.bus ? roadBfs(st, from, s) : (line.rail && bfs(st, from, s, true)) || bfs(st, from, s);
     if (!p) { line.broken = true; line.path = null; return; }
     tiles.push(...p.slice(1));
     stops.push(tiles.length - 1);
@@ -1162,6 +1197,7 @@ export function buyVehicle(st, lineId, type = "tram") {
   const short = platformLock(st, l, type);
   if (short) return { ok: false, reason: short };
   if (spec.cost > st.money) return { ok: false, reason: "Not enough money." };
+  if (NEEDS_RAIL.has(spec.kind)) { const n = railRoute(st, l); if (n) return { ok: false, reason: railReason(spec, l, n) }; }
   const n = st.vehicles.filter((v) => v.line === lineId).length;
   const k = l.stops.length > 1 ? (n * Math.max(1, Math.floor(l.stops.length / 2))) % (l.stops.length - (l.loop ? 1 : 0)) : 0;
   // starts in the depot and rolls out as soon as its first stop is clear
@@ -1180,6 +1216,21 @@ export function buyVehicle(st, lineId, type = "tram") {
   return { ok: true, vehicle: v };
 }
 
+/**
+ * Put line l on the railway for trains: it keeps to railway from now on, if its stops are linked by
+ * railway. Returns how many tiles still run along a street (0: trains can use it). A line that can't
+ * avoid the street goes back to how it was unless it already had trains.
+ */
+function railRoute(st, l) {
+  if (!l || l.bus || l.ferry) return 0;
+  const had = !!l.rail;
+  l.rail = true;
+  recomputeLine(st, l);
+  const n = streetTilesOn(st, l);
+  if (n && !had) { l.rail = false; recomputeLine(st, l); }
+  return n;
+}
+const railReason = (spec, l, n) => `The ${spec.name} needs railway, but line ${l.number} runs ${n} tile${n === 1 ? "" : "s"} along a street. Give it railway off the street (it can cross streets), in a tunnel or on a viaduct.`;
 /** Can vehicle vid run on line lineId? Trams and trains on track, buses on bus lines, boats on ferry lines. */
 export function canTransfer(st, vid, lineId) {
   const v = st.vehicles.find((q) => q.id === vid), l = lineById(st, lineId);
@@ -1191,6 +1242,7 @@ export function canTransfer(st, vid, lineId) {
   if (!l.ferry && !!l.bus !== (kind === "bus")) return { ok: false, reason: l.bus ? "Bus lines need buses." : "Buses can't run on track." };
   const short = platformLock(st, l, v.type);
   if (short) return { ok: false, reason: short };
+  if (NEEDS_RAIL.has(kind)) { const n = railRoute(st, l); if (n) return { ok: false, reason: railReason(VEHICLES[v.type], l, n) }; }
   return { ok: true };
 }
 /** Whoever's aboard v gets off at the nearest stop on line l, to wait for the next one. */
@@ -1581,7 +1633,7 @@ function moveVehicle(st, v, dt) {
   // the fastest we may go right now: line speed, slower round bends,
   // and slow enough to stop in time for the platform or the vehicle ahead
   let limit = spec.speed;
-  const curveSpeed = Math.min(spec.speed, spec.curve ?? CURVE_SPEED); // tilting trains take bends faster
+  const curveSpeed = Math.min(spec.speed, spec.curve ?? CURVE_BY_KIND[spec.kind] ?? CURVE_SPEED); // tilting trains take bends faster
   for (const c of line.turns ?? []) {
     const d = (c - v.pos) * v.dir; // distance to the corner's centre, ahead if positive
     if (d < -0.6 || d > 4) continue;
@@ -1594,6 +1646,8 @@ function moveVehicle(st, v, dt) {
     if (at.lv < 0.5) {
       limit *= congestionAt(st, ti); // and so do cars
       if (st.works?.length && worksAt(st, ti)) limit *= WORKS_SLOW; // and the roadworks
+      // a train in the street (built before railway was a thing) crawls along it
+      if (NEEDS_RAIL.has(spec.kind) && trackKind(st, ti) === "street") limit = Math.min(limit, STREET_CRAWL);
     }
   }
   limit = Math.min(limit, Math.sqrt(2 * brake * dist) + 0.12);
@@ -1636,6 +1690,9 @@ function moveVehicle(st, v, dt) {
 }
 
 const CURVE_SPEED = 1.3; // tiles per second through a 90° bend
+/** Long, heavy trains take a bend slower than a tram: high speed only pays on long straight runs. */
+const CURVE_BY_KIND = { metro: 1.1, train: 0.9 };
+const STREET_CRAWL = 0.8; // tiles per second for a metro or train stuck on street track
 const JERK_TIME = 0.5; // seconds for the pull-away push to build up to full
 /** Acceleration and braking, in tiles/s². Long trains are heavier and gentler. */
 const DRIVING = { tram: { accel: 1.3, brake: 1.7 }, metro: { accel: 1.1, brake: 1.5 }, bus: { accel: 1.0, brake: 1.5 }, train: { accel: 0.8, brake: 1.2 }, ferry: { accel: 0.45, brake: 0.6 } };
@@ -1975,6 +2032,27 @@ export function checkGoals(st) {
 }
 
 // ---------------------------------------------------------------- helpers for the UI
+/** Level crossings (tile indices) with a vehicle on them or about to be: the booms are down. */
+export function crossingsBusy(st, reach = 1.3) {
+  const busy = new Set();
+  for (const v of st.vehicles) {
+    if (v.depot) continue;
+    const l = lineById(st, v.line);
+    if (!l?.path || l.bus || l.ferry) continue;
+    // the stretch the vehicle covers, plus the way ahead while it's moving (not standing at a stop)
+    const len = VEHICLES[v.type]?.len ?? 1, back = v.pos - v.dir * len;
+    const moving = !(v.dwell > 0) && (v.speed ?? 0) > 0.02;
+    const ahead = moving ? v.pos + v.dir * reach : v.pos;
+    const lo = Math.min(back, v.pos, ahead) - 0.45, hi = Math.max(back, v.pos, ahead) + 0.45;
+    for (let k = Math.max(0, Math.floor(lo)); k <= Math.min(l.path.length - 1, Math.ceil(hi)); k++) {
+      const p = l.path[k];
+      if (p[2]) continue;
+      const i = idx(p[0], p[1]);
+      if (!busy.has(i) && isLevelCrossing(st, i)) busy.add(i);
+    }
+  }
+  return busy;
+}
 export function vehiclePosition(st, v) {
   const l = lineById(st, v.line);
   if (!l?.path) return null;
@@ -2059,6 +2137,8 @@ export function deserialize(json) {
   o.weekStart ??= weekStart(o);
   o.nextEvent ??= 1;
   attachRandom(o);
+  // lines that already run metros or trains keep to the railway where they can (older saves)
+  for (const l of o.lines) if (!l.bus && !l.ferry && o.vehicles.some((v) => v.line === l.id && NEEDS_RAIL.has(VEHICLES[v.type]?.kind))) l.rail = true;
   recomputeLines(o);
   return o;
 }
