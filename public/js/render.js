@@ -348,7 +348,18 @@ export function createRenderer(canvas) {
   const ghostMat = new THREE.MeshBasicMaterial({ color: "#3fb35a", transparent: true, opacity: 0.45, depthWrite: false });
   const ghost = new THREE.InstancedMesh(new THREE.BoxGeometry(0.92, 0.1, 0.92), ghostMat, 300);
   ghost.count = 0;
+  // the highlighter has to show wherever you draw: never culled (three.js works out an instanced
+  // mesh's bounds once, from the first preview, and would hide later ones elsewhere on the map) and
+  // with a faint copy drawn over everything, so it shows through houses and under viaduct decks too
+  ghost.frustumCulled = false;
   scene.add(ghost);
+  const ghostOverMat = new THREE.MeshBasicMaterial({ color: "#3fb35a", transparent: true, opacity: 0.22, depthTest: false, depthWrite: false });
+  const ghostOver = new THREE.InstancedMesh(ghost.geometry, ghostOverMat, 300);
+  ghostOver.count = 0;
+  ghostOver.frustumCulled = false;
+  ghostOver.renderOrder = 10;
+  ghostOver.instanceMatrix = ghost.instanceMatrix; // the same tiles
+  scene.add(ghostOver);
   const catchMat = new THREE.MeshBasicMaterial({ color: "#2f8ae0", transparent: true, opacity: 0.12, depthWrite: false });
   const catchArea = new THREE.Mesh(new THREE.BoxGeometry(7, 0.04, 7), catchMat);
   catchArea.visible = false;
@@ -356,8 +367,9 @@ export function createRenderer(canvas) {
 
   function setPreview(tiles, ok, showCatchment = false, tint = null) {
     const m = new THREE.Matrix4();
-    ghost.count = Math.min(300, tiles.length);
+    ghost.count = ghostOver.count = Math.min(300, tiles.length);
     ghostMat.color.set(!ok ? "#e5484d" : tint ?? "#3fb35a");
+    ghostOverMat.color.copy(ghostMat.color);
     tiles.slice(0, 300).forEach(([x, y], k) => {
       const [wx, wz] = toWorld(x, y);
       m.makeTranslation(wx, LAND_TOP + 0.12, wz);
