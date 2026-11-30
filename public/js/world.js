@@ -988,24 +988,84 @@ export function siblingsOf(st, id) {
 }
 export const twinOf = (st, id) => siblingsOf(st, id)[0] ?? null;
 /**
- * At a two-level station a line calls at the level its track reaches: stop by stop, pick the
- * platform (street or tunnel) that joins up with the stops either side.
+ * Which platform of each stop a line calls at. A station can have a platform on each level of its
+ * tile (tunnel, street, viaduct): the line uses whichever ones its track reaches by the shortest way,
+ * chosen over the whole line at once, so a street line stays on the street and a tunnel line in the
+ * tunnel rather than ramping between them. Only if nothing on the stop's tile connects does it fall
+ * back to another platform of the same station, and after that to a new platform on a level whose
+ * track runs past the stop (placed for the usual price): a station always works.
+ * Returns { ids, add }: add lists the new platforms needed, as { k, x, y, level }.
  */
-export function pickLevels(st, ids, loop = false) {
-  const out = [...ids];
-  for (let pass = 0; pass < 2; pass++) for (let k = 0; k < out.length; k++) {
-    const sibs = siblingsOf(st, out[k]);
-    if (!sibs.length) continue;
-    const mine = new Set([out[k], ...sibs.map((q) => q.id)]);
-    const near = [out[k - 1] ?? (loop ? out[out.length - 1] : null), out[k + 1] ?? (loop ? out[0] : null)].filter((o) => o != null && !mine.has(o));
-    const score = (id) => near.filter((o) => bfs(st, stationById(st, id), stationById(st, o))).length;
-    for (const t of sibs) if (score(t.id) > score(out[k])) out[k] = t.id;
+const FAR = 1e9, OTHER_PLATFORM = 1000, NEW_PLATFORM = 2000;
+function planLevels(st, ids, loop = false) {
+  const opts = ids.map((id) => {
+    const s = stationById(st, id);
+    if (!s || s.bus || s.ferry || s.airport) return [{ id, s, pen: 0 }];
+    const out = [{ id, s, pen: 0 }];
+    for (const q of siblingsOf(st, id)) out.push({ id: q.id, s: q, pen: 0 });
+    for (const q of platformsOf(st, groupOf(st, id))) if (!out.some((o) => o.id === q.id) && !q.bus && !q.ferry) out.push({ id: q.id, s: q, pen: OTHER_PLATFORM });
+    for (const lv of LEVELS) {
+      if (stationAt(st, s.x, s.y, lv) || !(bitsAt(st, idx(s.x, s.y), lv) & HAS)) continue;
+      const c = canPlaceStation(st, s.x, s.y, lv);
+      if (c.ok && c.level === lv && !c.at) out.push({ id: null, s: { x: s.x, y: s.y, under: lv === UNDER, high: lv === ABOVE }, level: lv, pen: NEW_PLATFORM });
+    }
+    return out;
+  });
+  const memo = new Map();
+  const dist = (a, b) => {
+    const key = `${nodeOf(a.s)}>${nodeOf(b.s)}`;
+    if (!memo.has(key)) { const p = bfs(st, a.s, b.s); memo.set(key, p ? p.length - 1 : FAR); }
+    return memo.get(key);
+  };
+  // the cheapest choice along the line (and round, for a loop: each choice at the first stop in turn)
+  let best = null;
+  for (const first of loop ? opts[0] : [null]) {
+    let row = opts[0].map((o) => ({ cost: first && o !== first ? FAR * 4 : o.pen, path: [o] }));
+    for (let k = 1; k < opts.length; k++) {
+      row = opts[k].map((o) => {
+        let pick = null;
+        for (const r of row) {
+          const c = r.cost + dist(r.path[r.path.length - 1], o) + o.pen;
+          if (!pick || c < pick.cost) pick = { cost: c, path: [...r.path, o] };
+        }
+        return pick;
+      });
+    }
+    for (const r of row) {
+      const total = r.cost + (loop ? dist(r.path[r.path.length - 1], r.path[0]) : 0);
+      if (!best || total < best.cost) best = { cost: total, path: r.path };
+    }
   }
-  return out;
+  if (!best || best.cost >= FAR) return { ids: [...ids], add: [] };
+  return {
+    ids: best.path.map((o) => o.id),
+    add: best.path.map((o, k) => (o.id == null ? { k, x: o.s.x, y: o.s.y, level: o.level } : null)).filter(Boolean),
+  };
+}
+/** The platforms a line calls at (see planLevels); a stop needing a new platform keeps the one given. */
+export function pickLevels(st, ids, loop = false) {
+  const p = planLevels(st, ids, loop);
+  return p.ids.map((id, k) => id ?? ids[k]);
+}
+/** Choose each stop's platform, building any new one the line needs. { ok, ids, added } or { ok: false, reason }. */
+function levelsFor(st, ids, loop) {
+  const p = planLevels(st, ids, loop);
+  const added = [];
+  for (const a of p.add) {
+    const r = placeStation(st, a.x, a.y, a.level);
+    if (!r.ok) return { ok: false, reason: `${stationById(st, ids[a.k])?.name ?? "That station"} needs a platform ${a.level === UNDER ? "underground" : a.level === ABOVE ? "on the viaduct" : "on the street"} for this line: ${r.reason}` };
+    p.ids[a.k] = r.station.id;
+    added.push(r.station);
+  }
+  for (const s of added) emit(st, { type: "news", text: `${headOf(st, s.id)?.name ?? s.name} gets a platform ${s.under ? "underground" : s.high ? "up on the viaduct" : "on the street"} for the new line (${PRICES.station.toLocaleString("sv-SE")} kr).` });
+  return { ok: true, ids: p.ids, added };
 }
 export function createLine(st, stationIds, loop = false) {
-  const ids = pickLevels(st, stationIds.filter((id, k) => k === 0 || id !== stationIds[k - 1]), loop);
-  if (ids.length < 2) return { ok: false, reason: "A line needs at least two stations." };
+  const given = stationIds.filter((id, k) => k === 0 || id !== stationIds[k - 1]);
+  if (given.length < 2) return { ok: false, reason: "A line needs at least two stations." };
+  const lv = levelsFor(st, given, loop);
+  if (!lv.ok) return lv;
+  const ids = lv.ids;
   const usedColors = new Set(st.lines.map((l) => l.color));
   const color = linePalette.find((c) => !usedColors.has(c)) ?? linePalette[st.lines.length % linePalette.length];
   const number = Math.max(0, ...st.lines.filter((l) => !l.heritage).map((l) => l.number)) + 1; // the heritage ferry keeps its own number
@@ -1033,9 +1093,13 @@ export function createLine(st, stationIds, loop = false) {
 export function updateLine(st, id, stationIds, loop) {
   const l = lineById(st, id);
   if (!l) return { ok: false, reason: "That line is gone." };
-  const ids = pickLevels(st, stationIds.filter((s, k) => k === 0 || s !== stationIds[k - 1]), loop);
-  if (ids.length < 2) return { ok: false, reason: "A line needs at least two stations." };
+  const given = stationIds.filter((s, k) => k === 0 || s !== stationIds[k - 1]);
+  if (given.length < 2) return { ok: false, reason: "A line needs at least two stations." };
   const mode = l.ferry ? "ferry" : l.bus ? "bus" : "rail";
+  if (given.some((x) => stopMode(stationById(st, x)) !== mode)) return { ok: false, reason: l.ferry ? "Ferry lines only call at piers." : l.bus ? "Bus lines only stop at bus stops." : "Tram lines only stop at tram stations." };
+  const lv = levelsFor(st, given, loop);
+  if (!lv.ok) return lv;
+  const ids = lv.ids;
   if (ids.some((x) => stopMode(stationById(st, x)) !== mode)) return { ok: false, reason: l.ferry ? "Ferry lines only call at piers." : l.bus ? "Bus lines only stop at bus stops." : "Tram lines only stop at tram stations." };
   const before = { stations: l.stations, loop: l.loop };
   l.stations = ids;

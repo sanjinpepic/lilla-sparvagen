@@ -734,11 +734,12 @@ export function createTraffic(ctx) {
   function popStation(id) { stationPops.set(id, performance.now()); }
 
   /** A plot beside an underground station's street tile for its entrance: {x, y, dx, dy} towards the street. */
-  function entranceSpot(s) {
+  function entranceSpot(s, skip = null) {
     let best = null;
     for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
       const x = s.x + dx, y = s.y + dy;
       if (x < 0 || y < 0 || x >= W || y >= H) continue;
+      if (skip?.(dx, dy)) continue;
       const i = idx(x, y);
       if (ctx.st.grid[i] === "~" || ctx.st.zone[i] === ZONE.STREET || ctx.st.landmark[i] >= 0 || stationAt(ctx.st, x, y) || ctx.surface(i) || !isOpenDistrict(ctx.st, ctx.st.grid[i])) continue;
       if (ctx.st.places?.some((q) => q.i === i) || ctx.festTiles.has(i)) continue;
@@ -752,10 +753,12 @@ export function createTraffic(ctx) {
     for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
       const x = s.x + dx, y = s.y + dy;
       if (x < 0 || y < 0 || x >= W || y >= H) continue;
+      if (skip?.(dx, dy)) continue;
       const i = idx(x, y);
       if (ctx.st.grid[i] === "~" || ctx.st.zone[i] === ZONE.STREET || ctx.st.landmark[i] >= 0 || stationAt(ctx.st, x, y) || ctx.surface(i) || !isOpenDistrict(ctx.st, ctx.st.grid[i])) continue;
       if (ctx.st.places?.some((q) => q.i === i) || ctx.festTiles.has(i)) continue;
-      return { x, y, dx: -dx, dy: -dy, corner: true };
+      // the corner house's door faces the street beside it (along x), not the middle of the crossing
+      return { x, y, dx: -dx, dy: 0, corner: true, off: [dx, dy] };
     }
     return null;
   }
@@ -796,7 +799,32 @@ export function createTraffic(ctx) {
         const spot = ctx.st.zone[i] === ZONE.STREET ? entranceSpot(s) : null;
         const si = spot ? idx(spot.x, spot.y) : -1;
         const green = !!spot && (ctx.st.zone[si] === ZONE.PARK || ctx.st.zone[si] === ZONE.YARD || DISTRICTS[ctx.st.grid[si]]?.kind === "park");
-        const inHouse = !!spot && !spot.corner && !green && !tier && ctx.st.zone[si] === ZONE.LOT && ctx.st.level[si] > 0 && ctx.URBAN_KINDS.has(DISTRICTS[ctx.st.grid[si]]?.kind);
+        const houseDoor = (q, qi) => !!q && !tier && ctx.st.zone[qi] === ZONE.LOT && ctx.st.level[qi] > 0 && ctx.URBAN_KINDS.has(DISTRICTS[ctx.st.grid[qi]]?.kind);
+        const inHouse = !green && houseDoor(spot, si);
+        // a second way in on the far side of the street (or the far corner of a crossing): a door in
+        // a house or a kiosk on the grass there, never in the road
+        if (spot) {
+          const [ox, oy] = spot.off ?? [-spot.dx, -spot.dy];
+          const far = entranceSpot(s, (dx, dy) => dx !== -ox || dy !== -oy); // only straight across
+          const fi = far ? idx(far.x, far.y) : -1;
+          const farGreen = !!far && (ctx.st.zone[fi] === ZONE.PARK || ctx.st.zone[fi] === ZONE.YARD || DISTRICTS[ctx.st.grid[fi]]?.kind === "park");
+          if (far && (farGreen || houseDoor(far, fi))) {
+            const g2 = new THREE.Group();
+            g2.userData.sid = head.id;
+            const [fx, fz] = toWorld(far.x, far.y);
+            if (farGreen) {
+              g2.add(new THREE.Mesh(ctx.kioskGeo, ctx.vcMat), ctx.glowPoints([[0.3, 0.92, 0], [0, 0.3, 0.2]], ctx.stationGlowMat));
+              g2.add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.012, 0.36).translate(0, 0.006, 0.32), ctx.plainMat("#cfc6b4")));
+              g2.position.set(fx, LAND_TOP, fz);
+            } else {
+              g2.add(new THREE.Mesh(ctx.portalGeo, ctx.vcMat), ctx.glowPoints([[0, 0.215, 0.04], [0, 0.34, 0.13]], ctx.stationGlowMat));
+              g2.position.set(fx + far.dx * 0.48, LAND_TOP, fz + far.dy * 0.48);
+            }
+            g2.rotation.y = Math.atan2(far.dx, far.dy);
+            g2.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+            ctx.stationsKit.stationGroup.add(g2);
+          }
+        }
         if (inHouse) {
           const [ex, ez] = toWorld(spot.x, spot.y);
           g.add(new THREE.Mesh(ctx.portalGeo, ctx.vcMat), ctx.glowPoints([[0, 0.215, 0.04], [0, 0.34, 0.13]], ctx.stationGlowMat));
@@ -854,8 +882,18 @@ export function createTraffic(ctx) {
       if (s.high) {
         // up on the viaduct, with a lift tower down to the street beside it
         g.position.y += ELEV;
-        const tower = new THREE.Mesh(new THREE.BoxGeometry(0.16, ELEV + 0.16, 0.16).translate(0.36, -ELEV / 2 + 0.08, 0.58), ctx.plainMat("#d9d2c3"));
-        const glass = new THREE.Mesh(new THREE.BoxGeometry(0.17, ELEV * 0.7, 0.06).translate(0.36, -ELEV / 2 + 0.1, 0.65), ctx.plainMat("#7fb3c9"));
+        // the lift tower goes on the side of the viaduct that isn't street (local +z is south, or east
+        // when the station runs north–south); with street on both sides it tucks onto the pavement edge
+        const offStreet = (side) => {
+          const nx = s.x + (vertical ? side : 0), ny = s.y + (vertical ? 0 : side);
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H) return false;
+          const j = idx(nx, ny);
+          return ctx.st.zone[j] !== ZONE.STREET && ctx.st.grid[j] !== "~" && !stationAt(ctx.st, nx, ny);
+        };
+        const side = offStreet(1) ? 1 : offStreet(-1) ? -1 : 0;
+        const tz = side ? side * 0.58 : 0.43, gz = side ? side * 0.65 : 0.5;
+        const tower = new THREE.Mesh(new THREE.BoxGeometry(0.16, ELEV + 0.16, side ? 0.16 : 0.1).translate(0.36, -ELEV / 2 + 0.08, tz), ctx.plainMat("#d9d2c3"));
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(0.17, ELEV * 0.7, 0.06).translate(0.36, -ELEV / 2 + 0.1, gz), ctx.plainMat("#7fb3c9"));
         g.add(tower, glass);
       }
       g.traverse((o) => { if (o.isMesh && !o.material.transparent) { o.castShadow = true; o.receiveShadow = true; } });

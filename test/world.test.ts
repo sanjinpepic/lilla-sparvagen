@@ -2256,3 +2256,57 @@ describe("stations in any build order", () => {
     }
   });
 });
+
+describe("lines at stations on several levels", () => {
+  const X = 32, Y = 44;
+  const fresh = () => { const st: any = startMode("free", { seed: 3 }); st.money = 1e8; return st; };
+  const levelsOf = (l: any) => new Set(l.path.map((p: number[]) => p[2] ?? 0));
+  test("a street line stays on the street and a tunnel line in the tunnel, even with a ramp between them", () => {
+    const st = fresh();
+    buildTrack(st, lPath(X, Y - 6, X, Y + 6)); // the street line, north to south
+    buildTrack(st, lPath(X - 10, Y, X - 7, Y)); // street track ending where the tunnel starts: a ramp
+    expect(buildTrack(st, lPath(X - 7, Y, X + 8, Y), "tunnel").ok).toBe(true);
+    buildTrack(st, lPath(X - 10, Y, X - 10, Y - 6)); buildTrack(st, lPath(X - 10, Y - 6, X, Y - 6)); // and round to the street line
+    const mid = placeStation(st, X, Y).station; placeStation(st, X, Y, G.UNDER);
+    const n = placeStation(st, X, Y - 5).station, s = placeStation(st, X, Y + 5).station;
+    const w = placeStation(st, X - 5, Y, G.UNDER).station, e = placeStation(st, X + 6, Y, G.UNDER).station;
+    expect(w.under && e.under).toBe(true);
+    const top = G.stationAt(st, X, Y); // the Line tool picks the street platform
+    const street = createLine(st, [n.id, top.id, s.id]);
+    expect(street.ok).toBe(true);
+    expect([...levelsOf(street.line)]).toEqual([0]);
+    const tunnel = createLine(st, [w.id, top.id, e.id]);
+    expect(tunnel.ok).toBe(true);
+    expect([...levelsOf(tunnel.line)]).toEqual([-1]);
+    expect(G.stationById(st, tunnel.line.stations[1]).under).toBe(true);
+    // the other way round: a street line drawn from the underground platforms picks the street ones
+    const under = G.stationAt(st, X, Y, G.UNDER);
+    const again = createLine(st, [n.id, under.id, s.id]);
+    expect([...levelsOf(again.line)]).toEqual([0]);
+  });
+  test("a line through a station with no platform on its level gets one", () => {
+    const st = fresh();
+    buildTrack(st, lPath(X, Y - 6, X, Y + 6));
+    const mid = placeStation(st, X, Y).station; // a street stop
+    buildTrack(st, lPath(X - 8, Y, X + 8, Y), "tunnel"); // a tunnel under it, no platform yet
+    const w = placeStation(st, X - 6, Y, G.UNDER).station, e = placeStation(st, X + 6, Y, G.UNDER).station;
+    const money = st.money;
+    const l = createLine(st, [w.id, mid.id, e.id]);
+    expect(l.ok).toBe(true);
+    const stop = G.stationById(st, l.line.stations[1]);
+    expect(stop.under).toBe(true);
+    expect(G.headOf(st, stop.id).id).toBe(G.headOf(st, mid.id).id); // the same station
+    expect(st.money).toBeLessThan(money);
+    expect([...levelsOf(l.line)]).toEqual([-1]);
+  });
+  test("several two-level stations in a row", () => {
+    const st = fresh();
+    buildTrack(st, lPath(X - 9, Y, X + 9, Y), "tunnel");
+    const xs = [X - 8, X - 4, X, X + 4, X + 8];
+    for (const x of xs) { buildTrack(st, lPath(x, Y - 2, x, Y + 2)); placeStation(st, x, Y); placeStation(st, x, Y, G.UNDER); }
+    const ids = xs.map((x) => G.stationAt(st, x, Y).id); // all street platforms, as clicked
+    const l = createLine(st, ids);
+    expect(l.ok).toBe(true);
+    expect(l.line.stations.every((id: number) => G.stationById(st, id).under)).toBe(true);
+  });
+});
