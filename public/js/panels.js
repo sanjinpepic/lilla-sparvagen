@@ -239,7 +239,8 @@ function linesHtml() {
     if (ctx.tool !== "line") parts.push(`<div class="empty">No lines yet. Build track, add two stations, then use the <b>Line</b> tool (5).</div>`);
     return parts.join("");
   }
-  const own = ctx.st.lines.filter((l) => !l.heritage), old = ctx.st.lines.filter((l) => l.heritage);
+  // intercity lines live with their routes in the City tab
+  const own = ctx.st.lines.filter((l) => !l.heritage && !l.intercity), old = ctx.st.lines.filter((l) => l.heritage);
   const veh = ctx.st.vehicles.filter((v) => own.some((l) => l.id === v.line)).length;
   parts.push(`<div class="linesHead"><h4>Your lines <span>${own.length} · ${veh} vehicles</span></h4>${ctx.tool !== "line" ? `<button class="btn ghost small" data-act="newLine" type="button">+ New line <kbd>5</kbd></button>` : ""}</div>`);
   parts.push(`<div class="lineList">${own.map(lineRowHtml).join("") || `<div class="empty small">None yet: use the Line tool (5).</div>`}</div>`);
@@ -418,8 +419,10 @@ function railHtml(central) {
     }
     const load = G.railLoad(ctx.st, l), served = load.demand ? Math.min(1, load.carried / load.demand) : 0;
     const trains = ctx.st.vehicles.filter((v) => v.line === l.line);
-    const chips = trains.map((v) => `<span class="planeChip">${ctx.esc(MODEL[G.VEHICLES[v.type]?.base ?? v.type]?.short ?? G.VEHICLES[v.type]?.name ?? "")}${v.away ? " ·  away" : ""}</span>`).join("");
-    const note = !load.seats ? "Buy a train to start running" : load.seats > load.demand * 1.6 ? "Half empty: too many seats" : load.seats < load.demand * 0.9 ? `${(load.demand - load.seats).toLocaleString("sv-SE")} a day can't get a seat` : "Well matched";
+    // away beyond the edge: when it's back
+    const back = (v) => { const c = G.timeOf({ ...ctx.st, t: ctx.st.t + (v.dwell ?? 0) }); return `${String(Math.floor(c.hour)).padStart(2, "0")}:${String(Math.floor((c.hour % 1) * 60)).padStart(2, "0")}`; };
+    const chips = trains.map((v) => `<button class="planeChip" data-act="sellTrain" data-vehicle="${v.id}" type="button" title="Sell this train for ${ctx.kr((G.VEHICLES[v.type]?.cost ?? 0) / 2)}">${ctx.esc(MODEL[G.VEHICLES[v.type]?.base ?? v.type]?.short ?? G.VEHICLES[v.type]?.name ?? "")}<small>${v.away ? ` · back ${back(v)}` : ""}</small>${icon("close", 11)}</button>`).join("");
+    const note = load.cut ? "The line to the edge is cut: mend the track (or the station) between Centralen and the edge" : !load.seats ? "Buy a train to start running" : load.seats > load.demand * 1.6 ? "Half empty: too many seats" : load.seats < load.demand * 0.9 ? `${(load.demand - load.seats).toLocaleString("sv-SE")} a day can't get a seat` : "Well matched";
     return `<div class="routeRow">${head}
       <div class="fleetChips">${chips || '<small class="muted">No trains yet</small>'}<button class="btn small" data-act="buyTrain" data-link="${l.id}" type="button">+ Train</button></div>
       <span class="meter wide${!load.seats || load.seats < load.demand * 0.9 ? " warm" : ""}"><i style="width:${Math.round(served * 100)}%"></i></span>
@@ -723,7 +726,7 @@ ctx.$("tabBody").addEventListener("click", (e) => {
   } else if (act === "central") {
     ctx.checkpoint("centralen");
     const r = G.setCentral(ctx.st, Number(b.dataset.station));
-    if (r.ok) { play("goal"); ctx.R.rebuildStations(); ctx.toast("station", `${r.station.name} is your Centralen`, "Open intercity rail in the City tab"); } else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
+    if (r.ok) { play("goal"); ctx.R.rebuildStations(); ctx.toast("station", `${r.station.name} is your Centralen`, r.stranded?.length ? `No railway from here to the edge for ${r.stranded.join(", ")}: lay some, then move Centralen again or close those routes` : "Trains out of town leave from here now"); } else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
   } else if (act === "airport") {
     ctx.checkpoint("airport");
     const r = G.buildAirport(ctx.st);
@@ -736,6 +739,10 @@ ctx.$("tabBody").addEventListener("click", (e) => {
     ctx.checkpoint("rail route");
     const r = G.openRail(ctx.st, b.dataset.to);
     if (r.ok) { play("goal"); ctx.R.rebuildStations(); ctx.syncLabels(true); ctx.news(`New trains to ${r.line.name}! The timetable is printed, the platform clock wound.`); ctx.trainCard(r.link.id); } else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
+  } else if (act === "sellTrain") {
+    ctx.checkpoint("sell train");
+    const r = G.sellVehicle ? G.sellVehicle(ctx.st, Number(b.dataset.vehicle)) : { ok: false };
+    if (r.ok) play("click"); else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); if (r.reason) ctx.flashHint(r.reason); }
   } else if (act === "buyTrain") {
     ctx.trainCard(Number(b.dataset.link));
     return;

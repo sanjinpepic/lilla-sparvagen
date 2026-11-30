@@ -1269,6 +1269,7 @@ export function buyVehicle(st, lineId, type = "tram") {
   const spec = VEHICLES[type];
   if (!spec) return { ok: false, reason: "There's no such vehicle." };
   if (!l || l.broken) return { ok: false, reason: "That line isn't running." };
+  if (l.intercity && spec.kind !== "train") return { ok: false, reason: "Only trains run out of town." };
   const lock = vehicleLock(st, type);
   if (lock) return { ok: false, reason: lock };
   if (l.ferry || spec.kind === "ferry") { if (!(l.ferry && spec.kind === "ferry")) return { ok: false, reason: l.ferry ? "Ferry lines need boats." : "Boats run on ferry lines, between piers." }; }
@@ -1328,6 +1329,8 @@ export function canTransfer(st, vid, lineId) {
   if (v.line === lineId) return { ok: false, reason: "It already runs on that line." };
   if (l.broken) return { ok: false, reason: "That line isn't running." };
   const kind = VEHICLES[v.type]?.kind;
+  if (l.intercity && kind !== "train") return { ok: false, reason: "Only trains run out of town." };
+  if (lineById(st, v.line)?.intercity && !l.intercity) return { ok: false, reason: "Intercity trains stay on their route (sell them in the City tab)." };
   if (!!l.ferry !== (kind === "ferry")) return { ok: false, reason: l.ferry ? "Ferry lines need boats." : "Boats only sail between piers." };
   if (!l.ferry && !!l.bus !== (kind === "bus")) return { ok: false, reason: l.bus ? "Bus lines need buses." : "Buses can't run on track." };
   if (NEEDS_RAIL.has(kind)) { const n = railRoute(st, l); if (n) return { ok: false, reason: railReason(VEHICLES[v.type], l, n) }; }
@@ -3280,8 +3283,16 @@ export function setCentral(st, id) {
   st.money -= CENTRAL_COST;
   st.spent += CENTRAL_COST;
   st.central = s.id;
+  // the routes out of town now start here; any that can't (no railway from here to their edge) say so
+  const stranded = [];
+  for (const l of st.links ?? []) {
+    const line = l.mode === "rail" ? routeLine(st, l) : null;
+    if (!line) continue;
+    const portal = line.stations.map((id) => stationById(st, id)).find((q) => q?.portal);
+    if (!portal || !updateLine(st, line.id, [s.id, portal.id]).ok) stranded.push(line.name);
+  }
   emit(st, { type: "central", station: s.id });
-  return { ok: true, station: s };
+  return { ok: true, station: s, stranded };
 }
 export function canBuildAirport(st) {
   const ap = CITY.airport;
@@ -3432,11 +3443,12 @@ export function railTripsPerDay(st, l, type) {
 /** What a rail route carries: seats a day, travellers who want to go, and those it takes (each way). */
 export function railLoad(st, l) {
   const d = railDest(l.to);
-  const trains = st.vehicles.filter((v) => v.line === l.line);
+  const line = routeLine(st, l), cut = !line || line.broken || !line.stations.includes(st.central);
+  const trains = cut ? [] : st.vehicles.filter((v) => v.line === l.line);
   const seats = Math.round(trains.reduce((a, v) => a + (VEHICLES[v.type]?.cap ?? 0) * railTripsPerDay(st, l, v.type), 0));
   const eraMul = st.mode === "career" ? [0.5, 0.65, 0.85, 1][(st.era ?? 1) - 1] : 1;
   const demand = Math.round((d?.pop ?? 0.6) * RAIL_DEMAND * eraMul * (d?.regional ? 1.2 : 1));
-  return { seats, demand, carried: Math.min(seats, demand), trains: trains.length };
+  return { seats, demand, carried: Math.min(seats, demand), trains: trains.length, cut };
 }
 /** The map edge tiles on a side that have track running off the map. */
 function edgeTracks(st, side) {

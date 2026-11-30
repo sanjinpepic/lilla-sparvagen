@@ -1368,6 +1368,26 @@ describe("intercity and regional trains", () => {
     expect(G.closeRail(st, o.link.id).ok).toBe(true);
     expect(st.stations.some((q: any) => q.portal)).toBe(false);
   });
+  test("intercity lines take trains only; moving Centralen moves the route; cutting the track stops it", () => {
+    const { st, c } = setup();
+    const o: any = G.openRail(st, "vasteras");
+    expect(buyVehicle(st, o.line.id, "tram").ok).toBe(false);
+    expect(G.buyTrainFor(st, o.link.id, "train").ok).toBe(true);
+    expect(G.railLoad(st, o.link).seats).toBeGreaterThan(0);
+    // a second station on the same railway becomes Centralen: the route starts there now
+    let c2: any = null;
+    for (let x = 22; x < 30 && !c2; x++) { const q: any = placeStation(st, x, STREET_Y + 1); if (q.ok) c2 = q.station; }
+    const r: any = G.setCentral(st, c2.id);
+    expect(r.ok).toBe(true);
+    expect(r.stranded.length).toBe(0);
+    expect(o.line.stations[0]).toBe(c2.id);
+    // bulldoze the portal: the route is cut, carries nobody, and says so
+    const portal = st.stations.find((q: any) => q.portal);
+    expect(bulldoze(st, portal.x, portal.y).ok).toBe(true);
+    const load = G.railLoad(st, o.link);
+    expect(load.cut).toBe(true);
+    expect(load.seats).toBe(0);
+  });
   test("a high-speed train is held back unless the line out of town is high-speed", () => {
     const { st } = setup();
     const o: any = G.openRail(st, "vasteras");

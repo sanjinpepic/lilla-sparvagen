@@ -131,7 +131,7 @@ const SV = {
   "No through: only cars going there come in": "Ingen genomfart: bara bilar som ska dit kör in",
   "No sign: take the signs away": "Ingen skylt: ta bort skyltarna",
   "Build 6 tiles of promenade.": "Bygg 6 rutor promenad.", "Build 5 tiles of highway. The council cheers; the neighbours don't.": "Bygg 5 rutor motorväg. Fullmäktige jublar; grannarna gör det inte.", "Tear down 3 tiles of highway: rebuild them as streets, boulevards or promenades.": "Riv 3 rutor motorväg: bygg om dem till gator, boulevarder eller promenader.",
-  "Trains out of town": "Tåg ut ur stan", "Regional": "Regionaltåg", "Intercity": "Fjärrtåg", "No trains yet": "Inga tåg än", "+ Train": "+ Tåg", "Buy a train to start running": "Köp ett tåg för att börja köra", "Want to travel": "Vill resa", "Your seats": "Dina platser", "High-speed": "Höghastighet",
+  "Trains out of town": "Tåg ut ur stan", "Only trains run out of town.": "Bara tåg går ut ur stan.", "Intercity trains stay on their route (sell them in the City tab).": "Fjärrtågen stannar på sin linje (sälj dem i fliken Stad).", "The line to the edge is cut: mend the track (or the station) between Centralen and the edge": "Banan till kanten är bruten: laga spåret (eller stationen) mellan Centralen och kanten", "Trains out of town leave from here now": "Tågen ut ur stan går härifrån nu", "Regional": "Regionaltåg", "Intercity": "Fjärrtåg", "No trains yet": "Inga tåg än", "+ Train": "+ Tåg", "Buy a train to start running": "Köp ett tåg för att börja köra", "Want to travel": "Vill resa", "Your seats": "Dina platser", "High-speed": "Höghastighet",
   "Lay railway from your Centralen to the edge of the map on the side a town lies, then open the route and buy trains for it. They run on your track and leave the map at the edge.": "Bygg järnväg från din Centralen till kartans kant åt det håll en stad ligger, öppna sedan linjen och köp tåg till den. De går på dina spår och lämnar kartan vid kanten.",
   "First make a station your Centralen (Station tab).": "Gör först en station till din Centralen (fliken Station).",
   "You already run trains there.": "Du kör redan tåg dit.", "Intercity routes take trains.": "Fjärrlinjer tar tåg.",
@@ -361,6 +361,7 @@ const SV = {
 };
 // phrases with numbers or names in them
 const SV_PATTERNS = [
+  [/^ · back (\d\d:\d\d)$/, " · tillbaka $1"],
   [/^from (.+)$/, "från $1"],
   [/^Lay railway to the (north|south|east|west) edge of the map first: (.+) is that way\.$/, (m, d, c) => `Bygg först järnväg till kartans ${{ north: "norra", south: "södra", east: "östra", west: "västra" }[d]} kant: ${c} ligger åt det hållet.`],
   [/^(\d[\d ]*) a day can.t get a seat$/, "$1 om dagen får ingen plats"],
