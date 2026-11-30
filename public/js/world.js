@@ -10,7 +10,7 @@ export const DIRS = [
   [-1, 0, WEST, E],
 ];
 
-export const PRICES = { street: 80, track: 120, demolish: 180, bridge: 700, tunnel: 450, tunnelWater: 850, viaduct: 400, viaductWater: 800, station: 1800, depot: 6000, busStop: 500, road: 70, roadBridge: 550, pier: 2500 };
+export const PRICES = { street: 80, track: 120, demolish: 180, bridge: 700, tunnel: 450, tunnelWater: 850, viaduct: 400, viaductWater: 800, passage: 150, station: 1800, depot: 6000, busStop: 500, road: 70, roadBridge: 550, pier: 2500 };
 // every model in the catalog, keyed by id ("tram" and "train" are the Stockholm A32 and X60)
 export const VEHICLES = Object.fromEntries(
   MODELS.map((m) => [m.id, { name: m.name, city: m.city, kind: m.kind, cap: m.cap, speed: m.speed, run: m.run * 2.5, cost: m.cost, needs: m.needs, len: consistLength(m), accel: m.accel, curve: m.curve }]),
@@ -328,7 +328,7 @@ function dragLevels(st, tiles, mode) {
 }
 /** Price a stretch of track. mode: "surface" or "tunnel". Existing track is reused for free. */
 export function planTrack(st, tiles, mode = "surface") {
-  let cost = 0, bridges = 0, fresh = 0, demolish = 0, streets = 0, homes = 0, jobs = 0, under = 0, over = 0;
+  let cost = 0, bridges = 0, fresh = 0, demolish = 0, streets = 0, homes = 0, jobs = 0, under = 0, over = 0, through = 0;
   const levels = dragLevels(st, tiles, mode);
   for (const [k, [x, y]] of tiles.entries()) {
     if (!inBounds(x, y)) return { ok: false, cost, reason: "That's off the edge of the map." };
@@ -349,8 +349,8 @@ export function planTrack(st, tiles, mode = "surface") {
       if (hasSurfaceTrack(st, i)) over++;
       if (isWater(st, i)) { cost += PRICES.viaductWater; bridges++; continue; }
       cost += PRICES.viaduct;
-      const d = DISTRICTS[st.grid[i]];
-      if (st.zone[i] === ZONE.LOT && st.level[i] && d.kind !== "park") { cost += PRICES.demolish; demolish++; homes += tileRes(st, i); jobs += tileJobs(st, i); }
+      // a house in the way stays: rebuilt round the viaduct (low ones under the deck, tall ones with a passage through)
+      if (st.zone[i] === ZONE.LOT && st.level[i] && DISTRICTS[st.grid[i]]?.kind !== "park") { cost += PRICES.passage; through++; }
       continue;
     }
     if (st.landmark[i] >= 0) return { ok: false, cost, reason: `Can't build through ${LANDMARKS[st.landmark[i]].name.toLowerCase()}. Try a tunnel?` };
@@ -366,8 +366,8 @@ export function planTrack(st, tiles, mode = "surface") {
     }
   }
   homes = Math.round(homes); jobs = Math.round(jobs);
-  if (cost > st.money) return { ok: false, cost, bridges, fresh, demolish, streets, homes, jobs, under, over, levels, reason: "Not enough money." };
-  return { ok: true, cost, bridges, fresh, demolish, streets, homes, jobs, under, over, levels, reason: null };
+  if (cost > st.money) return { ok: false, cost, bridges, fresh, demolish, streets, homes, jobs, under, over, through, levels, reason: "Not enough money." };
+  return { ok: true, cost, bridges, fresh, demolish, streets, homes, jobs, under, over, through, levels, reason: null };
 }
 
 /** Street track on tile i leads down into a tunnel: returns the direction bit towards the tunnel, else 0. */
@@ -432,7 +432,6 @@ export function buildTrack(st, tiles, mode = "surface") {
     const i = idx(x, y);
     if (isWater(st, i) || !st.level[i]) return;
     if (lv[k] === SURFACE && !hasSurfaceTrack(st, i)) clearLot(st, i);
-    else if (lv[k] === ABOVE && !(bitsAt(st, i, ABOVE) & HAS) && st.zone[i] === ZONE.LOT && DISTRICTS[st.grid[i]]?.kind !== "park") clearLot(st, i);
   });
   st.track = L.track;
   st.deep = L.deep;
@@ -1222,7 +1221,7 @@ function grow(st, s, n) {
     if (r() > 0.07) continue;
     const i = tiles[Math.floor(r() * tiles.length)];
     const d = DISTRICTS[st.grid[i]];
-    if (!d || d.kind === "park" || !isOpenDistrict(st, st.grid[i]) || st.landmark[i] >= 0 || st.zone[i] !== ZONE.LOT || hasSurfaceTrack(st, i) || bitsAt(st, i, ABOVE) & HAS || stationAt(st, i % W, (i / W) | 0) || st.level[i] >= 3) continue;
+    if (!d || d.kind === "park" || !isOpenDistrict(st, st.grid[i]) || st.landmark[i] >= 0 || st.zone[i] !== ZONE.LOT || hasSurfaceTrack(st, i) || stationAt(st, i % W, (i / W) | 0) || st.level[i] >= 3) continue;
     const homes0 = tileRes(st, i), jobs0 = tileJobs(st, i);
     // a new building (or now and then a rebuild) decides what it is: shops right by the station,
     // otherwise whatever the neighbourhood is short of

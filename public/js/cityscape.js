@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { W, H, DISTRICTS, ZONE } from "./map.js";
 import { stationAt, TUNNEL, isWater, N, E, S, WEST, idx, isOpenDistrict, HAS, monthOf, useOf, bitsAt, linkOf } from "./world.js";
-import { hash, choose, FACADES, ROOFS, toWorld, LAND_TOP, WATER_Y, GLASS, LIT } from "./geo.js";
+import { hash, choose, FACADES, ROOFS, toWorld, LAND_TOP, WATER_Y, GLASS, LIT, ELEV } from "./geo.js";
 
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
 export function createCityscape(ctx) {
@@ -399,6 +399,47 @@ transformed.z += cos(windT * 0.9 + tph * 0.8) * tk * 0.5;`;
     } else mist.geometry.setDrawRange(0, 0);
   }
 
+  // A viaduct over a lot: what's low enough stays under the deck (a pitched roof in the way becomes
+  // a flat one); anything taller keeps its storeys above and below, with a gap where the train runs through.
+  const GAP_LOW = ELEV - 0.15; // just under the deck
+  function underViaduct(specs, i) {
+    if (!specs.length || !(bitsAt(ctx.st, i, 2) & HAS)) return specs;
+    const gapHigh = ELEV + (stationAt(ctx.st, i % W, (i / W) | 0, 2) ? 0.62 : 0.42); // room for the train (and a platform roof)
+    const out = [];
+    const cap = (s, y) => out.push({ t: "flat", w: s.w, d: s.d, h: 0.03, y, dx: s.dx, dz: s.dz, rot: s.rot, color: s.color });
+    for (const s of specs) {
+      if (s.t === "tree") { if (s.s <= 0.9) out.push(s); continue; }
+      const y0 = s.y ?? 0, y1 = y0 + s.h;
+      if (y1 <= GAP_LOW || y0 >= gapHigh) { out.push(s); continue; }
+      if (s.t !== "body") { if (y0 <= GAP_LOW) cap(s, y0); continue; } // a roof in the way: flat instead
+      if (y0 < GAP_LOW) { out.push({ ...s, h: GAP_LOW - y0, floors: undefined }); cap(s, GAP_LOW); }
+      if (y1 > gapHigh) {
+        out.push({ ...s, y: gapHigh, h: y1 - gapHigh, style: s.style === "none" ? "none" : "apt", floors: undefined });
+        // the walls either side of the passage hold the storeys up (outside the deck)
+        for (const w of passageWalls(s, i)) out.push({ t: "body", style: "none", color: s.color, y: Math.max(y0, GAP_LOW), h: gapHigh - Math.max(y0, GAP_LOW), rot: 0, ...w });
+      }
+    }
+    return out;
+  }
+  /** Wall slabs across a passage: the parts of a building's footprint beside the viaduct deck (straight decks only). */
+  function passageWalls(s, i) {
+    const m = bitsAt(ctx.st, i, 2) & 15;
+    const ew = m === (E | WEST), ns = m === (N | S);
+    if (!ew && !ns) return [];
+    const quarter = Math.abs(Math.round(((s.rot ?? 0) / (Math.PI / 2))) % 2) === 1;
+    const sx = quarter ? s.d : s.w, sz = quarter ? s.w : s.d; // footprint along x and z
+    const cx = s.dx ?? 0, cz = s.dz ?? 0, DECK = 0.4;
+    const out = [];
+    // across the deck: z for an east-west deck, x for a north-south one
+    const c = ew ? cz : cx, half = (ew ? sz : sx) / 2, along = ew ? sx : sz, mid = ew ? cx : cz;
+    for (const sg of [-1, 1]) {
+      const a = Math.max(DECK, sg > 0 ? c - half : -(c + half)), b = sg > 0 ? c + half : -(c - half);
+      if (b - a < 0.03) continue;
+      const centre = sg * (a + b) / 2, thick = b - a;
+      out.push(ew ? { w: along, d: thick, dx: mid, dz: centre } : { w: thick, d: along, dx: centre, dz: mid });
+    }
+    return out;
+  }
   function buildBuildings() {
     if (bldGroup) ctx.world.remove(bldGroup);
     bldGroup = new THREE.Group();
@@ -408,7 +449,7 @@ transformed.z += cos(windT * 0.9 + tph * 0.8) * tk * 0.5;`;
     const push = (kind, i, pos, rotY, scale, color) => lists[kind].push({ i, pos, rotY, scale, color });
 
     for (let i = 0; i < W * H; i++) {
-      const specs = specsFor(i);
+      const specs = underViaduct(specsFor(i), i);
       if (!specs.length) continue;
       const [wx, wz] = toWorld(i % W, (i / W) | 0);
       for (const s of specs) {

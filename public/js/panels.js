@@ -238,7 +238,7 @@ function infoHtml() {
   const tier = s.tier ?? 0;
   const next = G.STATION_LEVELS[tier + 1];
   const platforms = G.platformsOf(ctx.st, s.id);
-  const twoLevels = platforms.some((p) => p.under) && platforms.some((p) => !p.under);
+  const twoLevels = new Set(platforms.map((p) => (p.under ? -1 : p.high ? 1 : 0))).size > 1;
   const angry = s.waiting.filter((p) => ctx.st.t - p.t0 > lvl.patience * 0.65).length;
   const purposes = { work: 0, home: 0, fun: 0 };
   for (const p of s.waiting) purposes[p.purpose ?? "fun"]++;
@@ -260,8 +260,8 @@ function infoHtml() {
       : ctx.st.central === s.id ? `<div class="centralBadge">${icon("star", 15)} Centralen: intercity trains arrive here</div>`
       : (ctx.st.mode === "career" || ctx.st.mode === "free") ? `<div class="upgrade"><b>Make this your Centralen</b><ul><li>Intercity trains to other cities arrive and leave here</li><li>Pick a well-connected station: travellers ride your lines into town</li></ul><button class="btn" data-act="central" data-station="${s.id}" ${ctx.st.money < G.CENTRAL_COST ? "disabled" : ""}>${ctx.st.central ? "Move Centralen here" : "Make it Centralen"} · ${ctx.kr(G.CENTRAL_COST)}</button></div>` : ""}
     <div class="chartTitle">Platforms <span>${platforms.length}</span></div>
-    <div class="platforms">${platforms.map((p) => `<div class="platform"><b>Platform ${p.platform ?? 1}</b>${twoLevels ? `<small class="lvl">${p.under ? "Underground" : "Street level"}</small>` : ""}${lineChips(p.id)}</div>`).join("")}</div>
-    ${twoLevels ? `<div class="tip-note">${icon("route", 14)} On two levels: passengers change between the street and the tunnel here.</div>` : ""}
+    <div class="platforms">${platforms.map((p) => `<div class="platform"><b>Platform ${p.platform ?? 1}</b>${twoLevels ? `<small class="lvl">${p.under ? "Underground" : p.high ? "Viaduct" : "Street level"}</small>` : ""}${lineChips(p.id)}</div>`).join("")}</div>
+    ${twoLevels ? `<div class="tip-note">${icon("route", 14)} On several levels: passengers change between them here, without going outside.</div>` : ""}
     <div class="tip-note">Busy station? Build a second track alongside and put a station on it right beside this one. It becomes another platform, so lines stop queueing behind each other.</div>
     <div class="row"><button class="btn ghost" data-act="focusStation" data-station="${s.id}">${icon("search", 16)} Show</button>${s.airport ? "" : `<button class="btn ghost" data-act="moveStation" data-station="${s.id}" title="Pick it up and click where it should go. Lines follow it over the track.">${icon("route", 16)} Move</button>`}<button class="btn danger" data-act="demolish" data-station="${s.id}">Bulldoze station</button></div>`;
 }

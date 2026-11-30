@@ -450,6 +450,7 @@ function trackTip(plan, mode) {
   if (mode === "tunnel") bits.push(`${plan.fresh} tiles underground`);
   if (mode === "elevated") bits.push(`${plan.fresh} tiles up on the viaduct`);
   if (plan.over) bits.push(`over ${plan.over} tile${plan.over > 1 ? "s" : ""} of street track`);
+  if (plan.through) bits.push(`${plan.through} house${plan.through > 1 ? "s" : ""} rebuilt round it`);
   if (plan.under) bits.push(`under ${plan.under} tile${plan.under > 1 ? "s" : ""} of street track`);
   if (plan.bridges) bits.push(`${plan.bridges} bridge${plan.bridges > 1 ? "s" : ""}`);
   if (plan.demolish) bits.push(`${plan.demolish} house${plan.demolish > 1 ? "s" : ""} bought out${lostText(plan)}`);
@@ -512,7 +513,7 @@ function previewFor(e, tile) {
     R.setPreview([[px, py]], c.ok, true);
     const d = DISTRICTS[st.grid[G.idx(x, y)]];
     const next = c.ok ? c.other ?? G.stationNextTo(st, px, py) : null;
-    const kind = c.ok && c.other ? `${c.under ? "Underground" : "Street-level"} platform of ${G.headOf(st, c.other.id)?.name ?? c.other.name} · change between levels` : next ? `Platform ${G.platformsOf(st, G.groupOf(st, next.id)).length + 1} of ${next.name}` : c.under ? "Underground station" : c.bridge ? "Bridge station" : c.dir === "c" ? "Station on the bend" : "Station";
+    const kind = c.ok && c.other ? `${c.under ? "Underground" : c.high ? "Viaduct" : "Street-level"} platform of ${G.headOf(st, c.other.id)?.name ?? c.other.name} · change between levels` : next ? `Platform ${G.platformsOf(st, G.groupOf(st, next.id)).length + 1} of ${next.name}` : c.under ? "Underground station" : c.bridge ? "Bridge station" : c.dir === "c" ? "Station on the bend" : "Station";
     tipAt(e, c.ok ? `${kind}${d && !next ? ` in ${d.name}` : ""} · ${kr(c.cost)}${c.demolish ? " (buys out a house)" : ""}${c.moved ? " · goes beside the junction" : c.dir === "x" ? " · in the junction hall: every branch stops" : ""}` : c.reason, !c.ok);
   } else if (tool === "line" || tool === "edit") {
     const s = G.stationAt(st, x, y);

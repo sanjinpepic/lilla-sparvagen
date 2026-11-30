@@ -2067,3 +2067,37 @@ describe("viaducts: level +1", () => {
     expect(G.bitsAt(st, idx(35, STREET_Y), G.UNDER) & G.HAS).toBe(G.HAS);
   });
 });
+
+describe("viaducts over houses", () => {
+  test("the houses stay, rebuilt round the viaduct, and keep their homes and jobs", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    // a straight run of open, built-up lots
+    let run: number[][] | null = null;
+    for (let y = 10; y < 55 && !run; y++) for (let x = 5; x < 85 && !run; x++) {
+      const tiles = lPath(x, y, x + 1, y);
+      if (tiles.every(([tx, ty]) => { const i = idx(tx, ty); return st.zone[i] === ZONE.LOT && st.level[i] > 0 && st.grid[i] !== "~" && st.landmark[i] < 0 && st.open.includes(st.grid[i]); })) run = tiles;
+    }
+    expect(run).not.toBeNull();
+    const levels = run!.map(([x, y]) => st.level[idx(x, y)]);
+    const plan: any = planTrack(st, run!, "elevated");
+    expect(plan.ok).toBe(true);
+    expect(plan.through).toBe(2);
+    expect(plan.demolish).toBe(0);
+    expect(plan.homes).toBe(0);
+    expect(plan.cost).toBe(2 * (G.PRICES.viaduct + G.PRICES.passage));
+    expect(buildTrack(st, run!, "elevated").ok).toBe(true);
+    expect(run!.map(([x, y]) => st.level[idx(x, y)])).toEqual(levels); // nothing knocked down
+  });
+});
+
+describe("Swedish table", () => {
+  test("every pattern is its own entry (a missing comma would swallow the next one)", async () => {
+    const src = await Bun.file(new URL("../public/js/i18n.js", import.meta.url)).text();
+    const start = src.indexOf("const SV_PATTERNS = [");
+    const body = src.slice(start, src.indexOf("\n];", start));
+    const lines = body.split("\n").filter((l) => l.trim().startsWith("[/"));
+    expect(lines.length).toBeGreaterThan(50);
+    expect(lines.filter((l) => !l.trimEnd().endsWith("],"))).toEqual([]);
+  });
+});
