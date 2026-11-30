@@ -1,6 +1,30 @@
 // Small geometry helpers shared by the renderer and the vehicle builders.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { W, H } from "./map.js";
+
+export const LAND_TOP = 0.3;
+export const RAIL_Y = LAND_TOP + 0.08; // where wheels sit
+export const WATER_Y = 0.04;
+export const LANE = 0.2; // each direction runs on its own track, this far from the centre line
+export const UNDER = 0.95; // how deep tunnels go
+export const MOUTH = 0.6; // depth (0..1) at a tunnel mouth, reached at the end of the ramp tile
+export const DROP = UNDER * MOUTH; // how far the ramp floor drops across its tile
+export const PITCH = Math.atan2(DROP, 1);
+
+export const toWorld = (x, y) => [x - W / 2 + 0.5, y - H / 2 + 0.5];
+
+export const FACADES = {
+  city: ["#e8b04a", "#d9784a", "#f2d27a", "#ece3cc", "#c9573f", "#e9a46a", "#dcc7a6", "#b8cbd6", "#cfa07a", "#9fb7a6", "#e6c9a0"],
+  old: ["#e39b3f", "#c8553d", "#f1c75b", "#e8d6a8", "#d27c48", "#f0b27a", "#b9573d"],
+  tech: ["#9cc2de", "#b4cfe2", "#86afd0", "#c8dbe8"],
+  suburb: ["#f4f1ea", "#e6dccb", "#c9d6df", "#efe3c4"],
+  modern: ["#f4f4ef", "#d8e2e6", "#c9a77f", "#c7d9cf", "#e8e3da"],
+  villa: ["#b23a2a", "#b23a2a", "#c2452f", "#efe7d2", "#e7c85a"],
+};
+export const ROOFS = { city: ["#596266", "#6fa58f", "#4b5459", "#8f4a36", "#6fa58f", "#5c6b70"], old: ["#9d4b33", "#7a3d2c", "#8a4430"], villa: ["#3d3d3d", "#4a4a4a"] };
+export const GLASS = ["#2e4356", "#34495c", "#3b5266", "#2b3d4e"];
+export const LIT = ["#ffd98a", "#ffe6b0", "#ffcf73"];
 
 export function hash(i, k = 0) {
   let h = (i * 374761393 + k * 668265263) >>> 0;
