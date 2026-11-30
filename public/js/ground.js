@@ -212,9 +212,15 @@ export function createGround(ctx) {
           box(0, sg * 0.47, 1, 0.02, "#f4f2ea"); // edge lines
           for (const o of [-0.25, 0.25]) box(o, sg * 0.28, 0.2, 0.02, "#f4f2ea"); // lane dashes
         }
-        box(0, 0, 1, 0.03, "#c9ccce", LAND_TOP, 0.03); // the barrier
-        box(0, 0, 1, 0.05, "#9aa0a4", LAND_TOP, 0.006); // its footing
-        for (const o of [-0.4, 0, 0.4]) box(o, 0, 0.018, 0.04, "#8a9095", LAND_TOP, 0.032); // posts
+        // the barrier, ending short of a street that isn't highway, with a striped bollard at its nose
+        const [ea, eb] = stripEnds(), a0 = -0.5 + ea * 0.22, b0 = 0.5 - eb * 0.22;
+        box((a0 + b0) / 2, 0, b0 - a0, 0.03, "#c9ccce", LAND_TOP, 0.03);
+        box((a0 + b0) / 2, 0, b0 - a0, 0.05, "#9aa0a4", LAND_TOP, 0.006); // its footing
+        for (const o of [-0.4, 0, 0.4]) if (o > a0 && o < b0) box(o, 0, 0.018, 0.04, "#8a9095", LAND_TOP, 0.032); // posts
+        for (const [e, end] of [[ea, a0], [eb, b0]]) if (e) {
+          const ex = t.wx + (along ? end : 0), ez = t.wz + (along ? 0 : end);
+          for (let k = 0; k < 3; k++) p.add(new THREE.CylinderGeometry(0.018, 0.018, 0.016, 10), k % 2 ? "#1d2329" : "#f2c23a", { x: ex, y: LAND_TOP + 0.008 + k * 0.016, z: ez });
+        }
       } else if (type === 2) {
         if (!straight) continue;
         for (const sg of [-1, 1]) for (const o of [-0.25, 0.25]) box(o, sg * 0.255, 0.2, 0.016, "#f4f2ea"); // lane dashes

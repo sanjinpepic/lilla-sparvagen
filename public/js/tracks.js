@@ -348,6 +348,17 @@ export function createTracks(ctx) {
         const st = (d) => cat && ground && streetTrackNext(tx, ty, d);
         for (const d of straightNS ? ["N", "S"] : ["E", "W"]) add(st(d) ? "catEnd" : half, wx, wy, wz, ROT[d]);
         for (const [pair, ry] of CORNERS) if (has(pair[0]) && has(pair[1])) add(pair.some(st) ? "wireArc" : arc, wx, wy, wz, ry);
+        // a pole on the side the branch doesn't go, its span holding the wires over the junction
+        if (!quiet) {
+          const free = ["N", "E", "S", "W"].find((d) => !has(d));
+          if (cat) add(poleKey, wx, y, wz, straightNS ? Math.PI / 2 : 0);
+          else { const f = facadeNext(tx, ty, free); if (f) add("spanWall", wx, y, wz, ROT[free], { sx: (1 - f.reach) / 0.5 }); else add("spanPole", wx, y, wz, ROT[free]); }
+        }
+        return;
+      }
+      if (dirs.length === 4) {
+        for (const d of dirs) add(half, wx, wy, wz, ROT[d]);
+        if (!quiet) add(cat ? "cornerMast" : "cornerPole", wx, y, wz, CORNERS[0][1]); // a pull-off from one corner
         return;
       }
       // railway running into street track: the messenger wire ends at a mast here, and only the

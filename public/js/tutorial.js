@@ -49,13 +49,13 @@ export const TUTORIAL = [
   {
     title: "Lay some track",
     text: "Open <b>Transport</b>, pick <b>Street track</b> (key <kbd>2</kbd>) and draw along the glowing street. Streets are the cheapest place for track.",
-    target: '.tool[data-tool="track"]', guide: (st) => bestStreet(st),
+    target: '.catTiles[data-sub="tram"] .tool[data-tool="track"]', guide: (st) => bestStreet(st),
     done: ({ st }) => trackOn(st, bestStreet(st)) >= Math.min(12, bestStreet(st).length - 2),
   },
   {
     title: "Two stations",
     text: "Pick <b>Station</b> (<kbd>4</kbd>) and click your new track near each end. Every station serves the homes and jobs within three tiles.",
-    target: '.tool[data-tool="station"]',
+    target: '.catTiles[data-sub="tram"] .tool[data-tool="station"]',
     done: ({ st }) => heads(st).length >= 2,
   },
   {
@@ -91,7 +91,7 @@ export const TUTORIAL = [
   {
     title: "A depot for the night",
     text: "Trams wear out. Draw two tiles of track off the end of your line (the glowing tiles; off the street that's <b>Railway</b>, in the Train tab), then pick <b>Depot</b> (<kbd>7</kbd>) and click the end. Lines connected to a depot get fixed every night.",
-    target: '.tool[data-tool="depot"]', guide: sidingGuide,
+    target: '.catTiles[data-sub="tram"] .tool[data-tool="depot"]', guide: sidingGuide,
     fly: (st) => { const g = sidingGuide(st); return g.length ? [g[1][0], g[1][1], null, 800, [-0.3, 0.05]] : null; },
     done: ({ st, G }) => (st.depots ?? []).some(() => own(st).lines.some((l) => G.depotsFor(st, l).length)),
   },
@@ -102,8 +102,8 @@ export const TUTORIAL = [
   },
   {
     title: "Streets for people",
-    text: "The <b>Streets</b> tool (<kbd>0</kbd>) paints bus and tram lanes, where your vehicles ignore the traffic, and car-free streets, where people stroll. Later in the century the council will ask for both.",
-    target: '.tool[data-tool="streets"]', next: true,
+    text: "In <b>Roads</b> ▸ <b>Street rules</b> (<kbd>0</kbd>) you paint bus and tram lanes, where your vehicles ignore the traffic, and car-free streets, where people stroll. Later in the century the council will ask for both.",
+    target: '.catTiles[data-sub="rules"] .tool[data-tool="streets"]', next: true,
   },
   {
     title: "The city grows",

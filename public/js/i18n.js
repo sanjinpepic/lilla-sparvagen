@@ -699,7 +699,7 @@ const SV_LONG = {
 // ---- the tutorial in Swedish (titles and texts by step, in order)
 export const TUTORIAL_SV = [
   ["Välkommen till {city}, 1904", "Du sköter stadens spårvagnar. Vi bygger din första linje här. Dra i kartan för att flytta den, scrolla för att zooma och högerdra för att vrida."],
-  ["Lägg lite spår", "Välj <b>Spår</b> (tangent <kbd>2</kbd>) och rita längs den lysande gatan. Gator är det billigaste stället för spår."],
+  ["Lägg lite spår", "Öppna <b>Kollektivtrafik</b>, välj <b>Gatuspår</b> (tangent <kbd>2</kbd>) och rita längs den lysande gatan. Gator är det billigaste stället för spår."],
   ["Två stationer", "Välj <b>Station</b> (<kbd>4</kbd>) och klicka på ditt nya spår nära varje ände. Varje station betjänar hem och arbetsplatser inom tre rutor."],
   ["Gör det till en linje", "Välj <b>Linje</b> (<kbd>5</kbd>), klicka på stationerna i den ordning spårvagnarna ska åka, och tryck sedan <kbd>Enter</kbd>."],
   ["Köp en spårvagn", "I fliken <b>Linjer</b>, tryck på <b>Köp fordon</b>. År 1904 finns veteranvagnar: Classic A25 är ett fint första val."],
@@ -708,7 +708,7 @@ export const TUTORIAL_SV = [
   ["En spårvagn till", "Rusningstiderna blir fulla. Lägg till en andra spårvagn med knappen <b>+1</b> på linjekortet, eller i butiken."],
   ["En depå för natten", "Spårvagnar slits. Rita två rutor spår från slutet av linjen (de lysande rutorna), välj sedan <b>Depå</b> (<kbd>7</kbd>) och klicka på änden. Linjer som når en depå lagas varje natt."],
   ["Att ta sig fram utan bil", "Alla vill till något: jobbet, parken, stan. Öppna fliken <b>Stad</b>. <b>Att ta sig fram</b> visar hur många resor som går att göra utan bil, och vilka som fortfarande kräver en. Tryck <b>Visa</b> på en för att se den, och <kbd>T</kbd> för trafiken på kartan."],
-  ["Gator för människor", "Verktyget <b>Gator</b> (<kbd>0</kbd>) målar buss- och spårvagnsfiler, där dina fordon slipper trafiken, och bilfria gator, där folk flanerar. Längre fram under seklet kommer kommunfullmäktige att be om båda."],
+  ["Gator för människor", "I <b>Vägar</b> ▸ <b>Gaturegler</b> (<kbd>0</kbd>) målar du buss- och spårvagnsfiler, där dina fordon slipper trafiken, och bilfria gator, där folk flanerar. Längre fram under seklet kommer kommunfullmäktige att be om båda."],
   ["Staden växer", "Täck 30% av en stadsdel med stationer på en linje så kommer grannarna fram ur molnen, även över vattnet. Fliken <b>Mål</b> visar vad som öppnas härnäst och hur nära du är."],
   ["Söndagskvällar", "Varje söndag får du ett betyg. Nöjda resenärer ger större bidrag från kommunfullmäktige, och de kommer att be dig om saker också. Bygg ut nätet, nå tunnelbanan 1950 och bli Spårvägskung. Lycka till!"],
 ];
