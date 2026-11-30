@@ -1,58 +1,64 @@
-// The land-use view (U): every building tinted by what it is. Homes orange, shops and offices
-// blue, parks green; brighter the more storeys it has. Handy for seeing your stations grow a town.
+// The land-use view (U): every building painted by what it is. Homes orange, shops and offices
+// blue, the trees in parks green; deeper the more storeys it has. The buildings themselves are
+// recoloured (no boxes laid over them), so nothing flickers.
 import * as THREE from "three";
-import { toWorld, LAND_TOP } from "./geo.js";
 import { W, H, DISTRICTS, ZONE } from "./map.js";
-import { useOf, isOpenDistrict } from "./world.js";
+import { useOf } from "./world.js";
 
 export const LAND_COLORS = { homes: "#f29a3a", shops: "#3d7fd1", park: "#59b36b" };
 
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
 export function createLandUse(ctx) {
-  let mesh = null, on = false, builtVer = -1, builtAt = 0;
-  const mat = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.62, depthWrite: false });
-  const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  let on = false, paintedVer = -1, paintedMesh = null, checkedAt = 0;
+  const saved = new Map(); // instanced mesh -> its own colours, to put back
+  const c = new THREE.Color(), tint = new THREE.Color(), white = new THREE.Color("#ffffff");
 
-  function build() {
-    if (mesh) { ctx.scene.remove(mesh); mesh.dispose(); mesh = null; }
+  const firstMesh = () => { for (const [, list] of ctx.buildingIndex) if (list.length) return list[0].mesh; return null; };
+  function restore() {
+    for (const [mesh, colors] of saved) {
+      if (!mesh.instanceColor || mesh.instanceColor.array.length !== colors.length) continue;
+      mesh.instanceColor.array.set(colors);
+      mesh.instanceColor.needsUpdate = true;
+    }
+    saved.clear();
+  }
+  function paint() {
+    restore();
     const st = ctx.st;
     if (!st) return;
-    const items = [];
     for (let i = 0; i < W * H; i++) {
+      const list = ctx.buildingIndex.get(i);
+      if (!list?.length) continue;
       const d = DISTRICTS[st.grid[i]];
-      if (!d || !isOpenDistrict(st, st.grid[i])) continue;
-      const park = d.kind === "park" || st.zone[i] === ZONE.PARK;
-      if (st.zone[i] !== ZONE.LOT && !park) continue;
-      // as tall as what stands there (a thin slab on an empty lot or a park)
-      let top = 0;
-      for (const it of ctx.buildingIndex.get(i) ?? []) if (it.scale.x > 0.2 || it.scale.z > 0.2) top = Math.max(top, it.pos.y - LAND_TOP + it.scale.y);
-      const kind = park ? "park" : useOf(st, i) ? "shops" : "homes";
-      items.push({ i, top: Math.max(0.03, top + 0.02), kind, lv: st.level[i] });
+      const park = d?.kind === "park" || st.zone[i] === ZONE.PARK || st.zone[i] === ZONE.YARD;
+      const kind = park ? "park" : st.zone[i] !== ZONE.LOT ? null : useOf(st, i) ? "shops" : "homes";
+      if (!kind) continue;
+      tint.set(LAND_COLORS[kind]).lerp(white, kind === "park" ? 0.05 : 0.3 - Math.min(3, st.level[i]) * 0.09);
+      for (const it of list) {
+        const mesh = it.mesh;
+        if (!mesh.instanceColor) continue;
+        if (!saved.has(mesh)) saved.set(mesh, mesh.instanceColor.array.slice());
+        mesh.getColorAt(it.k, c);
+        mesh.setColorAt(it.k, c.lerp(tint, 0.82)); // keep a hint of the old colour, so roofs still read
+        mesh.instanceColor.needsUpdate = true;
+      }
     }
-    mesh = new THREE.InstancedMesh(box, mat, Math.max(1, items.length));
-    const m = new THREE.Matrix4(), c = new THREE.Color();
-    items.forEach((it, k) => {
-      const [wx, wz] = toWorld(it.i % W, (it.i / W) | 0);
-      m.makeScale(1.0, it.top, 1.0).setPosition(wx, LAND_TOP, wz);
-      mesh.setMatrixAt(k, m);
-      c.set(LAND_COLORS[it.kind]).lerp(new THREE.Color("#ffffff"), it.kind === "park" ? 0.1 : 0.35 - Math.min(3, it.lv) * 0.1); // deeper with more storeys
-      mesh.setColorAt(k, c);
-    });
-    mesh.count = items.length;
-    mesh.renderOrder = 4;
-    ctx.scene.add(mesh);
-    builtVer = st.levelVer ?? 0;
-    builtAt = performance.now();
+    paintedVer = st.levelVer ?? 0;
+    paintedMesh = firstMesh();
   }
   /** Show or hide the view. */
   function setLandUse(v) {
     on = v;
-    if (on) build();
-    else if (mesh) { ctx.scene.remove(mesh); mesh.dispose(); mesh = null; }
+    if (on) paint();
+    else { restore(); paintedMesh = null; }
   }
-  /** Keep up as the city grows (at most once a second). */
+  /** Keep up as the city grows or the buildings are redrawn (checked a few times a second). */
   function updateLandUse() {
-    if (on && ctx.st && (ctx.st.levelVer ?? 0) !== builtVer && performance.now() - builtAt > 1000) build();
+    if (!on || !ctx.st || performance.now() - checkedAt < 300) return;
+    checkedAt = performance.now();
+    const redrawn = firstMesh() !== paintedMesh; // the buildings were rebuilt: their colours are fresh
+    if (redrawn) saved.clear();
+    if (redrawn || (ctx.st.levelVer ?? 0) !== paintedVer) paint();
   }
   return { setLandUse, updateLandUse, get landUseOn() { return on; } };
 }

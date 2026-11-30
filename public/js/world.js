@@ -1142,6 +1142,8 @@ function moveVehicle(st, v, dt) {
     emit(st, { type: "breakdown", vehicle: v.id, line: v.line });
   }
   v.queued = room < 0.08 && v.speed < 0.05;
+  // how much of the time it spends stuck behind another (smoothed over half a minute)
+  v.qSm = (v.qSm ?? 0) + ((v.queued || v.waitJ != null ? 1 : 0) - (v.qSm ?? 0)) * Math.min(1, dt / 30);
   if (dist - stepLen < 1e-4) {
     v.pos = target;
     v.speed = 0;
@@ -1568,6 +1570,7 @@ function lineLoad(st, l) {
  * How many more vehicles a packed line needs to run about two-thirds full, and which kind:
  * the same as most of its fleet. { line, type, n, cost }
  */
+export const QUEUE_FULL = 0.3; // a line whose vehicles queue this share of the time is full up
 export function moreVehicles(st, l, load = lineLoad(st, l)) {
   const vs = st.vehicles.filter((v) => v.line === l.id);
   const count = {};
@@ -1582,7 +1585,12 @@ export function problemReport(st) {
   for (const [i, n] of Object.entries(st.jam ?? {})) {
     if (n < 6) continue;
     const x = Number(i) % W, y = (Number(i) / W) | 0;
-    out.list.push({ kind: "junction", sev: 1 + Math.min(1.5, n / 12), x, y, text: `A busy junction: vehicles keep waiting to get through`, fix: "Give the main line ⭐ priority, or build a second route" });
+    // which lines squeeze through it, and where it is
+    const through = st.lines.filter((l) => l.path?.some(([px, py]) => px === x && py === y)).map((l) => l.number).sort((a, b) => a - b);
+    const near = st.stations.filter(isHead).sort((a, b) => Math.abs(a.x - x) + Math.abs(a.y - y) - (Math.abs(b.x - x) + Math.abs(b.y - y)))[0];
+    const where = near && Math.abs(near.x - x) + Math.abs(near.y - y) <= 4 ? ` by ${near.name}` : "";
+    const who = through.length > 1 ? `Lines ${through.slice(0, -1).join(", ")} and ${through[through.length - 1]} all squeeze through one junction${where}` : `A busy junction${where}: vehicles keep waiting to get through`;
+    out.list.push({ kind: "junction", sev: 1 + Math.min(1.5, n / 12) + (through.length > 2 ? 0.4 : 0), x, y, lines: through, text: who, fix: through.length > 1 ? "Give one of them its own track (a street over, or a tunnel under), or the busiest line ⭐ priority" : "Give the main line ⭐ priority, or build a second route" });
   }
   out.junctions = Object.keys(st.jam ?? {}).map(Number);
   for (const s of st.stations) {
@@ -1609,9 +1617,14 @@ export function problemReport(st) {
     if (!vs.length && lineResting(st, l)) continue; // off duty for the night (or the day)
     if (!vs.length) { out.list.push({ kind: "line", sev: 2, x: first.x, y: first.y, line: l.id, text: `Line ${l.number} has no vehicles`, fix: "Buy one in the Lines tab" }); continue; }
     const load = vs.reduce((a, v) => a + v.load.length, 0) / vs.reduce((a, v) => a + VEHICLES[v.type].cap, 0);
-    if (load > 0.85) {
+    // a line whose vehicles already wait nose to tail has no room for more
+    const queued = vs.reduce((a, v) => a + (v.qSm ?? 0), 0) / vs.length;
+    const jammed = vs.length >= 3 && queued > QUEUE_FULL;
+    if (load > 0.85 && !jammed) {
       const buy = moreVehicles(st, l);
       out.list.push({ kind: "line", sev: 1 + load, x: first.x, y: first.y, line: l.id, buy, text: `Line ${l.number}: packed (${Math.round(load * 100)}% full)`, fix: `Add ${buy.n} more ${buy.n === 1 ? "vehicle" : "vehicles"}, or bigger ones` });
+    } else if (jammed) {
+      out.list.push({ kind: "line", sev: 1.4 + queued + (load > 0.85 ? 0.5 : 0), x: first.x, y: first.y, line: l.id, queued, text: `Line ${l.number}: its vehicles queue nose to tail (${Math.round(queued * 100)}% of the time)${load > 0.85 ? ", and they're packed" : ""}`, fix: load > 0.85 ? "More won't fit: swap in bigger ones, or give part of the route its own track as a second line" : "Too many for the track: sell one or two, or set a timetable so they spread out" });
     }
   }
   out.vehicles = st.vehicles.filter((v) => !v.depot && v.load.length >= VEHICLES[v.type].cap * 0.9).map((v) => v.id);
