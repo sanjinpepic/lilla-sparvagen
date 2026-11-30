@@ -2,13 +2,16 @@
 // of lights hung across the shopping streets, and a lit Christmas tree on the squares and park
 // corners in town. June: a maypole (midsommarstång) in the parks, dressed in birch leaves and
 // flowers, with people dancing round it in a ring by day. Rebuilt when the month or the buildings
-// change; the lights fade up with the street lamps.
+// change; the lights fade up with the street lamps. Also: Lucia in December (a procession in
+// white with candles, early mornings and evenings), Easter in April (påskris: birch twigs with
+// coloured feathers by the shop doors, big ones on the squares), and autumn in October and November
+// (marschaller burning by the shop doors at dusk, paper lanterns strung along the parks).
 import * as THREE from "three";
 import { parts, toWorld, LAND_TOP, hash, CURB } from "./geo.js";
 import { W, H, ZONE, DISTRICTS } from "./map.js";
 import { monthOf, isOpenDistrict, stationAt, useOf, HAS } from "./world.js";
 
-const DEC = 11, JUNE = 5;
+const DEC = 11, JUNE = 5, APRIL = 3, OCT = 9, NOV = 10;
 const BULBS = ["#ffd98a", "#ff6b5a", "#7fd0ff", "#ffe9b0", "#a8f08a"];
 
 /** The park tiles that get a maypole: a few, spread out (the same every year). */
@@ -81,6 +84,32 @@ export function createSeasonal(ctx) {
     return p.merge();
   })();
   const DRESS = ["#ffffff", "#f4f0e4", "#cfe8ff", "#ffd8e6", "#ffffff", "#e9f3d6"];
+  // påskris: a pot of birch twigs with coloured feathers tied on
+  const paskGeo = (() => {
+    const p = parts();
+    p.add(new THREE.CylinderGeometry(0.022, 0.017, 0.03, 8), "#b5654a", { y: 0.015 });
+    const FEATHERS = ["#f2c23a", "#e0453a", "#3a7fd0", "#4caf6a", "#f28ac0", "#9a5bc4"];
+    for (let k = 0; k < 7; k++) {
+      const a = k * 0.9, lean = 0.18 + (k % 3) * 0.08, len = 0.11 + (k % 2) * 0.03;
+      p.add(new THREE.CylinderGeometry(0.0018, 0.0025, len, 4), "#5a4a3c", { x: Math.cos(a) * lean * len * 0.5, y: 0.03 + len / 2, z: Math.sin(a) * lean * len * 0.5, rx: Math.sin(a) * lean, rz: -Math.cos(a) * lean });
+      for (let j = 0; j < 2; j++) { const t = 0.55 + j * 0.35; p.add(new THREE.BoxGeometry(0.012, 0.016, 0.004), FEATHERS[(k * 2 + j) % FEATHERS.length], { x: Math.cos(a) * lean * len * t, y: 0.03 + len * t, z: Math.sin(a) * lean * len * t, ry: a }); }
+    }
+    return p.merge();
+  })();
+  // a marschall: a fat wax torch in a little tin on the pavement (its flame is a flickering glow)
+  const marschGeo = (() => { const p = parts(); p.add(new THREE.CylinderGeometry(0.009, 0.011, 0.03, 8), "#3a3f44", { y: 0.015 }); p.add(new THREE.CylinderGeometry(0.008, 0.008, 0.012, 8), "#e8dcc0", { y: 0.035 }); return p.merge(); })();
+  // a paper lantern (lit material, so it glows in its colour); strung on a line between two posts
+  const lanternGeo = (() => { const p = parts(); p.add(new THREE.SphereGeometry(0.018, 8, 6).scale(1, 1.2, 1), "#ffffff", {}); return p.merge(); })();
+  const postGeo = (() => { const p = parts(); p.add(new THREE.CylinderGeometry(0.006, 0.008, 0.36, 5), "#4a3a2c", { y: 0.18 }); return p.merge(); })();
+  const LANTERNS = ["#ffb347", "#ff6b5a", "#ffe08a", "#f7a8c8", "#ffd0a0"];
+  // the Lucia procession: white gowns, a red sash; Lucia herself in a crown of candles
+  const singerGeo = (() => { const p = parts(); p.add(new THREE.CapsuleGeometry(0.017, 0.036, 2, 6), "#f7f5ef", { y: 0.035 }); p.add(new THREE.SphereGeometry(0.014, 8, 6), "#f1c9a5", { y: 0.078 }); p.add(new THREE.BoxGeometry(0.036, 0.006, 0.036), "#c8352b", { y: 0.045 }); p.add(new THREE.CylinderGeometry(0.002, 0.002, 0.03, 4), "#f4ecd2", { x: 0.016, y: 0.06 }); return p.merge(); })();
+  const luciaGeo = (() => { const p = parts(); p.add(new THREE.CapsuleGeometry(0.018, 0.04, 2, 6), "#ffffff", { y: 0.037 }); p.add(new THREE.SphereGeometry(0.015, 8, 6), "#f1c9a5", { y: 0.084 }); p.add(new THREE.BoxGeometry(0.038, 0.007, 0.038), "#c8352b", { y: 0.047 }); p.add(new THREE.TorusGeometry(0.014, 0.004, 4, 10), "#4f8a3c", { y: 0.094, rx: Math.PI / 2 }); for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; p.add(new THREE.CylinderGeometry(0.0022, 0.0022, 0.016, 4), "#fffaf0", { x: Math.cos(a) * 0.013, y: 0.104, z: Math.sin(a) * 0.013 }); } return p.merge(); })();
+  const flameMat = new THREE.PointsMaterial({ size: 0.14, map: ctx.glowTex, color: "#ffb04a", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
+  // the procession's gowns catch their own candlelight, and its candles burn a little bigger
+  const gownMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, emissive: "#ffe0a8", emissiveIntensity: 0 });
+  const candleMat = new THREE.PointsMaterial({ size: 0.2, map: ctx.glowTex, color: "#ffc860", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
+  let procession = null, flames = null;
 
   // ---- where things go
   const isStreet = (x, y) => x >= 0 && y >= 0 && x < W && y < H && ctx.st.zone[y * W + x] === ZONE.STREET;
@@ -93,6 +122,8 @@ export function createSeasonal(ctx) {
     group = new THREE.Group();
     dancers = [];
     twinkle = [];
+    procession = null;
+    flames = null;
     const st = ctx.st;
     if (!st) return;
     month = monthOf(st);
@@ -185,6 +216,92 @@ export function createSeasonal(ctx) {
       if (tl) twinkle.push(tl);
     }
 
+    // shop doorsteps: a spot either side of the door, on the sidewalk against the wall
+    const doorsteps = (chance, salt) => {
+      const out = [];
+      for (let i = 0; i < W * H; i++) {
+        const d = DISTRICTS[st.grid[i]];
+        if (!d || !isOpenDistrict(st, st.grid[i]) || st.zone[i] !== ZONE.LOT || !st.level[i] || useOf(st, i) !== 1) continue;
+        const tx = i % W, ty = (i / W) | 0, [wx, wz] = toWorld(tx, ty);
+        for (const [side, dx, dy] of SIDES) {
+          if (!isStreet(tx + dx, ty + dy) || hash(i * 4 + dx + 2 * dy, salt) > chance) continue;
+          const f = ctx.facadeAt?.(i, side);
+          if (!f || f.reach < 0.44) continue;
+          const yaw = Math.atan2(dx, dy);
+          for (const u of [-0.09, 0.09]) out.push([wx + dx * (f.reach + 0.03) + (dx ? 0 : u), LAND_TOP + CURB, wz + dy * (f.reach + 0.03) + (dy ? 0 : u), yaw]);
+        }
+      }
+      return out;
+    };
+    const instScaled = (geo, mat, list) => {
+      if (!list.length) return;
+      const mesh = new THREE.InstancedMesh(geo, mat, list.length), sc = new THREE.Vector3();
+      list.forEach(([x, y, z, yaw, s = 1], k) => mesh.setMatrixAt(k, m.compose(pos.set(x, y, z), q.setFromAxisAngle(up, yaw), sc.setScalar(s))));
+      mesh.castShadow = true;
+      group.add(mesh);
+    };
+
+    if (month === APRIL) {
+      const twigs = doorsteps(0.6, 640).filter((_, k) => k % 2 === 0).map((p) => [...p, 1.4]);
+      for (const [j, sq] of ctx.squares?.() ?? []) if (j === sq.tiles[0]) { const [x, z] = toWorld(j % W, (j / W) | 0); twigs.push([x - 0.3, LAND_TOP + 0.01, z + 0.3, 0, 4]); }
+      instScaled(paskGeo, ctx.vcMat, twigs);
+    }
+
+    if (month === OCT || month === NOV) {
+      const torches = doorsteps(0.5, 650);
+      inst(marschGeo, ctx.vcMat, torches);
+      flames = { pts: torches.map(([x, y, z]) => [x, y + 0.05, z]) };
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(flames.pts.flat(), 3));
+      flames.points = new THREE.Points(g, flameMat);
+      flames.points.frustumCulled = false;
+      group.add(flames.points);
+      // paper lanterns strung along the edge of the parks, on a line between two posts
+      const posts = [], lanterns = [], lp = [], lc = [];
+      for (let i = 0; i < W * H; i++) {
+        const d = DISTRICTS[st.grid[i]];
+        if (!d || !isOpenDistrict(st, st.grid[i]) || !(st.zone[i] === ZONE.PARK || d.kind === "park") || st.landmark[i] >= 0 || hash(i, 660) > 0.36) continue;
+        const tx = i % W, ty = (i / W) | 0, s = SIDES.find(([, dx, dy]) => isStreet(tx + dx, ty + dy));
+        if (!s) continue;
+        const [, dx, dy] = s, [wx, wz] = toWorld(tx, ty), e = 0.4;
+        const ax = wx + dx * e + (dx ? 0 : -0.4), az = wz + dy * e + (dy ? 0 : -0.4), bx = wx + dx * e + (dx ? 0 : 0.4), bz = wz + dy * e + (dy ? 0 : 0.4);
+        posts.push([ax, LAND_TOP, az, 0], [bx, LAND_TOP, bz, 0]);
+        for (let k = 1; k < 8; k++) {
+          const t = k / 8, x = ax + (bx - ax) * t, z = az + (bz - az) * t, y = LAND_TOP + 0.34 - 0.05 * 4 * t * (1 - t);
+          const col = LANTERNS[(k + tx) % LANTERNS.length];
+          lanterns.push([x, y, z, 0, col]);
+          lp.push(x, y, z); c.set(col); lc.push(c.r, c.g, c.b);
+        }
+      }
+      inst(postGeo, ctx.vcMat, posts);
+      const lm = inst(lanternGeo, litMat, lanterns, false);
+      if (lm) lanterns.forEach((l, k) => lm.setColorAt(k, c.set(l[4])));
+      glow(lp, lc);
+    }
+
+    if (month === DEC) {
+      // the Lucia procession: up and down beside each square (or the old town's first block)
+      const spots = [...(ctx.squares?.() ?? [])].filter(([j, sq]) => j === sq.tiles[0]).map(([j]) => j);
+      if (!spots.length) for (let i = 0; i < W * H; i++) if (DISTRICTS[st.grid[i]]?.kind === "old" && st.zone[i] === ZONE.LOT && isOpenDistrict(st, st.grid[i])) { spots.push(i); break; }
+      const walks = [];
+      for (const j of spots) {
+        const tx = j % W, ty = (j / W) | 0, s = SIDES.find(([, dx, dy]) => isStreet(tx + dx, ty + dy));
+        const [wx, wz] = toWorld(tx, ty);
+        const [dx, dy] = s ? [s[1], s[2]] : [0, 1];
+        walks.push({ x: wx + dx * 0.3, z: wz + dy * 0.3, ax: dx ? 0 : 1, az: dx ? 1 : 0 });
+      }
+      if (walks.length) {
+        const n = walks.length;
+        procession = { walks, lucia: new THREE.InstancedMesh(luciaGeo, gownMat, n), singers: new THREE.InstancedMesh(singerGeo, gownMat, n * 8) };
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(n * 9 * 3), 3));
+        procession.candles = new THREE.Points(g, candleMat);
+        procession.candles.frustumCulled = false;
+        for (const mm of [procession.lucia, procession.singers]) { mm.frustumCulled = false; mm.castShadow = true; }
+        group.add(procession.lucia, procession.singers, procession.candles);
+      }
+    }
+
     if (month === JUNE) {
       const poles = [...maypoleSpots(st)].map((i) => { const [wx, wz] = toWorld(i % W, (i / W) | 0); return [wx, LAND_TOP, wz, hash(i, 631) * Math.PI]; });
       inst(poleGeo, ctx.vcMat, poles);
@@ -225,8 +342,31 @@ export function createSeasonal(ctx) {
       }
     }
     glowMat.size = 0.24 + Math.sin(t * 2.3) * 0.02;
+    flameMat.size = 0.22 + Math.sin(t * 11) * 0.02 + Math.sin(t * 17.3) * 0.012; // the flames flicker
+    // Lucia: early in the morning and in the evening, slowly up and down in a line, singing
+    if (procession) {
+      const out = (hour >= 6.5 && hour < 9) || (hour >= 16 && hour < 20);
+      for (const mm of [procession.lucia, procession.singers, procession.candles]) mm.visible = out;
+      if (out) {
+        const arr = procession.candles.geometry.attributes.position.array;
+        procession.walks.forEach((w, k) => {
+          for (let j = 0; j < 9; j++) {
+            // a slow walk 0.7 long each way, the line following its leader round the turn
+            const ph = t * 0.05 - j * 0.045, u = (Math.asin(Math.sin(ph * Math.PI * 2)) / (Math.PI / 2)) * 0.35, back = Math.cos(ph * Math.PI * 2) < 0;
+            const side = (j % 2 ? 1 : -1) * (j ? 0.025 : 0);
+            const x = w.x + w.ax * u + w.az * side, z = w.z + w.az * u + w.ax * side, yaw = Math.atan2(w.ax, w.az) + (back ? Math.PI : 0);
+            dm.compose(dp.set(x, LAND_TOP + 0.012, z), dq.setFromAxisAngle(dUp, yaw), dOne);
+            if (j === 0) procession.lucia.setMatrixAt(k, dm); else procession.singers.setMatrixAt(k * 8 + j - 1, dm);
+            arr.set([x, LAND_TOP + 0.012 + (j ? 0.075 : 0.12), z], (k * 9 + j) * 3);
+          }
+        });
+        procession.lucia.instanceMatrix.needsUpdate = true;
+        procession.singers.instanceMatrix.needsUpdate = true;
+        procession.candles.geometry.attributes.position.needsUpdate = true;
+      }
+    }
   }
   /** How dark it is: 0 by day, 1 at night. */
-  function setGlow(g) { glowMat.opacity = Math.min(1, g * 1.2); bigGlow.opacity = g; litMat.emissiveIntensity = 0.25 + g * 0.9; }
+  function setGlow(g) { glowMat.opacity = Math.min(1, g * 1.2); bigGlow.opacity = g; flameMat.opacity = 0.35 + g * 0.65; candleMat.opacity = 0.5 + g * 0.5; gownMat.emissiveIntensity = g * 0.45; litMat.emissiveIntensity = 0.25 + g * 0.9; }
   return { build, update, setGlow, get month() { return month; } };
 }
