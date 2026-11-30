@@ -1731,3 +1731,33 @@ describe("the city's own traffic lights", () => {
     expect(jamAt(st, i)).toBe(1);
   });
 });
+
+describe("saves", () => {
+  test("passengers pack small and come back whole, old object saves too", () => {
+    const st = newGame();
+    const [a, b] = starter(st, 24, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    buyVehicle(st, line.id);
+    const s = st.stations[0], v = st.vehicles[0];
+    s.waiting = [
+      { dest: 2, hop: 3, t0: 12.345678, fare: 16, hue: 200, purpose: "work" },
+      { dest: 4, t0: 1, fare: 9, hue: 10, purpose: "fun", event: 7, leg: "out", changes: 1 },
+    ];
+    v.load = [{ dest: 5, hop: 5, t0: 3, fare: 12, hue: 99, purpose: "travel", trip: 1, walked: true }];
+    const json = serialize(st);
+    expect(json).toContain('[2,3,12.3,16,200,"work"]');
+    const back: any = deserialize(json);
+    expect(back.stations[0].waiting[0]).toEqual({ dest: 2, hop: 3, t0: 12.3, fare: 16, hue: 200, purpose: "work" });
+    expect(back.stations[0].waiting[1]).toEqual({ dest: 4, t0: 1, fare: 9, hue: 10, purpose: "fun", event: 7, leg: "out", changes: 1 });
+    expect(back.vehicles[0].load[0]).toEqual(v.load[0]);
+    // the live game keeps its objects: saving doesn't touch them
+    expect(Array.isArray(st.stations[0].waiting[0])).toBe(false);
+    // a save written before the arrays (passengers as objects, no land use) still loads
+    const old = JSON.parse(json);
+    old.stations[0].waiting = s.waiting;
+    delete old.use;
+    const again: any = deserialize(JSON.stringify(old));
+    expect(again.stations[0].waiting[1].event).toBe(7);
+    expect(again.use.length).toBe(st.use.length);
+  });
+});

@@ -1541,8 +1541,27 @@ export function rating(st) {
 }
 
 // ---------------------------------------------------------------- save / load
+// passengers are most of a save: thousands of them in a big city. Kept as short arrays
+// [dest, hop, t0, fare, hue, purpose, extras?] instead of objects with the same six names each time.
+const P_KEYS = ["dest", "hop", "t0", "fare", "hue", "purpose"];
+function packPassenger(p) {
+  const a = [p.dest, p.hop ?? null, Math.round(p.t0 * 10) / 10, p.fare, p.hue, p.purpose];
+  let rest = null;
+  for (const k in p) if (!P_KEYS.includes(k)) (rest ??= {})[k] = p[k];
+  if (rest) a.push(rest);
+  return a;
+}
+function unpackPassenger(a) {
+  if (!Array.isArray(a)) return a; // saves from before the arrays
+  const p = { dest: a[0], hop: a[1] ?? undefined, t0: a[2], fare: a[3], hue: a[4], purpose: a[5] };
+  if (p.hop === undefined) delete p.hop;
+  return a[6] ? Object.assign(p, a[6]) : p;
+}
+
 export function serialize(st) {
   const o = { ...st, events: [] };
+  o.stations = st.stations.map((s) => (s.waiting?.length ? { ...s, waiting: s.waiting.map(packPassenger) } : s));
+  o.vehicles = st.vehicles.map((v) => (v.load?.length ? { ...v, load: v.load.map(packPassenger) } : v));
   for (const k of ["level", "variant", "use", "landmark", "track", "zone", "road", "streetRule", "streetSign"]) if (st[k]) o[k] = Array.from(st[k]);
   return JSON.stringify(o);
 }
@@ -1556,6 +1575,8 @@ export function deserialize(json) {
   o.landmark = Int8Array.from(o.landmark);
   o.track = Uint8Array.from(o.track);
   for (const s of o.stations) { s.group ??= s.id; s.platform ??= 1; s.fun ??= 0; }
+  for (const s of o.stations) if (s.waiting) s.waiting = s.waiting.map(unpackPassenger);
+  for (const v of o.vehicles) if (v.load) v.load = v.load.map(unpackPassenger);
   o.zone = Uint8Array.from(o.zone);
   o.road = o.road ? Uint8Array.from(o.road) : new Uint8Array(W * H);
   o.streetRule = o.streetRule ? Uint8Array.from(o.streetRule) : new Uint8Array(W * H);
