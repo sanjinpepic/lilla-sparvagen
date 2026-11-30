@@ -261,7 +261,7 @@ function infoHtml() {
     <div class="chartTitle">Platforms <span>${platforms.length}</span></div>
     <div class="platforms">${platforms.map((p) => `<div class="platform"><b>Platform ${p.platform ?? 1}</b>${lineChips(p.id)}</div>`).join("")}</div>
     <div class="tip-note">Busy station? Build a second track alongside and put a station on it right beside this one. It becomes another platform, so lines stop queueing behind each other.</div>
-    <div class="row"><button class="btn ghost" data-act="focusStation" data-station="${s.id}">${icon("search", 16)} Show</button><button class="btn danger" data-act="demolish" data-station="${s.id}">Bulldoze station</button></div>`;
+    <div class="row"><button class="btn ghost" data-act="focusStation" data-station="${s.id}">${icon("search", 16)} Show</button>${s.airport ? "" : `<button class="btn ghost" data-act="moveStation" data-station="${s.id}" title="Pick it up and click where it should go. Lines follow it over the track.">${icon("route", 16)} Move</button>`}<button class="btn danger" data-act="demolish" data-station="${s.id}">Bulldoze station</button></div>`;
 }
 
 function statsHtml() {
@@ -698,6 +698,8 @@ ctx.$("tabBody").addEventListener("click", (e) => {
     const ev = ctx.st.happenings?.find((q) => q.uid === Number(b.dataset.event));
     const v = ctx.R.festVenues().find((q) => q.uid === ev?.uid) ?? (() => { const t = G.EVENT_TYPES.find((q) => q.id === ev?.type); return t?.venue ? { x: t.venue[0], y: t.venue[1] } : null; })();
     if (v) ctx.R.flyTo(v.x, v.y, 9);
+  } else if (act === "moveStation") {
+    ctx.startMove(Number(b.dataset.station));
   } else if (act === "demolish") {
     const s = G.stationById(ctx.st, Number(b.dataset.station));
     if (s) for (const p of G.platformsOf(ctx.st, s.id)) ctx.doBulldoze({ x: p.x, y: p.y }, null);

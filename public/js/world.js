@@ -424,6 +424,145 @@ export function placeStation(st, x, y) {
   return { ok: true, station: s, joined: !!head };
 }
 
+// ---------------------------------------------------------------- moving things: a station, stop, pier or depot to another tile
+// It keeps its name, its waiting crowd and its place on every line; the lines find their way to
+// the new spot over the track. A move that would cut a line off is refused.
+export const MOVE_FEE = 0.25; // share of the price of a new one
+/** Check a placement as if `thing` weren't there and money were no object (the move fee is checked on its own). */
+function asIfGone(st, thing, fn) {
+  const stations = st.stations, depots = st.depots, money = st.money;
+  st.stations = stations.filter((q) => q !== thing);
+  if (depots) st.depots = depots.filter((q) => q !== thing);
+  st.money = Infinity;
+  try { return fn(); } finally { st.stations = stations; if (depots) st.depots = depots; st.money = money; }
+}
+/** What moving whatever is at `from` to `to` costs, and whether it can go there. */
+export function planMove(st, from, to) {
+  if (!from || !to) return { ok: false, reason: "Pick a station, stop or depot to move." };
+  const s = stationAt(st, from.x, from.y), dep = s ? null : depotAt(st, from.x, from.y);
+  if (!s && !dep) return { ok: false, reason: "Nothing here to move." };
+  if (from.x === to.x && from.y === to.y) return { ok: false, reason: "Drag it to where it should go.", same: true };
+  if (dep) {
+    const c = asIfGone(st, dep, () => canPlaceDepot(st, to.x, to.y));
+    if (!c.ok) return c;
+    const cost = Math.round(PRICES.depot * MOVE_FEE);
+    if (cost > st.money) return { ok: false, reason: "Not enough money." };
+    return { ok: true, cost, kind: "depot", name: "The depot", at: [to.x, to.y], thing: dep };
+  }
+  if (s.airport) return { ok: false, reason: "The airport station stays at the airport." };
+  let c, at = [to.x, to.y], cost, kind;
+  if (s.bus || s.ferry) {
+    c = asIfGone(st, s, () => (s.ferry ? canPlacePier : canPlaceBusStop)(st, to.x, to.y));
+    if (!c.ok) return c;
+    kind = s.ferry ? "pier" : "stop";
+    cost = Math.round((s.ferry ? PRICES.pier : PRICES.busStop) * MOVE_FEE);
+  } else {
+    c = asIfGone(st, s, () => canPlaceStation(st, to.x, to.y));
+    if (!c.ok) return c;
+    if (c.at) at = c.at; // a street junction: it goes beside it
+    if (at[0] === from.x && at[1] === from.y) return { ok: false, reason: "That's where it is already.", same: true };
+    // platforms stay together: a platform moves along its station, a lone station doesn't join another
+    const others = platformsOf(st, groupOf(st, s.id)).filter((q) => q !== s);
+    const beside = asIfGone(st, s, () => stationNextTo(st, at[0], at[1]));
+    if (others.length && !(beside && groupOf(st, beside.id) === groupOf(st, s.id))) return { ok: false, reason: `A platform has to stay right beside the rest of ${s.name}.` };
+    if (!others.length && beside) return { ok: false, reason: `That's right beside ${headOf(st, beside.id)?.name}. To make it a platform of it, build a new one with the Station tool.` };
+    kind = c.under ? "underground" : "station";
+    cost = Math.round(PRICES.station * MOVE_FEE) + (c.demolish ? PRICES.demolish : 0);
+  }
+  if (cost > st.money) return { ok: false, reason: "Not enough money." };
+  // every line through it must still reach it over the track
+  const cut = linesCutBy(st, s, at);
+  if (cut.length) return { ok: false, reason: `${cut.length > 1 ? `Lines ${cut.join(" and ")}` : `Line ${cut[0]}`} couldn't reach it there: no ${s.bus ? "street" : s.ferry ? "water" : "track"} from its neighbours.` };
+  return { ok: true, cost, kind, name: s.name, at, thing: s, place: c };
+}
+/** The lines that would lose their way if station s stood at `at`. */
+function linesCutBy(st, s, at) {
+  const lines = st.lines.filter((l) => l.stations.includes(s.id) && !l.broken);
+  if (!lines.length) return [];
+  const [x0, y0] = [s.x, s.y];
+  s.x = at[0]; s.y = at[1];
+  const cut = [];
+  for (const l of lines) { recomputeLine(st, l); if (l.broken) cut.push(l.number); }
+  s.x = x0; s.y = y0;
+  for (const l of lines) recomputeLine(st, l);
+  return cut;
+}
+/** Move whatever is at `from` to `to`. */
+export function moveThing(st, from, to) {
+  const p = planMove(st, from, to);
+  if (!p.ok) return p;
+  const [x, y] = p.at;
+  if (p.kind === "depot") {
+    p.thing.x = x; p.thing.y = y;
+  } else {
+    const s = p.thing, c = p.place;
+    const i = idx(x, y);
+    if (c.demolish || (s.ferry && st.level[i] && st.zone[i] === ZONE.LOT)) clearLot(st, i);
+    s.x = x; s.y = y;
+    if (s.ferry) s.berth = c.berth;
+    else if (!s.bus) { s.dir = c.dir; s.under = c.under; }
+    if (platformsOf(st, groupOf(st, s.id)).length === 1) s.d = s.bus || s.ferry ? st.grid[i] : districtNear(st, x, y);
+    updateCatchment(st, headOf(st, s.id) ?? s);
+    recomputeLines(st);
+  }
+  st.money -= p.cost;
+  st.spent += p.cost;
+  emit(st, { type: "build", cost: p.cost });
+  emit(st, { type: "moved", kind: p.kind, x, y, from });
+  emit(st, { type: "news", text: p.kind === "depot" ? "The depot moves house. The night crew packs the brushes and the bubble machine." : `${p.name} moves to a new spot${p.kind === "underground" ? ", deep underground" : ""}. The regulars follow, grumbling cheerfully.` });
+  return p;
+}
+
+// ---------------------------------------------------------------- sinking track: street track into a tunnel, for the difference
+/** Price of a surface tile of track, and of the tunnel under it. */
+const surfacePrice = (st, i) => (isWater(st, i) ? PRICES.bridge : st.zone[i] === ZONE.STREET ? PRICES.street : PRICES.track);
+const tunnelPrice = (st, i) => (isWater(st, i) ? PRICES.tunnelWater : PRICES.tunnel);
+/** Sinking existing track along `tiles` underground: cost is the difference to a tunnel. */
+export function planTunnelUpgrade(st, tiles) {
+  let cost = 0, n = 0, stations = 0;
+  const track = st.track.slice();
+  for (const [x, y] of tiles) {
+    if (!inBounds(x, y)) return { ok: false, cost, reason: "That's off the edge of the map." };
+    const i = idx(x, y);
+    if (!(st.track[i] & HAS)) return { ok: false, cost, reason: "Drag along existing track to sink it." };
+    if (st.track[i] & TUNNEL) continue;
+    if (depotAt(st, x, y)) return { ok: false, cost, reason: "Depots stay above ground: move it off this stretch first." };
+    const s = stationAt(st, x, y);
+    if (s?.bus) return { ok: false, cost, reason: `${s.name} is a bus stop on this street, and bus stops can't stand over a tunnel. Move it first.` };
+    if (s && isWater(st, i)) return { ok: false, cost, reason: `${s.name} is on a bridge: an underground station needs land above it.` };
+    if (s && st.landmark[i] >= 0) return { ok: false, cost, reason: `No room for an entrance to ${s.name} under a landmark.` };
+    if (s) stations++;
+    cost += tunnelPrice(st, i) - surfacePrice(st, i);
+    n++;
+    track[i] |= TUNNEL;
+  }
+  if (!n) return { ok: false, cost, reason: "That's underground already." };
+  const problem = rampProblem(st, track);
+  if (problem) return { ok: false, cost, n, reason: problem };
+  if (cost > st.money) return { ok: false, cost, n, stations, reason: "Not enough money." };
+  return { ok: true, cost, n, stations, reason: null, track };
+}
+export function upgradeToTunnel(st, tiles) {
+  const p = planTunnelUpgrade(st, tiles);
+  if (!p.ok) return p;
+  st.track = p.track;
+  for (const [x, y] of tiles) {
+    const s = stationAt(st, x, y);
+    if (!s || s.under || s.bus) continue;
+    s.under = true;
+    const m = st.track[idx(x, y)] & 15;
+    if ([N, E, S, WEST].filter((b) => m & b).length > 2) s.dir = "x";
+  }
+  st.money -= p.cost;
+  st.spent += p.cost;
+  recomputeLines(st);
+  emit(st, { type: "build", cost: p.cost, tiles: p.n, mode: "tunnel" });
+  const lines = st.lines.filter((l) => !l.ferry && !l.bus && l.path?.some(([px, py]) => tiles.some(([tx, ty]) => tx === px && ty === py))).map((l) => l.number);
+  emit(st, { type: "news", text: `${lines.length ? `${lines.length > 1 ? `Lines ${lines.join(" and ")} go` : `Line ${lines[0]} goes`}` : "The track goes"} underground for ${p.n} tile${p.n === 1 ? "" : "s"}${p.stations ? `, ${p.stations === 1 ? "a station" : `${p.stations} stations`} with ${p.stations === 1 ? "it" : "them"}` : ""}. The street above gets its cobbles back.` });
+  const { track, ...plan } = p;
+  return plan;
+}
+
 // ---------------------------------------------------------------- stations with several platforms
 /** The station a platform belongs to (its first platform holds the waiting passengers). */
 export const groupOf = (st, id) => stationById(st, id)?.group ?? id;

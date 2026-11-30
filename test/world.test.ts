@@ -1820,3 +1820,65 @@ describe("roadworks", () => {
     expect(G.worksAt(st, w.tiles[0])).toBe(false);
   });
 });
+
+describe("moving stations and sinking track", () => {
+  test("a station moves along its track and keeps its line, crowd and name", () => {
+    const st: any = newGame();
+    const [a, b] = starter(st, 24, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    b.waiting = [{ dest: a.id, t0: 0, fare: 10, hue: 1, purpose: "work" }];
+    const len = line.length, money = st.money, name = b.name;
+    const p: any = G.planMove(st, { x: 46, y: STREET_Y }, { x: 40, y: STREET_Y });
+    expect(p.ok).toBe(true);
+    expect(G.moveThing(st, { x: 46, y: STREET_Y }, { x: 40, y: STREET_Y }).ok).toBe(true);
+    expect([b.x, b.y]).toEqual([40, STREET_Y]);
+    expect(b.name).toBe(name);
+    expect(b.waiting.length).toBe(1);
+    expect(line.broken).toBe(false);
+    expect(line.length).toBe(len - 6);
+    expect(st.money).toBe(money - p.cost);
+    // off the track, or somewhere the line can't reach: no
+    expect(G.planMove(st, { x: 40, y: STREET_Y }, { x: 40, y: STREET_Y - 3 }).ok).toBe(false);
+    expect(buildTrack(st, lPath(60, STREET_Y, 66, STREET_Y)).ok).toBe(true); // track that isn't joined on
+    const cut: any = G.planMove(st, { x: 40, y: STREET_Y }, { x: 63, y: STREET_Y });
+    expect(cut.ok).toBe(false);
+    expect(cut.reason).toContain("Line 1");
+    expect([b.x, b.y]).toEqual([40, STREET_Y]); // the check left it where it was
+    expect(line.broken).toBe(false);
+  });
+
+  test("street track sinks into a tunnel for the difference, stations and all", () => {
+    const st: any = newGame();
+    const [a, b] = starter(st, 24, 46);
+    const mid = placeStation(st, 34, STREET_Y).station;
+    const line = createLine(st, [a.id, mid.id, b.id]).line;
+    st.money = 1e6;
+    const stretch = lPath(30, STREET_Y, 38, STREET_Y);
+    const p: any = G.planTunnelUpgrade(st, stretch);
+    expect(p.ok).toBe(true);
+    expect(p.n).toBe(9);
+    const streets = stretch.filter(([x, y]) => st.zone[idx(x, y)] === ZONE.STREET).length;
+    expect(p.cost).toBe(streets * (G.PRICES.tunnel - G.PRICES.street) + (9 - streets) * (G.PRICES.tunnel - G.PRICES.track));
+    expect(G.upgradeToTunnel(st, stretch).ok).toBe(true);
+    expect(stretch.every(([x, y]) => G.isTunnel(st, idx(x, y)))).toBe(true);
+    expect(mid.under).toBe(true);
+    expect(line.broken).toBe(false);
+    expect(G.planTunnelUpgrade(st, stretch).ok).toBe(false); // already underground
+    // a station right where the new ramp would go: no
+    const st2: any = newGame();
+    const [c, d] = starter(st2, 24, 46);
+    placeStation(st2, 29, STREET_Y);
+    st2.money = 1e6;
+    expect(G.planTunnelUpgrade(st2, lPath(30, STREET_Y, 38, STREET_Y)).reason).toContain("ramp");
+  });
+
+  test("a depot moves along the track", () => {
+    const st: any = newGame();
+    starter(st, 24, 46);
+    st.money = 1e6;
+    expect(G.placeDepot(st, 30, STREET_Y).ok).toBe(true);
+    expect(G.moveThing(st, { x: 30, y: STREET_Y }, { x: 33, y: STREET_Y }).ok).toBe(true);
+    expect(G.depotAt(st, 33, STREET_Y)).toBeTruthy();
+    expect(G.depotAt(st, 30, STREET_Y)).toBeFalsy();
+  });
+});

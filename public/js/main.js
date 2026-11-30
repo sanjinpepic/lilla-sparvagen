@@ -283,19 +283,24 @@ const TOUCH_HINTS = { look: "Drag to move · two fingers to zoom and turn · tap
 const TOOL_HINTS = {
   look: "Drag to move · right-drag to turn · scroll to zoom · click a tram to ride along. Press <kbd>?</kbd> for all controls.",
   track: "Draw track: it follows your mouse tile by tile. Hold <kbd>Shift</kbd> for a straight line, drag back to undo, right-click to cancel.",
-  tunnel: "Draw a tunnel. The city above stays put. Leave one straight land tile before the mouth for the ramp.",
-  station: "Click track, a bend, a bridge or a tunnel. Right beside an existing station, across the track, it becomes another platform.",
+  tunnel: "Draw a tunnel. The city above stays put. Leave one straight land tile before the mouth for the ramp. Drag along existing track to sink it underground: you pay the difference.",
+  station: "Click track, a bend, a bridge or a tunnel. Right beside an existing station, across the track, it becomes another platform. Drag a station to move it.",
   line: "Click stations in the order trams should visit them, then <kbd>Enter</kbd>.",
   edit: "Click stations to add them (they slot in where they fit best) or to remove them.",
   bulldoze: "Click or drag over track and stations to remove them. You get half your money back.",
   road: "Draw a road: it follows your mouse like track. On a lot it buys out the house, over water it becomes a road bridge. Buses use roads and bridges.",
   streets: "Drag along streets.",
   busstop: "Click a street to put a bus stop there. Then use the Line tool on bus stops to make a bus line: no track needed.",
-  depot: "Click straight track (or the end of a siding) for a depot. Lines connected to it get night service: up to 8 vehicles a night.",
+  depot: "Click straight track (or the end of a siding) for a depot. Lines connected to it get night service: up to 8 vehicles a night. Drag a depot to move it.",
 };
 
+/** Something picked to move from its card (or grabbed by dragging): where it stands now. */
+let moveFrom = null;
+const MOVE_TOOLS = new Set(["station", "busstop", "depot"]);
+const movableAt = (x, y) => { const s = G.stationAt(st, x, y); return s && !s.airport ? s : G.depotAt(st, x, y) ?? null; };
 function setTool(t) {
   tool = t;
+  moveFrom = null;
   if (t !== "look" && R.following) stopFollow();
   if (t !== "line") lineDraft = [];
   if (t !== "edit") editing = null;
@@ -319,7 +324,10 @@ function setTool(t) {
 function showHint() {
   const h = $("hint");
   if (!st) { h.hidden = true; return; }
-  if (tool === "line" && lineDraft.length) {
+  if (moveFrom) {
+    const what = G.stationAt(st, moveFrom.x, moveFrom.y)?.name ?? "the depot";
+    h.innerHTML = `${tr(`Moving ${what}`)}<br><small>${tr("Click where it should go. It keeps its name, its waiting crowd and its lines. Right-click or Esc to cancel.")}</small>`;
+  } else if (tool === "line" && lineDraft.length) {
     const names = lineDraft.map((id) => G.stationById(st, id)?.name).join(" → ");
     h.innerHTML = `${esc(names)}<br><small>${tr("Add more stations, then <kbd>Enter</kbd>. Click the first station again for a loop.")}</small><div class="hintBtns"><button type="button" data-hint="finish" ${lineDraft.length < 2 ? "disabled" : ""}>Finish line</button><button type="button" data-hint="cancel">Cancel</button></div>`;
     h.querySelector('[data-hint="finish"]').addEventListener("click", () => finishLine(false));
@@ -332,7 +340,7 @@ function showHint() {
     const opt = (id, label) => `<button class="smode${stopMode === id ? " on" : ""}" data-stopmode="${id}" type="button">${label}</button>`;
     h.innerHTML = `<div class="smodes">${opt("bus", `Bus stop · ${kr(G.PRICES.busStop)}`)}${opt("pier", `Ferry pier · ${kr(G.PRICES.pier)}`)}</div><small>${tr(`${
       stopMode === "bus" ? "Click a street to put a bus stop there. Then use the Line tool on bus stops to make a bus line: no track needed." : "Click the shore next to open water for a pier. Link two piers with the Line tool for a ferry: no bridge needed."
-    } Press <kbd>8</kbd> to switch.`)}</small>`;
+    } Press <kbd>8</kbd> to switch.`)} ${tr("Drag a stop to move it.")}</small>`;
     h.querySelectorAll("[data-stopmode]").forEach((b) => b.addEventListener("click", () => { stopMode = b.dataset.stopmode; play("click"); showHint(); syncToolButtons(); }));
   } else if (tool === "traffic") {
     h.innerHTML = `${esc(G.TRAFFIC_CONTROLS[trafficMode].name)}<br><small>${SIGN_MODES.has(trafficMode) ? "Drag along streets. Shift for a straight line." : "Click a junction where three or four streets meet. Click it again to take it away."} Pick another kind in the Roads menu, Traffic tab.</small>`;
@@ -455,6 +463,20 @@ function previewFor(e, tile) {
     const plan = G.planRoad(st, tiles);
     R.setPreview(tiles, plan.ok, false, "#7d8790");
     tipAt(e, !plan.ok ? `${plan.reason} (${kr(plan.cost)})` : !plan.cost ? "Already a street" : [kr(plan.cost), plan.bridges ? `${plan.bridges} road bridge${plan.bridges > 1 ? "s" : ""}` : "", plan.demolish ? `${plan.demolish} house${plan.demolish > 1 ? "s" : ""} bought out${lostText(plan)}` : ""].filter(Boolean).join(" · "), !plan.ok);
+  } else if (MOVE_TOOLS.has(tool) && (moveFrom || drag?.grab || (!drag && movableAt(x, y)))) {
+    // moving a station, stop, pier or depot: where it would go, and what it costs
+    const from = moveFrom ?? (drag?.grab ? drag.start : null);
+    if (!from) { const m = movableAt(x, y); R.setPreview([[x, y]], true, true); tipAt(e, `Drag ${m.name ?? "the depot"} to move it`); return; }
+    const p = G.planMove(st, from, { x, y });
+    R.setPreview([p.at ?? [x, y]], p.ok, true);
+    tipAt(e, p.ok ? `Move ${p.name} here · ${kr(p.cost)}${p.kind === "underground" && !G.stationAt(st, from.x, from.y)?.under ? " · underground" : ""}` : p.same ? "Drag it to where it should go" : p.reason, !p.ok && !p.same);
+  } else if (tool === "tunnel" && sinking(drag?.tiles?.length ? drawnTiles(e) : [[x, y]])) {
+    // dragging the tunnel tool along street track: sink it underground
+    const tiles = drag?.tiles?.length ? drawnTiles(e) : [[x, y]];
+    if (tiles.length < 2) { R.setPreview(tiles, true, false, "#8a63d2"); tipAt(e, "Drag along the track to sink it underground, or off it for a new tunnel"); return; }
+    const p = G.planTunnelUpgrade(st, tiles);
+    R.setPreview(tiles, p.ok, false, "#8a63d2");
+    tipAt(e, p.ok ? `Sink ${p.n} tile${p.n === 1 ? "" : "s"} underground · ${kr(p.cost)}${p.stations ? ` · ${p.stations === 1 ? "a station goes" : `${p.stations} stations go`} with it` : ""}` : `${p.reason}${p.cost ? ` (${kr(p.cost)})` : ""}`, !p.ok);
   } else if (tool === "track" || tool === "tunnel") {
     const tiles = drag?.tiles?.length ? drawnTiles(e) : [[x, y]];
     const plan = G.planTrack(st, tiles, tool === "tunnel" ? "tunnel" : "surface");
@@ -528,7 +550,7 @@ canvas.addEventListener("pointerdown", (e) => {
   if (e.button === 2) { canvas._rightDown = { x: e.clientX, y: e.clientY }; return; }
   if (e.button !== 0) return;
   const tile = R.pick(e.clientX, e.clientY);
-  drag = { start: tile, last: tile, moved: false, x: e.clientX, y: e.clientY, tiles: tile ? [[tile.x, tile.y]] : [], stroke: false };
+  drag = { start: tile, last: tile, moved: false, x: e.clientX, y: e.clientY, tiles: tile ? [[tile.x, tile.y]] : [], stroke: false, grab: !moveFrom && MOVE_TOOLS.has(tool) && tile ? !!movableAt(tile.x, tile.y) : false };
   if (tool !== "look") canvas.setPointerCapture(e.pointerId);
   if (tool === "bulldoze" && tile) doBulldoze(tile, drag);
 });
@@ -593,6 +615,17 @@ canvas.addEventListener("pointerup", (e) => {
     const res = G.buildRoad(st, tiles);
     if (res.ok) { if (res.cost) play("build"); R.rebuildTrack(); markBuildings(true); R.rebuildStations(); buildMinimapBase(); renderPanel(); }
     else { if (plan.ok && plan.cost) history.pop(); updateUndoButtons(); play("error"); flashHint(res.reason); }
+  } else if (MOVE_TOOLS.has(tool) && (moveFrom || d.grab)) {
+    const from = moveFrom ?? d.start;
+    if (from.x === tile.x && from.y === tile.y) { if (!moveFrom) flashHint("Drag it to where it should go."); previewFor(e, tile); return; }
+    moveTo(from, tile);
+  } else if (tool === "tunnel" && d.start && d.tiles.length >= 2 && sinking((extendDrawing(d.tiles, tile), e.shiftKey ? G.lPath(d.start.x, d.start.y, tile.x, tile.y) : d.tiles))) {
+    const tiles = e.shiftKey ? G.lPath(d.start.x, d.start.y, tile.x, tile.y) : d.tiles;
+    const plan = G.planTunnelUpgrade(st, tiles);
+    if (plan.ok) checkpoint("sink track");
+    const res = G.upgradeToTunnel(st, tiles);
+    if (res.ok) { play("build"); R.rebuildTrack(); markBuildings(true); R.rebuildStations(); syncLabels(true); buildMinimapBase(); renderPanel(); flashHint(`${res.n} tile${res.n === 1 ? "" : "s"} of track sunk underground for ${kr(res.cost)}.`); }
+    else { play("error"); flashHint(res.reason); }
   } else if ((tool === "track" || tool === "tunnel") && d.start) {
     extendDrawing(d.tiles, tile);
     d.last = tile;
@@ -659,6 +692,7 @@ canvas.addEventListener("dblclick", (e) => {
 });
 
 function cancelAction() {
+  if (moveFrom) { moveFrom = null; drag = null; R.setPreview([], true); showHint(); flashHint("Cancelled"); return; }
   if (drag) { drag = null; R.setPreview([], true); flashHint("Cancelled"); return; }
   if (tool === "line" && lineDraft.length) { lineDraft = []; showHint(); renderPanel(); return; }
   if (tool !== "look") setTool("look");
@@ -679,6 +713,47 @@ function extendDrawing(tiles, tile) {
     if (again >= 0) tiles.length = again + 1;
     else tiles.push(step);
   }
+}
+
+/** Tunnel tool over existing track only (some of it on the surface): sink it rather than build. */
+function sinking(tiles) {
+  if (!tiles?.length) return false;
+  let surface = false;
+  for (const [x, y] of tiles) {
+    const i = G.idx(x, y);
+    if (!G.inBounds(x, y) || !(st.track[i] & G.HAS)) return false;
+    if (!G.isTunnel(st, i)) surface = true;
+  }
+  return surface;
+}
+/** Move a station, stop, pier or depot; lines follow it over the track. */
+function moveTo(from, tile) {
+  const plan = G.planMove(st, from, tile);
+  if (plan.ok) checkpoint("move");
+  const res = G.moveThing(st, from, tile);
+  moveFrom = null;
+  if (res.ok) {
+    play("station");
+    R.rebuildStations();
+    R.rebuildTrack();
+    markBuildings(true);
+    syncLabels(true);
+    buildMinimapBase();
+    flashHint(`${res.name} moved for ${kr(res.cost)}.`);
+  } else { play("error"); flashHint(res.reason); }
+  showHint();
+  renderPanel();
+}
+/** From a station's card: pick it up, then click where it should go. */
+function startMove(id) {
+  const s = G.stationById(st, id);
+  if (!s) return;
+  setTool(s.bus || s.ferry ? "busstop" : "station");
+  if (s.ferry) stopMode = "pier"; else if (s.bus) stopMode = "bus";
+  moveFrom = { x: s.x, y: s.y };
+  syncToolButtons();
+  showHint();
+  play("click");
 }
 
 function doBulldoze(tile, stroke) {
@@ -870,7 +945,7 @@ const { setTab, renderPanel, whenOf, toggleTrafficView, syncEventMarkers, openLi
   get longGoalsHtml() { return longGoalsHtml; }, get markBuildings() { return markBuildings; },
   get news() { return news; }, get save() { return save; }, get selected() { return selected; },
   get setTool() { return setTool; }, get shopCard() { return shopCard; }, get st() { return st; },
-  get startEdit() { return startEdit; }, get startGame() { return startGame; },
+  get startEdit() { return startEdit; }, get startGame() { return startGame; }, get startMove() { return startMove; },
   get syncLabels() { return syncLabels; }, get tab() { return tab; }, set tab(v) { tab = v; },
   get toast() { return toast; }, get toggleInLine() { return toggleInLine; }, get tool() { return tool; },
   get updateHud() { return updateHud; }, get updateUndoButtons() { return updateUndoButtons; }

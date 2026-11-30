@@ -205,6 +205,13 @@ const SV = {
   "The crew speeds up: the street opens within the hour.": "Arbetslaget ökar takten: gatan öppnar inom en timme.",
   "Pay the crew to finish within the hour": "Betala arbetslaget för att bli klara inom en timme",
   "Those roadworks are already done.": "Det vägarbetet är redan klart.", "The crew is already going as fast as it can.": "Arbetslaget jobbar redan så fort det kan.",
+  "Drag a stop to move it.": "Dra en hållplats för att flytta den.", "Move": "Flytta",
+  "Click where it should go. It keeps its name, its waiting crowd and its lines. Right-click or Esc to cancel.": "Klicka där den ska stå. Den behåller sitt namn, sina väntande och sina linjer. Högerklicka eller Esc för att avbryta.",
+  "Drag it to where it should go": "Dra den dit den ska", "Drag it to where it should go.": "Dra den dit den ska.", "Drag along the track to sink it underground, or off it for a new tunnel": "Dra längs spåret för att sänka ner det under jord, eller ut från det för en ny tunnel",
+  "Pick it up and click where it should go. Lines follow it over the track.": "Lyft upp den och klicka där den ska stå. Linjerna följer med över spåret.",
+  "Drag along existing track to sink it.": "Dra längs befintligt spår för att sänka ner det.", "That's underground already.": "Det ligger redan under jord.",
+  "Depots stay above ground: move it off this stretch first.": "Depåer ligger ovan jord: flytta den från sträckan först.", "That's where it is already.": "Där står den redan.",
+  "Nothing here to move.": "Inget att flytta här.", "The airport station stays at the airport.": "Flygplatsstationen stannar vid flygplatsen.",
 };
 // phrases with numbers or names in them
 const SV_PATTERNS = [
@@ -228,6 +235,13 @@ const SV_PATTERNS = [
   [/^(\d+) of (\d+) get there without a car$/, "$1 av $2 tar sig fram utan bil"],
   [/^from (.+)$/, "från $1"],
   [/^Line (\d+)$/, "Linje $1"],
+  [/^Moving (.+)$/, "Flyttar $1"],
+  [/^Drag (.+) to move it$/, (_m, n) => `Dra ${n === "the depot" ? "depån" : n} för att flytta den`],
+  [/^Move (.+) here · (.+?)( · underground)?$/, (_m, n, c, u) => `Flytta ${n} hit · ${c}${u ? " · under jord" : ""}`],
+  [/^(.+) moved for (.+)\.$/, "$1 flyttad för $2."],
+  [/^Sink (\d+) tiles? underground · (.+?)( · (a station goes|\d+ stations go) with it)?$/, (_m, n, c, _w, st) => `Sänk ${n} rutor under jord · ${c}${st ? (st.startsWith("a") ? " · en station följer med" : ` · ${parseInt(st)} stationer följer med`) : ""}`],
+  [/^(\d+) tiles? of track sunk underground for (.+)\.$/, "$1 rutor spår sänkta under jord för $2."],
+  [/^Lines? ([\d and]+) couldn't reach it there: no (track|street|water) from its neighbours\.$/, (_m, n, k) => `Linje ${n.replace(/ and /g, " och ")} skulle inte nå dit: ${{ track: "inget spår", street: "ingen gata", water: "inget vatten" }[k]} från grannarna.`],
   [/^Roadworks (by|in) (.+): lines? ([\d and]+) crawls? past the cones$/, (_m, p, w, n) => `Vägarbete ${p === "by" ? "vid" : "i"} ${w}: ${/and/.test(n) ? "linjerna " + n.replace(/ and /g, " och ") + " kryper" : "linje " + n + " kryper"} förbi konerna`],
   [/^Roadworks (by|in) (.+)$/, (_m, p, w) => `Vägarbete ${p === "by" ? "vid" : "i"} ${w}`],
   [/^For another (\d+) hours?\. Pay the crew to hurry, or wait$/, "I $1 timmar till. Betala arbetslaget för att skynda, eller vänta"],
@@ -331,6 +345,10 @@ const SV_LONG = {
   "Click a street to put a bus stop there. Then use the Line tool on bus stops to make a bus line: no track needed. Press <kbd>8</kbd> to switch.": "Klicka på en gata för att sätta en busshållplats där. Använd sedan linjeverktyget på busshållplatser för att göra en busslinje: inget spår behövs. Tryck <kbd>8</kbd> för att byta.",
   "Click the shore next to open water for a pier. Link two piers with the Line tool for a ferry: no bridge needed. Press <kbd>8</kbd> to switch.": "Klicka på stranden vid öppet vatten för ett färjeläge. Koppla ihop två med Linje-verktyget för en färja: ingen bro behövs. Tryck <kbd>8</kbd> för att byta.",
 // the What's new card
+  "Move stations.": "Flytta stationer.",
+  "Drag a station, stop, pier or depot to another tile (or Move on its card): it keeps its name, crowd and lines.": "Dra en station, hållplats, brygga eller depå till en annan ruta (eller Flytta på dess kort): den behåller namn, väntande och linjer.",
+  "Sink track.": "Sänk spåret.",
+  "Drag the Tunnel tool along street track to put it underground for the difference in price, stations and all.": "Dra tunnelverktyget längs gatuspår för att lägga det under jord för mellanskillnaden, stationer och allt.",
   "Roadworks.": "Vägarbeten.",
   "Some mornings a street is dug up for the day: cones, stripy barriers and a little digger. Your trams and buses crawl past; pay the crew to hurry from the problems list.": "Vissa morgnar grävs en gata upp för dagen: koner, randiga bockar och en liten grävmaskin. Dina spårvagnar och bussar kryper förbi; betala arbetslaget för att skynda från problemlistan.",
   "Full-up lines.": "Fullsatta linjer.",
@@ -362,14 +380,14 @@ const SV_LONG = {
   // tool hints
   "Drag to move · right-drag to turn · scroll to zoom · click a tram to ride along. Press <kbd>?</kbd> for all controls.": "Dra för att flytta · högerdra för att vrida · scrolla för att zooma · klicka på en spårvagn för att åka med. Tryck <kbd>?</kbd> för alla kontroller.",
   "Draw track: it follows your mouse tile by tile. Hold <kbd>Shift</kbd> for a straight line, drag back to undo, right-click to cancel.": "Rita spår: det följer musen ruta för ruta. Håll <kbd>Shift</kbd> för en rak linje, dra tillbaka för att ångra, högerklicka för att avbryta.",
-  "Draw a tunnel. The city above stays put. Leave one straight land tile before the mouth for the ramp.": "Rita en tunnel. Staden ovanför står kvar. Lämna en rak markruta före mynningen till rampen.",
-  "Click track, a bend, a bridge or a tunnel. Right beside an existing station, across the track, it becomes another platform.": "Klicka på spår, en kurva, en bro eller en tunnel. Precis bredvid en befintlig station, tvärs över spåret, blir den en till plattform.",
+  "Draw a tunnel. The city above stays put. Leave one straight land tile before the mouth for the ramp. Drag along existing track to sink it underground: you pay the difference.": "Rita en tunnel. Staden ovanför står kvar. Lämna en rak markruta före mynningen till rampen. Dra längs befintligt spår för att sänka ner det under jord: du betalar mellanskillnaden.",
+  "Click track, a bend, a bridge or a tunnel. Right beside an existing station, across the track, it becomes another platform. Drag a station to move it.": "Klicka på spår, en kurva, en bro eller en tunnel. Precis bredvid en befintlig station, tvärs över spåret, blir den en till plattform. Dra en station för att flytta den.",
   "Click stations in the order trams should visit them, then <kbd>Enter</kbd>.": "Klicka på stationerna i den ordning spårvagnarna ska besöka dem, sedan <kbd>Enter</kbd>.",
   "Click stations to add them (they slot in where they fit best) or to remove them.": "Klicka på stationer för att lägga till dem (de hamnar där de passar bäst) eller ta bort dem.",
   "Click or drag over track and stations to remove them. You get half your money back.": "Klicka eller dra över spår och stationer för att ta bort dem. Du får tillbaka halva summan.",
   "Draw a road: it follows your mouse like track. On a lot it buys out the house, over water it becomes a road bridge. Buses use roads and bridges.": "Rita en väg: den följer musen som spår. På en tomt löser den in huset, över vatten blir den en vägbro. Bussar kör på vägar och broar.",
   "Click a street to put a bus stop there. Then use the Line tool on bus stops to make a bus line: no track needed.": "Klicka på en gata för att sätta en busshållplats där. Använd sedan linjeverktyget på busshållplatser för att göra en busslinje: inget spår behövs.",
-  "Click straight track (or the end of a siding) for a depot. Lines connected to it get night service: up to 8 vehicles a night.": "Klicka på rakt spår (eller slutet av ett sidospår) för en depå. Linjer som når den får nattservice: upp till 8 fordon per natt.",
+  "Click straight track (or the end of a siding) for a depot. Lines connected to it get night service: up to 8 vehicles a night. Drag a depot to move it.": "Klicka på rakt spår (eller slutet av ett sidospår) för en depå. Linjer som når den får nattservice: upp till 8 fordon per natt. Dra en depå för att flytta den.",
 };
 
 // ---- the tutorial in Swedish (titles and texts by step, in order)
