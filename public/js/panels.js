@@ -429,8 +429,10 @@ function railHtml(central) {
       <div class="barLabel small"><span>${load.carried.toLocaleString("sv-SE")} of ${load.demand.toLocaleString("sv-SE")} a day</span><span>${note}</span></div></div>`;
   };
   const group = (title, list) => (list.length ? `<h4 class="subTitle">${title}</h4>${list.map(row).join("")}` : "");
+  const pull = G.cityPull(ctx.st);
+  const pullNote = central ? `<p class="muted small">Travellers: ×${(pull.size * pull.conn * pull.link).toFixed(2)} · city size ×${pull.size.toFixed(2)} · lines at ${ctx.esc(central.name)} ×${pull.conn.toFixed(2)}${pull.airLink ? " · airport link ×1.15" : ctx.st.airport != null ? " · link the airport to Centralen with a line for ×1.15" : ""}</p>` : "";
   return `<div class="chartTitle">Trains out of town <span>${central ? `from ${ctx.esc(central.name)}` : "from your Centralen"}</span></div>
-    <p class="tip-note">Lay railway from your Centralen to the edge of the map on the side a town lies, then open the route and buy trains for it. They run on your track and leave the map at the edge.</p>
+    ${pullNote}<p class="tip-note">Lay railway from your Centralen to the edge of the map on the side a town lies, then open the route and buy trains for it. They run on your track and leave the map at the edge.</p>
     ${group("Regional", dests.filter(([, d]) => d.regional))}${group("Intercity", dests.filter(([, d]) => !d.regional))}`;
 }
 /** Your air routes: each with its planes, and how well their seats match the people who want to fly. */

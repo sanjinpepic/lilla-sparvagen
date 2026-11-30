@@ -361,6 +361,7 @@ const SV = {
 };
 // phrases with numbers or names in them
 const SV_PATTERNS = [
+  [/^Travellers: ×([\d.]+) · city size ×([\d.]+) · lines at (.+?) ×([\d.]+)( · airport link ×1\.15| · link the airport to Centralen with a line for ×1\.15)?$/, (m, t, sz, c, cn, a) => `Resenärer: ×${t} · stadens storlek ×${sz} · linjer vid ${c} ×${cn}${a ? (a.includes("link the") ? " · koppla flygplatsen till Centralen med en linje för ×1,15" : " · flygplatslänk ×1,15") : ""}`],
   [/^(\d+) more trains? arrives? in later years\.$/, "$1 tåg till kommer senare år."],
   // ---- council requests: titles, texts, progress, and the toasts and news around them (parts translate themselves)
   [/^Give (.+) an avenue$/, "Ge $1 en paradgata"],
