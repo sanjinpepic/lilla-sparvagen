@@ -3,6 +3,7 @@ import { consistLength, noseProfile, noseReach, colorOf } from "./fleet.js";
 
 /** Side-view drawing of a vehicle, built from its catalog entry. */
 export function vehicleSvg(m) {
+  if (m.kind === "ferry") return boatSvg(m);
   const W = 240, RAIL = 60;
   const S0 = m.shape;
   const prof0 = noseProfile(S0);
@@ -85,4 +86,55 @@ export function vehicleSvg(m) {
     }
   });
   return `<svg viewBox="0 0 ${W} 66" width="100%" height="66" aria-hidden="true"><rect x="0" y="${RAIL}" width="${W}" height="2.5" fill="#b9b2a5"/>${out.join("")}</svg>`;
+}
+
+/** Side view of a ferry, from the same proportions as the 3D boat: bow to the right, sitting in the water. */
+function boatSvg(m) {
+  const W = 240, WL = 47, S = m.shape, c = m.colors, len = m.sections[0].len;
+  const k = Math.min(130, (W - 30) / len);
+  const X = (u) => (W / 2 + u * k).toFixed(1), Y = (y) => (WL - y * k).toFixed(1), D = (d) => (d * k).toFixed(1);
+  const rect = (x0, y0, x1, y1, fill, rx = 0) => `<rect x="${X(x0)}" y="${Y(y1)}" width="${D(x1 - x0)}" height="${D(y1 - y0)}"${rx ? ` rx="${rx}"` : ""} fill="${fill}"/>`;
+  const out = [];
+  const L = len / 2;
+  // hull: square stern on the left, a raked bow on the right, half under water
+  out.push(`<path d="M${X(-L)} ${Y(0.05)} L${X(L * 0.62)} ${Y(0.05)} Q${X(L * 0.92)} ${Y(0.05)} ${X(L + 0.02)} ${Y(0.06)} L${X(L * 0.86)} ${Y(-0.04)} L${X(-L + 0.02)} ${Y(-0.04)} Z" fill="${c.hull}"/>`);
+  out.push(rect(-L, 0.036, L * 0.9, 0.05, c.stripe));
+  // railing along the deck
+  out.push(`<line x1="${X(-L * 0.86)}" y1="${Y(0.1)}" x2="${X(L * 0.5)}" y2="${Y(0.1)}" stroke="#f4f4f4" stroke-width="1"/>`);
+  for (let i = 0; i < 7; i++) out.push(`<line x1="${X(-L * 0.86 + i * len * 0.1)}" y1="${Y(0.1)}" x2="${X(-L * 0.86 + i * len * 0.1)}" y2="${Y(0.05)}" stroke="#f4f4f4" stroke-width="0.8"/>`);
+  const modern = S.boat === "modern";
+  const cabLen = modern ? len * 0.6 : len * 0.46, cabX = modern ? -len * 0.04 : -len * 0.1;
+  const c0 = cabX - cabLen / 2, c1 = cabX + cabLen / 2;
+  // cabin with its band of windows, and the roof
+  out.push(rect(c0, 0.055, c1, 0.155, c.body, 3));
+  out.push(rect(c0 + 0.01, 0.099, c1 - 0.01, 0.137, c.window));
+  const n = Math.max(3, Math.round(cabLen / 0.07));
+  for (let j = 1; j < n; j++) out.push(rect(c0 + 0.01 + (j * (cabLen - 0.02)) / n - 0.002, 0.099, c0 + 0.01 + (j * (cabLen - 0.02)) / n + 0.002, 0.137, c.body));
+  out.push(rect(cabX - cabLen * 0.55, 0.153, cabX + cabLen * 0.55, 0.171, c.roof, 2));
+  // lifebuoy on the cabin side
+  out.push(`<circle cx="${X(cabX - cabLen * 0.3)}" cy="${Y(0.08)}" r="${D(0.016)}" fill="none" stroke="#f26b1d" stroke-width="${D(0.009)}"/>`);
+  if (modern) {
+    const wx = cabX + cabLen * 0.22;
+    out.push(rect(wx - 0.07, 0.17, wx + 0.07, 0.22, c.body, 2));
+    out.push(rect(wx - 0.065, 0.187, wx + 0.065, 0.213, c.window));
+    out.push(`<line x1="${X(cabX - cabLen * 0.2)}" y1="${Y(0.17)}" x2="${X(cabX - cabLen * 0.2)}" y2="${Y(0.24)}" stroke="#d9dde0" stroke-width="1.2"/>`);
+  } else {
+    const wx = cabX + cabLen * 0.36;
+    out.push(rect(wx - 0.045, 0.165, wx + 0.045, 0.225, c.body, 2));
+    out.push(rect(wx - 0.04, 0.193, wx + 0.04, 0.217, c.window));
+    const tall = S.boat === "steam", fr = tall ? 0.03 : 0.04, fh = tall ? 0.16 : 0.08, fx = cabX - cabLen * 0.05, fy = 0.17;
+    out.push(rect(fx - fr, fy, fx + fr, fy + fh, c.funnel));
+    out.push(rect(fx - fr, fy + fh * 0.72 - 0.009, fx + fr, fy + fh * 0.72 + 0.009, c.band));
+    if (tall) out.push(rect(fx - fr * 1.15, fy + fh - 0.006, fx + fr * 1.15, fy + fh + 0.006, "#15191c"));
+  }
+  // flag at the stern, mast light at the bow
+  out.push(`<line x1="${X(-L + 0.02)}" y1="${Y(0.05)}" x2="${X(-L + 0.02)}" y2="${Y(0.15)}" stroke="#f4f4f4" stroke-width="1"/>`);
+  out.push(rect(-L - 0.03, 0.115, -L + 0.02, 0.147, "#005bac"));
+  out.push(rect(-L - 0.03, 0.127, -L + 0.02, 0.135, "#ffcd00"));
+  out.push(rect(-L - 0.012, 0.115, -L - 0.004, 0.147, "#ffcd00"));
+  out.push(`<line x1="${X(len * 0.3)}" y1="${Y(0.07)}" x2="${X(len * 0.3)}" y2="${Y(0.15)}" stroke="#f4f4f4" stroke-width="1"/>`);
+  out.push(`<circle cx="${X(len * 0.3)}" cy="${Y(0.152)}" r="1.6" fill="#fff4c2"/>`);
+  // water in front of the hull, with a little wave line
+  const water = `<rect x="0" y="${WL + 3}" width="${W}" height="${66 - WL - 3}" fill="#7fb6d8" opacity="0.85"/><path d="M0 ${WL + 3} ${Array.from({ length: 13 }, (_, i) => `Q${i * 20 + 5} ${WL + 1} ${i * 20 + 10} ${WL + 3} T${i * 20 + 20} ${WL + 3}`).join(" ")}" fill="none" stroke="#e8f4fb" stroke-width="1.2"/>`;
+  return `<svg viewBox="0 0 ${W} 66" width="100%" height="66" aria-hidden="true">${out.join("")}${water}</svg>`;
 }

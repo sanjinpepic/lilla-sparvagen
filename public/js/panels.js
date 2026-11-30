@@ -1,0 +1,613 @@
+// panels
+import * as G from "./world.js";
+import { icon } from "./icons.js";
+import { DISTRICTS } from "./map.js";
+import * as Modes from "./modes.js";
+import { MODEL } from "./fleet.js";
+import { play } from "./audio.js";
+
+/** Built once by the renderer; `ctx` reads the renderer's live state. */
+export function createPanels(ctx) {
+// ---------------------------------------------------------------- panels
+function setTab(t) {
+  ctx.tab = t;
+  document.querySelectorAll(".tab[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === t));
+  ctx.$("panel").classList.remove("collapsed");
+  renderPanel();
+}
+document.querySelectorAll(".tab[data-tab]").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+ctx.$("collapseBtn").addEventListener("click", () => {
+  const p = ctx.$("panel");
+  p.classList.toggle("collapsed");
+  ctx.$("collapseBtn").textContent = p.classList.contains("collapsed") ? "▴" : "▾";
+});
+
+function renderPanel() {
+  if (!ctx.st) return;
+  ctx.lastPanel = performance.now();
+  const body = ctx.$("tabBody");
+  const scroll = body.scrollTop;
+  if (ctx.tab === "goals") body.innerHTML = goalsHtml();
+  else if (ctx.tab === "lines") body.innerHTML = linesHtml();
+  else if (ctx.tab === "stats") body.innerHTML = statsHtml();
+  else if (ctx.tab === "city") body.innerHTML = cityHtml();
+  else body.innerHTML = infoHtml();
+  body.scrollTop = scroll;
+}
+
+/** The council's open requests and how much it trusts you. */
+function eraHtml() {
+  if (ctx.st.mode !== "career") return "";
+  const e = G.eraOf(ctx.st);
+  const n = G.nextEra(ctx.st);
+  return `<div class="growCard"><div class="chartTitle">${icon("calendar", 16)} ${e.year} · ${ctx.esc(e.title)} <span>era ${e.n} of 4</span></div>
+    ${n ? `<div class="evBar"><i style="width:${n.progress * 100}%"></i><span>${n.era.year}: ${ctx.esc(n.era.title)} · ${Math.min(n.open, n.era.need.open)}/${n.era.need.open} districts, ${Math.min(n.riders, n.era.need.riders).toLocaleString("sv-SE")}/${n.era.need.riders.toLocaleString("sv-SE")} riders</span></div>` : '<p class="tip-note">Modern times: every vehicle is yours to buy.</p>'}</div>`;
+}
+
+function requestsHtml() {
+  if (ctx.st.mode !== "career") return "";
+  const trust = ctx.st.trust ?? 50;
+  const open = (ctx.st.requests ?? []).filter((q) => q.state === "open");
+  const recent = (ctx.st.requests ?? []).filter((q) => q.state !== "open").slice(-2);
+  const rows = open.map((q) => {
+    const left = q.deadline - ctx.st.t;
+    const pr = G.requestProgress(ctx.st, q);
+    return `<div class="reqRow"><span class="evEmoji">${q.emoji}</span><div><b>${ctx.esc(q.title)}</b><small>${hoursText(left)} left · +${ctx.kr(q.reward)}</small>${pr ? `<div class="evBar req"><i style="width:${Math.round(pr.frac * 100)}%"></i><span>${ctx.esc(pr.text)}</span></div>` : ""}</div><button class="btn ghost" data-act="focusReq" data-req="${q.id}" title="Show on the map" aria-label="Show on the map">${icon("search", 16)}</button></div>`;
+  }).join("") + recent.map((q) => `<div class="reqRow past"><span class="evEmoji ${q.state}">${q.state === "done" ? icon("check", 18) : icon("close", 18)}</span><div><b>${ctx.esc(q.title)}</b><small>${q.state === "done" ? `+${ctx.kr(q.reward)}` : "missed"}</small></div></div>`).join("");
+  return `<div class="growCard"><div class="chartTitle">${icon("bank", 16)} The council <span>trust ${Math.round(trust)}%</span></div>
+    <div class="evBar trust"><i style="width:${trust}%"></i><span>Weekly grant ×${(0.5 + trust / 100).toFixed(2)}</span></div>
+    ${rows || '<p class="tip-note">No requests right now. Once you have a line running, the council will start asking for things.</p>'}</div>`;
+}
+
+/** How the city grows: open districts and what opens next. */
+function growthHtml() {
+  const g = G.growthStatus(ctx.st);
+  const rows = g.next.slice(0, 4).map((n) => {
+    const f = Math.min(1, n.have / G.OPEN_AT);
+    return `<div class="growRow"><div class="growHead"><b>${ctx.esc(DISTRICTS[n.d].name)}</b><span>cover ${Math.round(G.OPEN_AT * 100)}% of ${ctx.esc(DISTRICTS[n.via].name)}</span></div>
+      <div class="evBar"><i style="width:${f * 100}%"></i><span>${Math.round(n.have * 100)}% / ${Math.round(G.OPEN_AT * 100)}%</span></div></div>`;
+  }).join("");
+  return `<div class="growCard"><div class="chartTitle">Your ${ctx.esc(G.CITY.name)} <span>${g.open} of ${g.total} districts</span></div>
+    ${rows || '<p class="tip-note">The whole city is on the map. Lagom!</p>'}
+    ${rows ? '<div class="tip-note">Stations on a line cover the area around them. Cover enough of a district and its neighbours join the map, across the water too.</div>' : ""}</div>`;
+}
+
+function goalsHtml() {
+  if (ctx.st.mode === "challenge") {
+    const s = Modes.challengeStatus(ctx.st);
+    return `<div class="growCard"><div class="chartTitle">${s.challenge.emoji} ${ctx.esc(s.challenge.title)} <span>challenge</span></div><p class="tip-note">${ctx.esc(s.challenge.text)}</p>
+      <ol class="starReq big">${s.challenge.stars.map((t, k) => `<li class="${k < s.stars ? "got" : ""}">${"★".repeat(k + 1)} ${ctx.esc(t)}</li>`).join("")}</ol>
+      <div class="evBar"><i style="width:${s.progress * 100}%"></i><span>${ctx.esc(s.label)}</span></div></div>`;
+  }
+  if (ctx.st.mode === "free") return `<div class="growCard"><div class="chartTitle">${icon("track", 16)} Free build <span>no goals, no council</span></div><p class="tip-note">All of ${ctx.esc(G.CITY.name)} is open. Build whatever you like. The Stats tab and the problems view (P) still help you tune it.</p></div>`;
+  if (ctx.st.mode === "week") return growthHtml() + `<div class="tip-note">City of the day: no goals, just the score at the end of Sunday. Happy riders count most.</div>`;
+  let nextShown = false;
+  return ctx.longGoalsHtml() + eraHtml() + requestsHtml() + growthHtml() + G.GOALS.map((g) => {
+    const done = ctx.st.goals.find((q) => q.id === g.id)?.done;
+    const next = !done && !nextShown;
+    if (next) nextShown = true;
+    const reward = g.win ? "You win the game!" : `+${ctx.kr(g.reward)}${g.unlock === "train" && ctx.st.mode !== "career" ? " · unlocks metros and trains" : ""}`;
+    return `<div class="goal${done ? " done" : ""}${next ? " next" : ""}"><span class="check">${done ? "✓" : ""}</span><strong>${ctx.esc(g.title)}</strong><p>${ctx.esc(g.text)}</p><span class="reward">${reward}</span></div>`;
+  }).join("");
+}
+
+/** Rough service numbers for a line: how often a vehicle comes and how full they are. */
+function lineStats(l) {
+  const vs = ctx.st.vehicles.filter((v) => v.line === l.id && !v.depot);
+  if (!vs.length || !l.length) return null;
+  const spec = G.VEHICLES[vs[0].type];
+  const run = (l.loop ? l.length : l.length * 2) / (spec.speed * 0.8) + (l.loop ? l.stops.length : l.stops.length * 2) * 2;
+  const every = (run / vs.length) * (60 / ctx.GAME_HOUR); // game minutes between vehicles
+  const load = vs.reduce((a, v) => a + v.load.length, 0) / vs.reduce((a, v) => a + G.VEHICLES[v.type].cap, 0);
+  return { every, load };
+}
+
+function linesHtml() {
+  const parts = [];
+  if (ctx.tool === "line") {
+    const names = ctx.lineDraft.map((id) => ctx.esc(G.stationById(ctx.st, id)?.name)).join(" → ");
+    parts.push(`<div class="pending"><b>New line</b><span>${names || "Click stations on the map, in order."}</span>
+      <div class="row"><button class="btn dark" data-act="create" ${ctx.lineDraft.length < 2 ? "disabled" : ""}>Create line</button>${ctx.lineDraft.length >= 3 ? `<button class="btn ghost" data-act="loop">Make it a loop</button>` : ""}<button class="btn ghost" data-act="cancel">Cancel</button></div></div>`);
+  }
+  if (!ctx.st.lines.length && ctx.tool !== "line") {
+    parts.push(`<div class="empty">No lines yet. Build track, add two stations, then use the <b>Line</b> tool (5).</div>`);
+  }
+  for (const l of ctx.st.lines) {
+    const vs = ctx.st.vehicles.filter((v) => v.line === l.id);
+    const isEditing = ctx.tool === "edit" && ctx.editing === l.id;
+    const stops = l.stations.map((id) => G.stationById(ctx.st, id));
+    const name = (s) => `${ctx.esc(s?.name ?? "?")}${s && G.platformsOf(ctx.st, G.groupOf(ctx.st, s.id)).length > 1 ? ` <small>(${s.platform})</small>` : ""}`;
+    const stopsHtml = isEditing
+      ? `<div class="stopList">${stops.map((s, k) => `<span class="stopChip">${name(s)}<button data-act="dropStop" data-station="${s?.id}" title="Remove from line">✕</button></span>${k < stops.length - 1 ? '<span class="arrow">→</span>' : ""}`).join("")}</div>`
+      : `<div class="lineStops">${stops.map(name).join(l.loop ? " ↻ " : " ⇄ ")}</div>`;
+    const ls = lineStats(l);
+    const need = G.fleetNeeded(ctx.st, l);
+    const nat = G.natural(ctx.st, l);
+    const timetable = l.path ? `<div class="ttRow"><label>${icon("clock", 16)} <select data-headway="${l.id}" aria-label="Timetable for line ${l.number}">
+        <option value="0"${!l.headway ? " selected" : ""}>${nat ? `As they come (~${Math.max(1, Math.round(nat))} min)` : "As they come"}</option>
+        ${G.HEADWAYS.map((h) => `<option value="${h}"${l.headway === h ? " selected" : ""}>Every ${h} min</option>`).join("")}
+      </select></label>
+      ${need != null ? `<span class="${need !== vs.length ? "warn" : "ok"}">needs ${need} · has ${vs.length}</span>${need !== vs.length ? `<button class="btn" data-act="matchFleet" data-line="${l.id}">Match fleet</button>` : ""}` : ""}</div>` : "";
+    const meta = ls ? `<div class="lineMeta"><span>${icon("clock", 14)} every ~${Math.max(1, Math.round(ls.every))} min</span><span class="${ls.load > 0.85 ? "warn" : ""}">${icon("people", 14)} ${Math.round(ls.load * 100)}% full${ls.load > 0.85 ? " · add a vehicle?" : ""}</span></div>` : "";
+    parts.push(`<div class="lineCard${isEditing ? " editing" : ""}">
+      <div class="lineHead"><span class="chip" style="background:${l.color}">${l.number}</span><strong class="rename" data-act="renameLine" data-line="${l.id}" title="Click to rename">${l.name ? ctx.esc(l.name) : `${l.hours === "night" ? "Night " : ""}${l.ferry ? "Ferry" : l.bus ? "Bus" : l.loop ? "Loop" : "Line"} ${l.number}`}</strong>
+        ${isEditing ? `<button class="btn dark" data-act="doneEdit">Done</button>` : `<button class="btn ghost" data-act="edit" data-line="${l.id}">Edit</button>`}
+        <button class="btn danger" data-act="del" data-line="${l.id}" title="Delete line (half of the vehicles' price back)">✕</button></div>
+      ${stopsHtml}
+      ${isEditing ? `<div class="row"><button class="btn ghost" data-act="toggleLoop" ${l.stations.length < 3 ? "disabled" : ""}>${l.loop ? "Make it end-to-end" : "Make it a loop"}</button><button class="btn ghost" data-act="reverse">Reverse order</button></div><div class="lineStops">Click stations on the map to add or remove them.</div>` : ""}
+      ${l.broken ? `<div class="broken">${icon("alert", 15)} Track is missing between these stations</div>` : ""}
+      ${meta}
+      ${timetable}
+      <div class="vehicles">${vs.map((v) => {
+        const m = MODEL[v.type] ?? MODEL.tram;
+        const cond = Math.round((v.cond ?? 1) * 100);
+        const state = v.broken > 0 ? "broken" : cond < 50 ? "worn" : cond < 75 ? "used" : "";
+        return `<button class="veh ${state}" data-act="sell" data-veh="${v.id}" title="${ctx.esc(m.name)} (${ctx.esc(m.city)}): ${v.broken > 0 ? "BROKEN DOWN" : v.depot ? "waiting in the depot" : `${v.load.length}/${m.cap} aboard`} · condition ${cond}%. Click to sell for ${ctx.kr(m.cost / 2)}."><span class="sw" style="background:${m.colors.body};border-color:${m.colors.stripe}"></span>${ctx.esc(m.short ?? m.name.split(" ")[0])}<small>${v.broken > 0 ? "💥" : v.depot ? "depot" : `${v.load.length}/${m.cap}`}</small><i class="cond" style="width:${cond}%"></i></button>`;
+      }).join("") || `<span class="lineStops">No vehicles yet</span>`}</div>
+      <div class="row">
+        <button class="btn" data-act="shop" data-line="${l.id}" ${l.broken ? "disabled" : ""}>${icon("cart", 16)} Buy vehicle</button>
+        ${vs.length ? (() => { const last = MODEL[vs[vs.length - 1].type] ?? MODEL.tram; return `<button class="btn ghost" data-act="buy" data-type="${last.id}" data-line="${l.id}" ${l.broken || ctx.st.money < last.cost ? "disabled" : ""}>+1 ${ctx.esc(last.short ?? last.name.split(" ")[0])}<small>${ctx.kr(last.cost)}</small></button>`; })() : ""}
+        ${(() => { const noDepot = ctx.st.depots && !G.depotsFor(ctx.st, l).length; return `<button class="btn ghost svc${l.service === false || noDepot ? " off" : ""}" data-act="service" data-line="${l.id}" title="Night service: worn vehicles are fixed at 02:00 in a depot connected to the line, for ${Math.round(G.SERVICE_COST * 100)}% of their price. Off saves money, but worn vehicles break down.">${icon("wrench", 16)} ${noDepot ? "No depot" : l.service === false ? "Off" : "On"}</button>`; })()}
+        <button class="btn ghost hrs ${l.hours ?? "all"}" data-act="hours" data-line="${l.id}" title="Service hours: all day, day only (vehicles rest 01:00–05:00 and cost nothing to run), or night only (a night bus, 23:00–05:00)">${icon(l.hours === "night" ? "moon" : "clock", 16)} ${l.hours === "night" ? "Night only" : l.hours === "day" ? "Day only" : "All day"}</button>
+        <button class="btn ghost prio${l.priority ? " on" : ""}" data-act="priority" data-line="${l.id}" title="Priority at junctions: other lines give way to this one" aria-label="Priority at junctions">${icon("star", 16)}${l.priority ? " Priority" : ""}</button>
+        <button class="btn ghost" data-act="focusLine" data-line="${l.id}" title="Show on the map" aria-label="Show on the map">${icon("search", 16)}</button>
+      </div></div>`);
+  }
+  return parts.join("");
+}
+
+function infoHtml() {
+  const s = ctx.selected && G.headOf(ctx.st, ctx.selected);
+  if (!s) return `<div class="empty">Pick the <b>Look</b> tool and click a station to see who's waiting and to upgrade it.</div>`;
+  const lvl = G.stationLevel(s);
+  const tier = s.tier ?? 0;
+  const next = G.STATION_LEVELS[tier + 1];
+  const platforms = G.platformsOf(ctx.st, s.id);
+  const angry = s.waiting.filter((p) => ctx.st.t - p.t0 > lvl.patience * 0.65).length;
+  const purposes = { work: 0, home: 0, fun: 0 };
+  for (const p of s.waiting) purposes[p.purpose ?? "fun"]++;
+  const lineChips = (pid) => ctx.st.lines.filter((l) => l.stations.includes(pid)).map((l) => `<span class="chip" style="background:${l.color}">${l.number}</span>`).join("") || `<span class="lineStops">no lines</span>`;
+  return `<h3 class="sectionTitle"><span class="rename" data-act="renameStation" data-station="${s.id}" title="Click to rename">${ctx.esc(s.name)}</span>${s.under ? ` <span class="tBadge" title="Underground">T</span>` : ""} <span class="tierBadge t${tier}">${lvl.name}</span></h3>
+    <div class="kv">
+      <span>District</span><b>${ctx.esc(DISTRICTS[s.d]?.name ?? "")}</b>
+      <span>Waiting now</span><b>${s.waiting.length} / ${lvl.cap}${angry ? ` · ${angry} grumpy` : ""}</b>
+      <span>Heading to</span><b class="purposes"><span title="To work">${icon("briefcase", 15)} ${purposes.work}</span><span title="Home">${icon("home", 15)} ${purposes.home}</span><span title="Days out">${icon("ferris", 15)} ${purposes.fun}</span></b>
+      <span>People nearby</span><b>${s.res}</b>
+      <span>Jobs and sights nearby</span><b>${s.jobs}</b>
+      <span>Passengers dropped off</span><b>${s.served}</b>
+    </div>
+    ${next ? `<div class="upgrade"><b>Upgrade to ${next.name}</b><ul>${next.perks.map((p) => `<li>${ctx.esc(p)}</li>`).join("")}</ul>
+      <button class="btn dark" data-act="upgrade" data-station="${s.id}" ${ctx.st.money < next.cost ? "disabled" : ""}>Upgrade · ${ctx.kr(next.cost)}</button></div>`
+      : `<div class="tip-note">${icon("star", 14)} ${ctx.esc(s.name)} is a fully upgraded hub.</div>`}
+    ${s.airport ? `<div class="tip-note">${icon("bolt", 14)} ${ctx.esc(s.name)}: flights land and take off here. Connect it with a line so travellers can reach town.</div>`
+      : ctx.st.central === s.id ? `<div class="centralBadge">${icon("star", 15)} Centralen: intercity trains arrive here</div>`
+      : (ctx.st.mode === "career" || ctx.st.mode === "free") ? `<div class="upgrade"><b>Make this your Centralen</b><ul><li>Intercity trains to other cities arrive and leave here</li><li>Pick a well-connected station: travellers ride your lines into town</li></ul><button class="btn" data-act="central" data-station="${s.id}" ${ctx.st.money < G.CENTRAL_COST ? "disabled" : ""}>${ctx.st.central ? "Move Centralen here" : "Make it Centralen"} · ${ctx.kr(G.CENTRAL_COST)}</button></div>` : ""}
+    <div class="chartTitle">Platforms <span>${platforms.length}</span></div>
+    <div class="platforms">${platforms.map((p) => `<div class="platform"><b>Platform ${p.platform ?? 1}</b>${lineChips(p.id)}</div>`).join("")}</div>
+    <div class="tip-note">Busy station? Build a second track alongside and put a station on it right beside this one. It becomes another platform, so lines stop queueing behind each other.</div>
+    <div class="row"><button class="btn ghost" data-act="focusStation" data-station="${s.id}">${icon("search", 16)} Show</button><button class="btn danger" data-act="demolish" data-station="${s.id}">Bulldoze station</button></div>`;
+}
+
+function statsHtml() {
+  const hours = (ctx.st.hourly ?? []).slice(-24);
+  const maxR = Math.max(1, ...hours.map((h) => h.riders));
+  const maxE = Math.max(1, ...hours.map((h) => h.earned));
+  const now = G.clock(ctx.st);
+  const bar = (h, v, max) => {
+    const weekend = (h.day - 1) % 7 >= 5;
+    const rush = G.phaseOf(h.hour + 0.5, weekend).rush;
+    return `<i class="${rush ? "rush" : ""}${h === hours[hours.length - 1] ? " now" : ""}" style="height:${Math.max(3, (v / max) * 100)}%" title="${G.WEEKDAYS[(h.day - 1) % 7].slice(0, 3)} ${String(h.hour).padStart(2, "0")}:00 · ${v.toLocaleString("sv-SE")}"></i>`;
+  };
+  const today = hours.filter((h) => h.day === now.day);
+  const sum = (arr, k) => arr.reduce((a, h) => a + h[k], 0);
+  const running = ctx.st.vehicles.reduce((a, v) => a + G.VEHICLES[v.type].run, 0) * ctx.GAME_HOUR;
+  const lastHour = hours.length > 1 ? hours[hours.length - 2] : null;
+  return `<div class="kv">
+      <span>Riders today</span><b>${sum(today, "riders").toLocaleString("sv-SE")}</b>
+      <span>Fares today</span><b>${ctx.kr(sum(today, "earned"))}</b>
+      <span>Fares last hour</span><b>${lastHour ? ctx.kr(lastHour.earned) : "—"}</b>
+      <span>Running costs</span><b>${ctx.kr(running)}/hour</b>
+      <span>Changes between lines</span><b>${(ctx.st.transfers ?? 0).toLocaleString("sv-SE")}</b>
+      <span>Gave up waiting</span><b>${ctx.st.gaveUp.toLocaleString("sv-SE")}</b>
+      <span>Network</span><b>${ctx.st.lines.length} lines · ${ctx.st.vehicles.length} vehicles · ${new Set(ctx.st.stations.map((s) => s.group ?? s.id)).size} stations</b>
+    </div>
+    <div class="chartTitle">Riders per hour <span>last 24 h</span></div>
+    <div class="bars">${hours.map((h) => bar(h, h.riders, maxR)).join("") || '<span class="lineStops">Run a line for a while to see the pattern.</span>'}</div>
+    <div class="chartTitle">Fares per hour <span>last 24 h</span></div>
+    <div class="bars">${hours.map((h) => bar(h, h.earned, maxE)).join("")}</div>
+    <div class="tip-note">Weekdays peak around 08:00 and 17:00. Weekends are calmer mornings and busy afternoons to the parks, the old town and the sights. Running costs keep ticking at night, so don't over-buy.</div>`;
+}
+
+// ---------------------------------------------------------------- city: ticket prices and events
+const pct = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(Math.round(v * 100))}%`;
+const whenOf = (t) => { const c = G.timeOf({ t }); return `${G.WEEKDAYS[c.weekday].slice(0, 3)} ${String(Math.floor(c.hour)).padStart(2, "0")}:00`; };
+const hoursText = (s) => { const h = s / ctx.GAME_HOUR; return h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h >= 36 ? `${Math.round(h / 24)} days` : `${Math.round(h)} h`; };
+/** Is any running line stopping in this district? */
+const servedDistrict = (d) => ctx.st.lines.some((l) => !l.broken && ctx.st.vehicles.some((v) => v.line === l.id) && l.stations.some((id) => G.stationById(ctx.st, id)?.d === d));
+
+/** What the current prices do over a whole day, compared with standard fares. */
+function priceForecast(p) {
+  const c = G.clock(ctx.st);
+  let ride = 0, rev = 0, base = 0;
+  for (let h = 0; h < 24; h += 0.5) {
+    const d = G.demandAt(h, c.weekend).total;
+    const e = G.priceEffect(p, h, c.weekend);
+    ride += d * e.demandMult;
+    rev += d * e.demandMult * e.fareMult;
+    base += d;
+  }
+  return { riders: ride / base - 1, income: rev / base - 1, now: G.priceEffect(p, c.hour, c.weekend) };
+}
+
+function eventCard(e) {
+  const type = G.EVENT_TYPES.find((t) => t.id === e.type);
+  const dname = e.district ? DISTRICTS[e.district]?.name : null;
+  const live = e.started && !e.done;
+  const going = live && ctx.st.t < e.end;
+  let status, body = "";
+  if (e.done) status = e.success ? (e.reward ? `<span class="ok">✓ Bonus ${ctx.kr(e.reward)}</span>` : `<span class="ok">✓ Over</span>`) : `<span class="bad">✗ ${e.served}/${e.target} fans made it</span>`;
+  else if (going) status = `<span class="liveTag">LIVE</span> ends in ${hoursText(e.end - ctx.st.t)}`;
+  else if (live) status = `Fans heading home`;
+  else status = `${whenOf(e.start)} · in ${hoursText(e.start - ctx.st.t)}`;
+  if (e.slow) body = `<p>Vehicles run ${Math.round((1 - e.slow) * 100)}% slower. More people leave the car at home (+${Math.round((e.demand - 1) * 100)}% riders).</p>`;
+  else {
+    const f = Math.min(1, e.served / e.target);
+    body = `<p>Bring <b>${e.target}</b> fans to ${ctx.esc(dname)} stations${e.reward ? ` for a <b>${ctx.kr(e.reward)}</b> city bonus` : ""}. Everyone takes the tram home afterwards too.</p>
+      ${e.started || e.done ? `<div class="evBar"><i style="width:${f * 100}%"></i><span>${e.served} / ${e.target} fans</span></div>` : ""}
+      ${!e.done && !servedDistrict(e.district) ? `<div class="broken">${icon("alert", 15)} No running line reaches ${ctx.esc(dname)} yet</div>` : ""}`;
+  }
+  return `<div class="evCard${going ? " live" : ""}${e.done ? " past" : ""}">
+    <div class="evHead"><span class="evEmoji">${e.emoji}</span><strong>${ctx.esc(e.title)}</strong>${type?.venue && !e.done ? `<button class="btn ghost" data-act="focusEvent" data-event="${e.uid}" title="Show on the map" aria-label="Show on the map">${icon("search", 16)}</button>` : ""}</div>
+    <div class="evWhen">${status}</div>${e.done ? "" : body}</div>`;
+}
+
+// ---------------------------------------------------------------- your Sweden: links to other cities
+const cityKey = (id) => `${ctx.keyFor("career")}.city.${id}`;
+const hasOffice = (id) => id === ctx.st.city || (() => { try { return !!localStorage.getItem(cityKey(id)); } catch { return false; } })();
+/** A tiny map of Sweden with the three cities and your links. */
+function swedenSvg() {
+  const here = G.CITY;
+  const dots = G.CITY_LIST.map((c) => `<g class="rc${c.id === here.id ? " here" : hasOffice(c.id) ? " office" : ""}"><circle cx="${c.region.x}" cy="${c.region.y}" r="${c.id === here.id ? 3.4 : 2.6}"/><text x="${c.region.x + (c.region.x > 50 ? -4 : 4)}" y="${c.region.y + 1.2}" text-anchor="${c.region.x > 50 ? "end" : "start"}">${ctx.esc(c.name)}</text></g>`).join("");
+  const lines = (ctx.st.links ?? []).map((l) => { const b = G.CITIES[l.to].region; return `<line class="rl ${l.mode}" x1="${here.region.x}" y1="${here.region.y}" x2="${b.x}" y2="${b.y}"/>`; }).join("");
+  return `<svg class="sweden" viewBox="0 0 100 100" aria-label="Map of your cities"><path class="land" d="M62 2 L74 4 L80 14 L76 26 L82 34 L80 44 L74 52 L66 56 L58 64 L50 72 L44 82 L42 92 L36 98 L30 96 L28 88 L22 78 L20 68 L26 60 L34 52 L40 40 L46 28 L52 16 Z"/>${lines}${dots}</svg>`;
+}
+function regionHtml() {
+  if (ctx.st.mode !== "career" && ctx.st.mode !== "free") return "";
+  const central = G.terminalOf(ctx.st, "rail"), airport = G.terminalOf(ctx.st, "air");
+  const apCheck = G.canBuildAirport(ctx.st);
+  const rows = G.CITY_LIST.filter((c) => c.id !== G.CITY.id).map((c) => {
+    const km = G.CITY_KM[G.CITY.id]?.[c.id] ?? 0;
+    const modeRow = (mode) => {
+      const m = G.LINK_MODES[mode];
+      const l = (ctx.st.links ?? []).find((q) => q.to === c.id && q.mode === mode);
+      if (l) return `<div class="linkRow"><span>${icon(mode === "air" ? "bolt" : "tram", 15)} ${m.name}</span><span class="svc"><button class="knob small" data-act="svc" data-link="${l.id}" data-d="-1" aria-label="One fewer">−</button><b>${l.services} ${m.unit}${l.services === 1 ? "" : "s"}</b><button class="knob small" data-act="svc" data-link="${l.id}" data-d="1" aria-label="One more">+</button></span><small>${(l.carried ?? 0).toLocaleString("sv-SE")} travellers</small></div>`;
+      const chk = G.canOpenLink(ctx.st, c.id, mode);
+      return `<div class="linkRow"><span>${icon(mode === "air" ? "bolt" : "tram", 15)} ${m.name}</span><button class="btn ${chk.ok ? "" : "ghost"}" data-act="openLink" data-to="${c.id}" data-mode="${mode}" ${chk.ok ? "" : "disabled"} title="${ctx.esc(chk.reason ?? "")}">Open · ${ctx.kr(G.linkCost(ctx.st, c.id, mode) + m.service)}</button>${chk.ok ? "" : `<small>${ctx.esc(chk.reason)}</small>`}</div>`;
+    };
+    const linked = (ctx.st.links ?? []).some((q) => q.to === c.id);
+    const office = ctx.st.mode === "career" && linked ? `<button class="btn dark" data-act="visit" data-city="${c.id}">${hasOffice(c.id) ? `Go to ${ctx.esc(c.name)}` : `Open operations in ${ctx.esc(c.name)}`}</button>` : "";
+    return `<div class="cityRow"><div class="cityRowHead"><b>${ctx.esc(c.name)}</b><small>${km} km</small>${office}</div>${modeRow("rail")}${modeRow("air")}</div>`;
+  }).join("");
+  return `<div class="chartTitle">Your Sweden <span>intercity</span></div>
+    <div class="regionBox">${swedenSvg()}
+      <div class="terminals">
+        <div>${icon("star", 15)} Centralen: <b>${central ? ctx.esc(central.name) : "not chosen"}</b>${central ? "" : " <small>(pick a station in the Station tab)</small>"}</div>
+        <div>${icon("bolt", 15)} Airport: ${airport ? `<b>${ctx.esc(airport.name)}</b>` : `<button class="btn ${apCheck.ok ? "" : "ghost"}" data-act="airport" ${apCheck.ok ? "" : "disabled"} title="${ctx.esc(apCheck.reason ?? "")}">Build ${ctx.esc(G.CITY.airport?.name ?? "airport")} · ${ctx.kr(G.AIRPORT_COST)}</button>${apCheck.ok ? "" : ` <small>${ctx.esc(apCheck.reason)}</small>`}`}</div>
+        ${ctx.st.intercityEarned ? `<div>${icon("coin", 15)} Intercity fares so far: <b>${ctx.kr(ctx.st.intercityEarned)}</b></div>` : ""}
+      </div>
+    </div>
+    ${rows}`;
+}
+/** Switch to (or open) another city in this career. The bank moves with you. */
+function visitCity(id) {
+  if (ctx.st.mode !== "career" || id === ctx.st.city) return;
+  const bank = ctx.st.money, from = ctx.st.city, era = ctx.st.era, trust = ctx.st.trust;
+  const mirror = (ctx.st.links ?? []).filter((l) => l.to === id).map((l, k) => ({ id: k + 1, to: from, mode: l.mode, services: l.services, carried: 0, opened: 0 }));
+  try { localStorage.setItem(cityKey(from), G.serialize(ctx.st)); } catch {}
+  let next = null, fresh = false;
+  try { const raw = localStorage.getItem(cityKey(id)); if (raw) { next = G.deserialize(raw); localStorage.removeItem(cityKey(id)); } } catch {}
+  if (!next) {
+    next = Modes.startMode("career", { city: id });
+    next.era = era; next.trust = trust; next.links = mirror; next.nextLink = mirror.length;
+    fresh = true;
+  }
+  next.money = bank;
+  ctx.startGame(next, true);
+  ctx.save();
+  ctx.toast("🧳", fresh ? `Welcome to ${G.CITY.name}!` : `Back in ${G.CITY.name}`, fresh ? `A new office, three districts to start. Your bank came with you: ${ctx.kr(bank)}.` : `Bank: ${ctx.kr(bank)}`);
+  if (fresh) ctx.news(`The company opens an office in ${G.CITY.name}. Locals wonder what all the fuss is about.`);
+}
+
+/** How people get around: the share of trips possible without a car, and the trips that still need one. */
+let trafficView = false;
+function toggleTrafficView(on = !trafficView) {
+  trafficView = on;
+  ctx.R.setTrafficView(on);
+  play("click");
+  ctx.flashHint(on ? "Traffic on the map: amber streets are busy, red ones jammed. Press T again to hide it." : "Traffic view off.");
+  renderPanel();
+}
+function tripsHtml() {
+  const t = ctx.st.tripStats;
+  if (!t) return "";
+  const seg = (k, cls, label) => (t[k] > 0.005 ? `<span class="${cls}" style="flex:${t[k]}" title="${label}: ${Math.round(t[k] * 100)}%"></span>` : "");
+  const served = (d) => ctx.st.stations.some((q) => q.d === d);
+  const why = (q) => q.changes == null ? (!served(q.a) ? `no stop in ${ctx.esc(q.from)}` : !served(q.b) ? `no stop in ${ctx.esc(q.to)}` : "not connected")
+    : q.changes > 0 ? `${q.changes} change${q.changes > 1 ? "s" : ""}, few stops nearby` : "too few stops nearby";
+  const list = G.carTrips(ctx.st, 5);
+  const era = ctx.st.mode === "career" ? ctx.st.era ?? 1 : 4;
+  const drive = era === 1 ? "go by horse and cart" : "drive";
+  return `<div class="tripsBox">
+      <div class="chartTitle">Getting around <span>${t.trips.toLocaleString("sv-SE")} trips a day</span></div>
+      <button class="btn ${trafficView ? "dark" : "ghost"} trafficBtn" data-act="trafficView" type="button">${trafficView ? "Hide traffic" : "Show traffic on the map"} <kbd>T</kbd></button>
+      <div class="carFree"><b>${Math.round(t.carFree * 100)}%</b><span>of trips possible without a car<small>walking, cycling, or on your network (short walks between stops count)</small></span></div>
+      <div class="tripBar">${seg("walk", "walk", "Walk")}${seg("bike", "bike", "Bike")}${seg("transit", "ride", "Your network")}${seg("car", "car", era === 1 ? "Horse and cart" : "Car")}${seg("stranded", "stuck", "Can't make the trip")}</div>
+      <div class="exhaust">${t.horses ? "No exhaust yet: the wagons are pulled by horses." : `Exhaust from cars and lorries: <b>${(t.co2 ?? 0).toFixed(1)} t CO₂</b> a day`}</div>
+      <div class="modeKey"><span class="walk">Walk</span><span class="bike">Bike</span><span class="ride">Your network</span><span class="car">${era === 1 ? "Horse and cart" : "Car"}</span><span class="stuck">Can't go</span></div>
+      ${list.length ? `<div class="chartTitle">Trips that still need a car <span>connect these next</span></div>
+      ${list.map((q) => `<div class="tripRow"><div><b>${ctx.esc(q.from)} → ${ctx.esc(q.to)}</b><small>${q.need.toLocaleString("sv-SE")} a day ${drive} or stay home · ${why(q)}</small></div><button class="btn ghost" data-act="showTrip" data-a="${q.a}" data-b="${q.b}" type="button">Show</button></div>`).join("")}` : `<div class="empty">Every trip in the city can be made without a car. Lagom perfect.</div>`}
+    </div>`;
+}
+/** The city's people: who can make their trip without a car, and who can't yet. */
+const MODE_ICON = { walk: "🚶", bike: "🚲", ride: "🚋", car: "🚗", stuck: "🏠" };
+function peopleHtml() {
+  const list = ctx.st.residents ?? [];
+  if (!list.length) return "";
+  const order = { stuck: 0, car: 1, bike: 2, ride: 3, walk: 4 };
+  const era = ctx.st.mode === "career" ? ctx.st.era ?? 1 : 4;
+  const free = list.filter((p) => ["walk", "ride", "bike"].includes(p.mode)).length;
+  const helpable = (p) => (p.mode === "car" || p.mode === "stuck" ? 2 - (p.near ?? 0) : 3);
+  const rows = [...list].sort((a, b) => helpable(a) - helpable(b) || (order[a.mode] ?? 5) - (order[b.mode] ?? 5) || (b.switched ?? 0) - (a.switched ?? 0)).slice(0, peopleOpen ? list.length : 6).map((p) => {
+    const icon = p.mode === "car" && era === 1 ? "🐴" : MODE_ICON[p.mode] ?? "🙂";
+    const mins = p.minutes ? ` · ${p.minutes} min` : "";
+    return `<div class="personRow ${p.mode}"><span class="pIcon" aria-hidden="true">${icon}</span><div><b>${ctx.esc(p.name)} <small>from ${ctx.esc(DISTRICTS[p.a]?.name ?? "")}</small></b><small>${ctx.esc(p.text)}${mins}${p.why && (p.mode === "car" || p.mode === "stuck") ? ` · ${ctx.esc(p.why)}` : ""}</small></div><button class="btn ghost" data-act="showPerson" data-person="${p.id}" type="button" aria-label="Show ${ctx.esc(p.name)}'s trip">Show</button></div>`;
+  }).join("");
+  return `<div class="tripsBox">
+      <div class="chartTitle">The people <span>${free} of ${list.length} get there without a car</span></div>
+      ${rows}
+      ${list.length > 6 ? `<button class="linkBtn" data-act="morePeople" type="button">${peopleOpen ? "Show fewer" : `Show all ${list.length}`}</button>` : ""}
+    </div>`;
+}
+let peopleOpen = false;
+function cityHtml() {
+  const p = { ...G.DEFAULT_PRICING, ...(ctx.st.pricing ?? {}) };
+  const fc = priceForecast(p);
+  const ticket = Math.round(36 * fc.now.fareMult);
+  const evs = ctx.st.happenings ?? [];
+  const active = evs.filter((e) => e.started && !e.done);
+  const coming = evs.filter((e) => !e.started).sort((a, b) => a.start - b.start);
+  const past = evs.filter((e) => e.done).reverse();
+  return `${tripsHtml()}${peopleHtml()}${regionHtml()}<div class="priceBox">
+      <div class="chartTitle">Ticket prices <span>typical ride now ${ctx.kr(ticket)}</span></div>
+      <label class="slider"><span>Base fare</span><input type="range" min="50" max="200" step="5" value="${Math.round(p.fare * 100)}" data-price="fare"><b>${Math.round(p.fare * 100)}%</b></label>
+      <label class="slider"><span>Rush-hour extra</span><input type="range" min="0" max="60" step="5" value="${Math.round(p.peak * 100)}" data-price="peak"><b>+${Math.round(p.peak * 100)}%</b></label>
+      <label class="toggle"><input type="checkbox" data-price="night" ${p.night ? "checked" : ""}><span>Cheap night tickets <small>−40% after 22:00, more night owls</small></span></label>
+      <div class="forecast"><div><small>Riders per day</small><b class="${fc.riders < -0.02 ? "down" : fc.riders > 0.02 ? "up" : ""}">${pct(fc.riders)}</b></div><div><small>Fare income per day</small><b class="${fc.income < -0.02 ? "down" : fc.income > 0.02 ? "up" : ""}">${pct(fc.income)}</b></div></div>
+      <div class="tip-note">Compared with standard fares, on an uncrowded network. Raise prices when trams are packed and people give up. Lower them to fill empty seats and reach goals faster.${p.fare !== 1 || p.peak || p.night ? ` <button class="linkBtn" data-act="resetPrices">Back to standard</button>` : ""}</div>
+    </div>
+    <div class="chartTitle">City events <span>the paper announces them each morning</span></div>
+    ${active.map(eventCard).join("")}${coming.map(eventCard).join("")}
+    ${!active.length && !coming.length ? `<div class="empty">Nothing on yet. Concerts, derbies, markets and festivals get booked in districts your lines reach. Watch the morning paper.</div>` : ""}
+    ${past.length ? `<div class="chartTitle">Earlier <span></span></div>${past.map(eventCard).join("")}` : ""}`;
+}
+
+ctx.$("tabBody").addEventListener("input", (e) => {
+  const el = e.target.closest("[data-price]");
+  if (!el || !ctx.st) return;
+  const k = el.dataset.price;
+  G.setPricing(ctx.st, { [k]: k === "night" ? el.checked : Number(el.value) / 100 });
+  // update the readouts in place so the slider keeps its grip
+  const p = ctx.st.pricing, fc = priceForecast(p);
+  const row = el.closest(".slider");
+  if (row) row.querySelector("b").textContent = k === "fare" ? `${Math.round(p.fare * 100)}%` : `+${Math.round(p.peak * 100)}%`;
+  const box = ctx.$("tabBody").querySelector(".forecast");
+  if (box) {
+    const [r, i] = box.querySelectorAll("b");
+    r.textContent = pct(fc.riders); r.className = fc.riders < -0.02 ? "down" : fc.riders > 0.02 ? "up" : "";
+    i.textContent = pct(fc.income); i.className = fc.income < -0.02 ? "down" : fc.income > 0.02 ? "up" : "";
+  }
+  const t = ctx.$("tabBody").querySelector(".priceBox .chartTitle span");
+  if (t) t.textContent = `typical ride now ${ctx.kr(Math.round(36 * fc.now.fareMult))}`;
+});
+ctx.$("tabBody").addEventListener("change", (e) => {
+  if (e.target.closest("[data-price]")) { play("click"); ctx.save(); }
+  const tt = e.target.closest("[data-headway]");
+  if (tt) {
+    ctx.checkpoint("timetable");
+    const r = G.setHeadway(ctx.st, Number(tt.dataset.headway), Number(tt.value));
+    play("click");
+    ctx.flashHint(Number(tt.value) ? `Line timetable: every ${tt.value} min. That needs ${r.needed} vehicle${r.needed === 1 ? "" : "s"}. Vehicles wait at the ends to keep even gaps.` : "Timetable off: vehicles leave as soon as they're ready.");
+    renderPanel();
+  }
+});
+
+/** Emoji pins over event venues: what's coming, what's on. */
+const eventMarks = new Map();
+function syncEventMarkers() {
+  const venues = new Map(ctx.R.festVenues().map((v) => [v.uid, v]));
+  const show = (ctx.st.happenings ?? []).filter((e) => e.district && !e.done && e.start - ctx.st.t < 24 * ctx.GAME_HOUR);
+  const keep = new Set();
+  for (const e of show) {
+    const type = G.EVENT_TYPES.find((t) => t.id === e.type);
+    const v = venues.get(e.uid) ?? (type?.venue ? { x: type.venue[0], y: type.venue[1] } : null);
+    if (!v) continue;
+    keep.add(e.uid);
+    let el = eventMarks.get(e.uid);
+    if (!el) {
+      el = document.createElement("button");
+      el.className = "evMark";
+      el.type = "button";
+      el.addEventListener("click", () => setTab("city"));
+      ctx.$("labels").appendChild(el);
+      eventMarks.set(e.uid, el);
+    }
+    const p = ctx.R.project(v.x, v.y, 2.2);
+    if (!p.visible) { el.style.display = "none"; continue; }
+    el.style.display = "";
+    el.style.left = p.x + "px";
+    el.style.top = p.y + "px";
+    const going = e.started && ctx.st.t < e.end;
+    const text = going ? `${e.served}/${e.target}` : e.started ? "going home" : `in ${hoursText(e.start - ctx.st.t)}`;
+    const html = `<span class="em">${e.emoji}</span><span>${text}</span>`;
+    el.classList.toggle("live", going);
+    if (el._html !== html) { el.innerHTML = html; el._html = html; }
+  }
+  for (const q of (ctx.st.requests ?? []).filter((r) => r.state === "open" && r.kind === "place")) {
+    const uid = "r" + q.id;
+    keep.add(uid);
+    let el = eventMarks.get(uid);
+    if (!el) {
+      el = document.createElement("button");
+      el.className = "evMark req";
+      el.type = "button";
+      el.addEventListener("click", () => setTab("goals"));
+      ctx.$("labels").appendChild(el);
+      eventMarks.set(uid, el);
+    }
+    const p = ctx.R.project(q.x, q.y, 1.6);
+    if (!p.visible) { el.style.display = "none"; continue; }
+    el.style.display = "";
+    el.style.left = p.x + "px";
+    el.style.top = p.y + "px";
+    const html = `<span class="em">${q.emoji}</span><span>${hoursText(q.deadline - ctx.st.t)}</span>`;
+    if (el._html !== html) { el.innerHTML = html; el._html = html; }
+  }
+  for (const [uid, el] of eventMarks) if (!keep.has(uid)) { el.remove(); eventMarks.delete(uid); }
+  ctx.$("cityDot").hidden = !(ctx.st.happenings ?? []).some((e) => e.started && !e.done && ctx.st.t < e.end);
+}
+
+/** Rename in place: the name becomes a text field; Enter keeps it, Esc cancels. */
+function renameInPlace(el, current, apply) {
+  const input = document.createElement("input");
+  input.className = "renameInput";
+  input.value = current;
+  input.maxLength = 32;
+  el.replaceWith(input);
+  input.focus();
+  input.select();
+  let done = false;
+  const finish = (keep) => {
+    if (done) return; done = true;
+    const v = input.value.trim();
+    if (keep && v && v !== current) { ctx.checkpoint("rename"); apply(v); play("click"); ctx.syncLabels(true); }
+    renderPanel();
+  };
+  input.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") finish(true); if (e.key === "Escape") finish(false); });
+  input.addEventListener("blur", () => finish(true));
+}
+ctx.$("tabBody").addEventListener("click", (e) => {
+  const rn = e.target.closest(".rename[data-act]");
+  if (rn && ctx.st) {
+    if (rn.dataset.act === "renameLine") { const l = G.lineById(ctx.st, Number(rn.dataset.line)); if (l) renameInPlace(rn, l.name ?? `Line ${l.number}`, (v) => (l.name = v)); }
+    else { const s = G.headOf(ctx.st, Number(rn.dataset.station)); if (s) renameInPlace(rn, s.name, (v) => { for (const q of G.platformsOf(ctx.st, s.id)) q.name = v; }); }
+    return;
+  }
+}, true);
+ctx.$("tabBody").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-act]");
+  if (!b || !ctx.st) return;
+  const act = b.dataset.act;
+  if (act === "create") ctx.finishLine(false);
+  else if (act === "loop") ctx.finishLine(true);
+  else if (act === "cancel") { ctx.lineDraft = []; ctx.setTool("look"); }
+  else if (act === "edit") ctx.startEdit(Number(b.dataset.line));
+  else if (act === "doneEdit") ctx.setTool("look");
+  else if (act === "dropStop") ctx.toggleInLine(Number(b.dataset.station));
+  else if (act === "toggleLoop") { const l = G.lineById(ctx.st, ctx.editing); if (l) ctx.applyEdit(l.stations, !l.loop, "loop change"); }
+  else if (act === "reverse") { const l = G.lineById(ctx.st, ctx.editing); if (l) ctx.applyEdit([...l.stations].reverse(), l.loop, "reverse line"); }
+  else if (act === "buy") {
+    ctx.checkpoint("buy vehicle");
+    const res = G.buyVehicle(ctx.st, Number(b.dataset.line), b.dataset.type);
+    if (res.ok) play("buy"); else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(res.reason); }
+  } else if (act === "shop") ctx.shopCard(Number(b.dataset.line));
+  else if (act === "sell") { ctx.checkpoint("sell vehicle"); G.sellVehicle(ctx.st, Number(b.dataset.veh)); play("bulldoze"); }
+  else if (act === "del") { ctx.checkpoint("delete line"); G.deleteLine(ctx.st, Number(b.dataset.line)); if (ctx.editing === Number(b.dataset.line)) ctx.setTool("look"); play("bulldoze"); ctx.R.rebuildStations(); }
+  else if (act === "upgrade") {
+    ctx.checkpoint("station upgrade");
+    const res = G.upgradeStation(ctx.st, Number(b.dataset.station));
+    if (res.ok) { play("goal"); ctx.R.rebuildStations(); ctx.R.popStation(G.groupOf(ctx.st, Number(b.dataset.station))); ctx.toast(res.level.name === "Hub" ? "⭐" : "🏛️", `${G.headOf(ctx.st, Number(b.dataset.station)).name} is now a ${res.level.name}`, res.level.perks[0]); }
+    else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(res.reason); }
+  } else if (act === "focusStation") { const s = G.stationById(ctx.st, Number(b.dataset.station)); if (s) ctx.R.flyTo(s.x, s.y, 9); }
+  else if (act === "focusLine") {
+    const l = G.lineById(ctx.st, Number(b.dataset.line));
+    if (l?.path) {
+      const xs = l.path.map((p) => p[0]), ys = l.path.map((p) => p[1]);
+      const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+      ctx.R.flyTo((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, Math.max(10, span * 1.4));
+    }
+  } else if (act === "central") {
+    ctx.checkpoint("centralen");
+    const r = G.setCentral(ctx.st, Number(b.dataset.station));
+    if (r.ok) { play("goal"); ctx.R.rebuildStations(); ctx.toast("🚉", `${r.station.name} is your Centralen`, "Open intercity rail in the City tab"); } else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
+  } else if (act === "airport") {
+    ctx.checkpoint("airport");
+    const r = G.buildAirport(ctx.st);
+    if (r.ok) { play("goal"); ctx.R.rebuildTrack(); ctx.R.rebuildStations(); ctx.markBuildings(true); ctx.syncLabels(true); ctx.R.flyTo(G.CITY.airport.x + 3, G.CITY.airport.y, 14); ctx.toast("✈️", `${r.station.name} is open`, "Connect it with a line, then open flights"); } else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
+  } else if (act === "openLink") {
+    ctx.checkpoint("intercity");
+    const r = G.openLink(ctx.st, b.dataset.to, b.dataset.mode);
+    if (r.ok) { play("goal"); ctx.toast(b.dataset.mode === "air" ? "✈️" : "🚄", `${G.LINK_MODES[b.dataset.mode].name} to ${G.CITIES[b.dataset.to].name}`, "Travellers will start arriving at your terminal"); ctx.news(`New ${b.dataset.mode === "air" ? "flights" : "trains"} to ${G.CITIES[b.dataset.to].name}! The whole city wants a ticket.`); } else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
+  } else if (act === "svc") {
+    const r = G.setServices(ctx.st, Number(b.dataset.link), Number(b.dataset.d));
+    if (r.ok) play(Number(b.dataset.d) > 0 ? "buy" : "click"); else { play("error"); ctx.flashHint(r.reason); }
+  } else if (act === "visit") {
+    visitCity(b.dataset.city);
+    return;
+  } else if (act === "priority") {
+    const l = G.lineById(ctx.st, Number(b.dataset.line));
+    if (l) { l.priority = !l.priority; play("click"); ctx.flashHint(l.priority ? `Line ${l.number} has priority: other lines give way to it at junctions.` : `Line ${l.number} queues like everyone else at junctions.`); }
+  } else if (act === "matchFleet") {
+    ctx.checkpoint("match fleet");
+    const r = G.matchFleet(ctx.st, Number(b.dataset.line));
+    if (r.bought || r.sold) play(r.bought ? "buy" : "bulldoze");
+    ctx.flashHint(r.reason ? `Bought ${r.bought}, then: ${r.reason}` : r.bought ? `Bought ${r.bought} vehicle${r.bought === 1 ? "" : "s"} for the timetable.` : `Sold ${r.sold} spare vehicle${r.sold === 1 ? "" : "s"}.`);
+  } else if (act === "hours") {
+    const l = G.lineById(ctx.st, Number(b.dataset.line));
+    if (l) {
+      const next = { all: "day", day: "night", night: "all" }[l.hours ?? "all"];
+      G.setLineHours(ctx.st, l.id, next);
+      play("click");
+      ctx.flashHint(next === "day" ? `Line ${l.number} rests from 01:00 to 05:00: no running costs, but night owls can't use it.` : next === "night" ? `Line ${l.number} is now a night line: it runs from 23:00 to 05:00 only.` : `Line ${l.number} runs all day and all night.`);
+    }
+  } else if (act === "service") {
+    const l = G.lineById(ctx.st, Number(b.dataset.line));
+    if (l) { l.service = l.service === false; play("click"); ctx.flashHint(l.service ? `Night service on for line ${l.number}: worn vehicles get fixed at 02:00.` : `Night service off for line ${l.number}: cheaper, but worn vehicles will break down.`); }
+  } else if (act === "focusReq") {
+    const q = ctx.st.requests?.find((r) => r.id === Number(b.dataset.req));
+    if (q?.kind === "place") ctx.R.flyTo(q.x, q.y, 10);
+    else if (q?.kind === "traffic" || q?.kind === "carfree") { const c = G.DISTRICT_CENTERS[q.d]; if (c) ctx.R.flyTo(c.x, c.y, 16); if (q.kind === "carfree") ctx.setTool("streets"); }
+    else if (q) { const a = G.DISTRICT_CENTERS[q.a], c = G.DISTRICT_CENTERS[q.b]; ctx.R.flyTo((a.x + c.x) / 2, (a.y + c.y) / 2, 40); }
+  } else if (act === "showTrip") {
+    const a = G.DISTRICT_CENTERS[b.dataset.a], c = G.DISTRICT_CENTERS[b.dataset.b];
+    if (a && c) { ctx.R.flyTo((a.x + c.x) / 2, (a.y + c.y) / 2, Math.max(14, (Math.abs(a.x - c.x) + Math.abs(a.y - c.y)) * 0.9)); ctx.R.showTrip(a.x, a.y, c.x, c.y); }
+    play("click");
+  } else if (act === "showPerson") {
+    const p = ctx.st.residents?.find((q) => q.id === Number(b.dataset.person));
+    if (p) { ctx.R.flyTo((p.hx + p.dx) / 2, (p.hy + p.dy) / 2, Math.max(12, (Math.abs(p.hx - p.dx) + Math.abs(p.hy - p.dy)) * 0.9)); ctx.R.showTrip(p.hx, p.hy, p.dx, p.dy); }
+    play("click");
+  } else if (act === "morePeople") {
+    peopleOpen = !peopleOpen;
+    play("click");
+  } else if (act === "trafficView") {
+    toggleTrafficView();
+  } else if (act === "resetPrices") { G.setPricing(ctx.st, { ...G.DEFAULT_PRICING }); play("click"); }
+  else if (act === "focusEvent") {
+    const ev = ctx.st.happenings?.find((q) => q.uid === Number(b.dataset.event));
+    const v = ctx.R.festVenues().find((q) => q.uid === ev?.uid) ?? (() => { const t = G.EVENT_TYPES.find((q) => q.id === ev?.type); return t?.venue ? { x: t.venue[0], y: t.venue[1] } : null; })();
+    if (v) ctx.R.flyTo(v.x, v.y, 9);
+  } else if (act === "demolish") {
+    const s = G.stationById(ctx.st, Number(b.dataset.station));
+    if (s) for (const p of G.platformsOf(ctx.st, s.id)) ctx.doBulldoze({ x: p.x, y: p.y }, null);
+  }
+  renderPanel();
+  ctx.updateHud(true);
+});
+
+  return {
+    setTab,
+    renderPanel,
+    whenOf,
+    toggleTrafficView,
+    syncEventMarkers,
+  };
+}

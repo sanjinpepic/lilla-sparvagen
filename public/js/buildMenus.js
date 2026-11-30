@@ -1,0 +1,82 @@
+// build menus
+import * as G from "./world.js";
+
+/** Built once by the renderer; `ctx` reads the renderer's live state. */
+export function createBuildMenus(ctx) {
+// ---------------------------------------------------------------- build menus
+// The hotbar has categories (Transport, Roads): each opens a panel of tools grouped in tabs, a
+// little like a city builder's menus. Number keys still pick tools directly, and open their menu.
+function openCat(cat, sub = null) {
+  ctx.catOpen = cat;
+  const panel = ctx.$("catPanel");
+  panel.hidden = !cat;
+  document.querySelectorAll(".catGroup").forEach((g) => (g.hidden = g.dataset.cat !== cat));
+  document.querySelectorAll(".tool.cat").forEach((b) => b.setAttribute("aria-expanded", String(b.dataset.cat === cat)));
+  if (cat) showSub(cat, sub ?? panel.querySelector(`.catGroup[data-cat="${cat}"]`).dataset.last ?? panel.querySelector(`.catGroup[data-cat="${cat}"] .catTab`).dataset.sub);
+  syncToolButtons();
+}
+function closeCat() { if (ctx.catOpen) openCat(null); }
+function showSub(cat, sub) {
+  const g = document.querySelector(`.catGroup[data-cat="${cat}"]`);
+  if (!g) return;
+  g.dataset.last = sub;
+  g.querySelectorAll(".catTab").forEach((b) => { b.classList.toggle("on", b.dataset.sub === sub); b.setAttribute("aria-selected", String(b.dataset.sub === sub)); });
+  g.querySelectorAll(".catTiles").forEach((t) => (t.hidden = t.dataset.sub !== sub));
+  fillPrices();
+}
+/** Which category and tab hold the current tool (and flavour). */
+function homeOf(t) {
+  if (t === "busstop") return ["transport", ctx.stopMode === "pier" ? "ferry" : "bus"];
+  return ctx.SUB_OF[t] ?? null;
+}
+/** Light up the tool (and its flavour, and its category) that's in use. */
+function syncToolButtons() {
+  const mode = ctx.tool === "streets" ? ctx.streetMode : ctx.tool === "busstop" ? ctx.stopMode : ctx.tool === "traffic" ? ctx.trafficMode : null;
+  document.querySelectorAll(".tool[data-tool]").forEach((b) => b.classList.toggle("active", b.dataset.tool === ctx.tool && (!b.dataset.mode || b.dataset.mode === mode)));
+  const home = homeOf(ctx.tool);
+  document.querySelectorAll(".tool.cat").forEach((b) => b.classList.toggle("active", ctx.catOpen ? ctx.catOpen === b.dataset.cat : home?.[0] === b.dataset.cat));
+  // a tool picked by key opens its menu, at the tab you're on if that tab has it (Station is in
+  // both Tram and Metro), else at the tool's own tab
+  // (and if the menu that's open has the tool, it stays: Road is in both Transport and Roads)
+  const groupOf = (c) => document.querySelector(`.catGroup[data-cat="${c}"]`);
+  const openG = ctx.catOpen && groupOf(ctx.catOpen);
+  let cat = home?.[0], sub = home?.[1];
+  if (openG?.querySelector(".tool.active")) {
+    cat = ctx.catOpen;
+    const shown = openG.dataset.last;
+    sub = openG.querySelector(`.catTiles[data-sub="${shown}"] .tool.active`) ? shown : openG.querySelector(".tool.active").closest(".catTiles").dataset.sub;
+  } else if (home) {
+    const shown = groupOf(cat)?.dataset.last;
+    if (shown && groupOf(cat).querySelector(`.catTiles[data-sub="${shown}"] .tool.active`)) sub = shown;
+  }
+  if (cat && home && !ctx.menuLock) {
+    if (ctx.catOpen !== cat) { ctx.catOpen = cat; openCat(cat, sub); }
+    else if (groupOf(cat).dataset.last !== sub) showSub(cat, sub);
+  }
+}
+/** Prices on the tiles. */
+function fillPrices() {
+  if (!ctx.st) return;
+  const P = G.PRICES;
+  const price = { track: `${ctx.kr(P.track)}/tile`, station: ctx.kr(P.station), depot: ctx.kr(P.depot), tunnel: `${ctx.kr(P.tunnel)}/tile`, bus: ctx.kr(P.busStop), pier: ctx.kr(P.pier), road: `${ctx.kr(P.road)}/tile`, lane: "150 kr/tile", carfree: "300 kr/tile", bike: "120 kr/tile", normal: "", lights: ctx.kr(G.TRAFFIC_CONTROLS.lights.cost), priority: ctx.kr(G.TRAFFIC_CONTROLS.priority.cost), roundabout: ctx.kr(G.TRAFFIC_CONTROLS.roundabout.cost), zone30: `${ctx.kr(G.TRAFFIC_CONTROLS.zone30.cost)}/tile`, nothrough: `${ctx.kr(G.TRAFFIC_CONTROLS.nothrough.cost)}/tile`, nosign: "" };
+  document.querySelectorAll(".catPanel .price").forEach((el) => (el.textContent = price[el.dataset.price] ?? ""));
+}
+/** A tutorial step pointing at a tool inside a build menu: open the menu there, and light up its button. */
+function revealTutTarget() {
+  const el = document.querySelector(".catPanel .tutHi");
+  if (!el) return;
+  const cat = el.closest(".catGroup")?.dataset.cat, sub = el.closest(".catTiles")?.dataset.sub;
+  if (!cat) return;
+  if (ctx.catOpen !== cat) openCat(cat, sub); else showSub(cat, sub);
+  document.querySelector(`.tool.cat[data-cat="${cat}"]`)?.classList.add("tutHi");
+}
+
+  return {
+    openCat,
+    closeCat,
+    showSub,
+    homeOf,
+    syncToolButtons,
+    revealTutTarget,
+  };
+}

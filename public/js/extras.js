@@ -1,0 +1,141 @@
+// photo mode
+import * as G from "./world.js";
+import { play } from "./audio.js";
+import { DISTRICTS } from "./map.js";
+
+/** Built once by the renderer; `ctx` reads the renderer's live state. */
+export function createExtras(ctx) {
+// ---------------------------------------------------------------- photo mode
+// The interface steps aside. Frame the shot, pick the light (any hour), blur the edges for a
+// miniature look, and save it as a picture.
+let photo = null; // { tilt, focus, hour, wasSpeed }
+function photoMode(on) {
+  if (on && !ctx.st) return;
+  if (on && !photo) {
+    ctx.$("overlay").hidden = true;
+    photo = { tilt: 1, focus: 0.5, hour: null, wasSpeed: ctx.speed };
+    document.body.classList.add("photo");
+    let bar = ctx.$("photoBar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "photoBar";
+      bar.className = "photoBar";
+      document.body.appendChild(bar);
+    }
+    const hourNow = G.timeOf(ctx.st).hour;
+    bar.innerHTML = `<b>Photo mode</b>
+      <label>Miniature <input type="range" min="0" max="2" step="0.1" value="1" data-ph="tilt"></label>
+      <label>Focus <input type="range" min="0.2" max="0.8" step="0.02" value="0.5" data-ph="focus"></label>
+      <label>Light <input type="range" min="0" max="24" step="0.25" value="${hourNow.toFixed(2)}" data-ph="hour"></label>
+      <button type="button" data-ph="freeze">${ctx.speed ? "Freeze" : "Unfreeze"}</button>
+      <button type="button" class="primary" data-ph="save">Save picture</button>
+      <button type="button" data-ph="exit">Done</button>`;
+    bar.hidden = false;
+    bar.querySelectorAll("input").forEach((el) => el.addEventListener("input", () => {
+      const k = el.dataset.ph, v = Number(el.value);
+      if (k === "hour") photo.hour = v; else photo[k] = v;
+      ctx.R.setTiltShift(photo.tilt, photo.focus);
+    }));
+    bar.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.ph === "exit") photoMode(false);
+      else if (b.dataset.ph === "freeze") { ctx.setSpeed(ctx.speed ? 0 : photo.wasSpeed || 1); b.textContent = ctx.speed ? "Freeze" : "Unfreeze"; }
+      else if (b.dataset.ph === "save") savePhoto();
+    });
+    ctx.R.setTiltShift(photo.tilt, photo.focus);
+    ctx.flashHint("Photo mode: frame your shot. Esc or Done to go back.");
+  } else if (!on && photo) {
+    document.body.classList.remove("photo");
+    const bar = ctx.$("photoBar");
+    if (bar) bar.hidden = true;
+    ctx.R.setTiltShift(0);
+    photo = null;
+  }
+}
+function savePhoto() {
+  let shot;
+  try { shot = ctx.R.snapshot(); } catch { return ctx.flashHint("Couldn't take a picture this time."); }
+  const a = document.createElement("a");
+  a.href = shot;
+  const t = G.timeOf(ctx.st);
+  a.download = `lilla-sparvagen-${G.CITY.id}-day${t.day}-${String(Math.floor(photo?.hour ?? t.hour)).padStart(2, "0")}h.png`;
+  document.body.appendChild(a); a.click(); a.remove();
+  play("coin");
+  const flash = document.createElement("div");
+  flash.className = "photoFlash";
+  document.body.appendChild(flash);
+  setTimeout(() => flash.remove(), 450);
+}
+
+// ---------------------------------------------------------------- what's new
+// Shown once after an update, the first time you enter a city (and any time from the main menu).
+const NEWS_ID = "2026-11-water";
+function whatsNew(force, back = () => {}) {
+  let seen = null;
+  try { seen = localStorage.getItem("lilla.news"); } catch {}
+  if (!force && (seen === NEWS_ID || !ctx.st || ctx.st.backdrop)) return;
+  if (!force && !ctx.$("overlay").hidden) { setTimeout(() => whatsNew(false, back), 2000); return; } // wait for any open card (the tutorial, a report)
+  if (!force && ctx.st?.tutorial != null) return; // a brand-new player gets the tutorial instead
+  try { localStorage.setItem("lilla.news", NEWS_ID); } catch {}
+  const item = (t, d) => `<li><b>${t}</b> ${d}</li>`;
+  ctx.showCard(`<h2>What's new</h2><ul class="newsList">
+    ${item("Ferries.", "Press <kbd>8</kbd> twice for a pier on the shore, link two with the Line tool, and boats sail over the water: no bridge needed.")}
+    ${item("Night lines.", "The clock button on a line: day only (rest overnight, cost nothing) or night only, a nattbuss.")}
+    ${item("One-click fixes.", "The problems list (<kbd>P</kbd>) says how many vehicles a packed line needs, with a Buy button.")}
+    ${item("Photo mode.", "Press <kbd>K</kbd>: hide the interface, pick the light, blur the edges for a miniature look, and save a picture.")}
+    ${item("Share as a link.", "In the menu: the whole city in one link, nothing uploaded.")}
+    ${item("Livelier streets.", "Doors open at stops, buses puff, trams lean in the bends, and cars take turns at junctions.")}
+    ${item("A fairer council.", "Longer deadlines, fewer requests at once, and trust that recovers.")}
+  </ul>`, [{ label: "Let's go", cls: "dark", do: back }], back);
+}
+
+// ---------------------------------------------------------------- who's that? a card for a clicked car, cyclist or rider
+const CAR_NAMES = { carriage: "a horse-drawn carriage", model_t: "a Model T", humpback: "a 1940s Volvo", beetle: "a Beetle", amazon: "a Volvo Amazon", vwbus: "a VW bus", hatch: "a hatchback", estate: "an estate car", suv: "an SUV" };
+function showUnit(u) {
+  let extra = {};
+  if (u.kind === "rider") {
+    const s = G.stationById(ctx.st, u.ref.sid), p = u.ref.p;
+    const dest = G.stationById(ctx.st, p.dest);
+    extra = { from: s?.id, to: dest?.id, purpose: p.purpose, at: G.headOf(ctx.st, s?.id)?.name ?? s?.name, waited: Math.round(((ctx.st.t - p.t0) / G.GAME_HOUR) * 60), angry: (ctx.st.t - p.t0) / G.PATIENCE > 0.65 };
+  } else if (u.kind === "car") extra = { vehicle: CAR_NAMES[u.type] ?? "a car" };
+  const t = G.travellerFor(ctx.st, u.kind, u.gx, u.gy, u.seed, extra);
+  if (!t) return;
+  ctx.R.selectUnit(u);
+  ctx.R.showTrip(t.hx, t.hy, t.dx, t.dy);
+  play("click");
+  let card = ctx.$("unitCard");
+  if (!card) {
+    card = document.createElement("div");
+    card.id = "unitCard";
+    card.className = "unitCard";
+    card.setAttribute("role", "dialog");
+    card.setAttribute("aria-label", "Who's that");
+    document.body.appendChild(card);
+  }
+  const icon = { car: "🚗", goods: "📦", bike: "🚲", rider: "🧍" }[u.kind];
+  const dName = (d) => ctx.esc(DISTRICTS[d]?.name ?? d);
+  const fix = u.kind === "car" && t.why ? `<p class="unitFix">To win ${ctx.esc(t.name)} over: ${ctx.esc(t.why.startsWith("no stop near home") ? `a stop near home in ${DISTRICTS[t.a].name}` : t.why.startsWith("no stop near") ? `a stop near where they're going in ${DISTRICTS[t.b].name}` : `a line from ${DISTRICTS[t.a].name} to ${DISTRICTS[t.b].name}`)}.</p>` : "";
+  card.innerHTML = `<button class="unitX" type="button" aria-label="Close">×</button>
+    <div class="unitHead"><span class="unitIcon">${icon}</span><b>${ctx.esc(t.title)}</b></div>
+    <div class="unitRoute"><span><small>Home</small>${dName(t.a)}</span><i aria-hidden="true">→</i><span><small>${u.kind === "goods" ? "To" : "Going to"}</small>${dName(t.b)}</span></div>
+    <p>${ctx.esc(t.text)}</p>${fix}
+    <div class="unitBtns"><button type="button" data-u="show">Show the trip</button><button type="button" data-u="close">Close</button></div>`;
+  card.hidden = false;
+  card.querySelector(".unitX").onclick = closeUnit;
+  card.querySelector('[data-u="close"]').onclick = closeUnit;
+  card.querySelector('[data-u="show"]').onclick = () => { ctx.R.flyTo((t.hx + t.dx) / 2, (t.hy + t.dy) / 2, Math.max(12, (Math.abs(t.hx - t.dx) + Math.abs(t.hy - t.dy)) * 0.9)); ctx.R.showTrip(t.hx, t.hy, t.dx, t.dy); };
+}
+function closeUnit() {
+  const card = ctx.$("unitCard");
+  if (card && !card.hidden) { card.hidden = true; ctx.R.selectUnit(null); ctx.R.showTrip(null); }
+}
+
+  return {
+    photoMode,
+    whatsNew,
+    showUnit,
+    closeUnit,
+    get photo() { return photo; }, set photo(v) { photo = v; },
+  };
+}
