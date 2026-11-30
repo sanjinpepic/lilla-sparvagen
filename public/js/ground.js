@@ -1,8 +1,8 @@
 // street surfaces through the eras
 import * as THREE from "three";
 import { W, H, DISTRICTS, ZONE } from "./map.js";
-import { toWorld, DROP, LAND_TOP, RAIL_Y, UNDER, hash, parts } from "./geo.js";
-import { HAS, TUNNEL, isOpenDistrict, idx, bitsAt } from "./world.js";
+import { toWorld, DROP, LAND_TOP, RAIL_Y, UNDER, hash, parts, CURB, KERB } from "./geo.js";
+import { HAS, TUNNEL, isOpenDistrict, idx, bitsAt, N, E, S, WEST, stationAt, isWater } from "./world.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
@@ -148,10 +148,10 @@ export function createGround(ctx) {
         if (rule === 3) {
           // green bike lanes along both kerbs
           if (crossing) continue;
-          for (const o of [-0.41, 0.41]) p.add(new THREE.BoxGeometry(h ? 1 : 0.13, 0.005, h ? 0.13 : 1), "#4caf6a", { x: t.wx + (h ? 0 : o), y: LAND_TOP + 0.002, z: t.wz + (h ? o : 0) });
+          for (const o of [-0.37, 0.37]) p.add(new THREE.BoxGeometry(h ? 1 : 0.075, 0.005, h ? 0.075 : 1), "#4caf6a", { x: t.wx + (h ? 0 : o), y: LAND_TOP + 0.002, z: t.wz + (h ? o : 0) });
           any = true;
         } else if (rule === 1) {
-          for (const o of [-0.44, 0.44]) p.add(new THREE.BoxGeometry(h ? 1 : 0.03, 0.004, h ? 0.03 : 1), "#f4f2ea", { x: t.wx + (h ? 0 : o), y: LAND_TOP + 0.002, z: t.wz + (h ? o : 0) });
+          for (const o of [-0.395, 0.395]) p.add(new THREE.BoxGeometry(h ? 1 : 0.03, 0.004, h ? 0.03 : 1), "#f4f2ea", { x: t.wx + (h ? 0 : o), y: LAND_TOP + 0.002, z: t.wz + (h ? o : 0) });
           any = true;
         } else if ((x + y) % 2 === 0 && !(ctx.st.track[t.i] & HAS)) {
           const o = (x * 3 + y) % 2 ? 0.36 : -0.36;
@@ -169,7 +169,66 @@ export function createGround(ctx) {
         landGroup.add(mesh);
       }
     }
+    buildSidewalks(streetTiles, era);
     ctx.world.add(landGroup);
+  }
+
+  // ---------------------------------------------------------------- sidewalks
+  // Town streets get a raised sidewalk, kerbed in granite, along every edge that meets houses, a
+  // park or the quay; a corner piece where a junction meets a block's corner. Not where railway
+  // track leaves the street, not at stations, and not out among the villas.
+  const sideGeo = (() => {
+    const p = parts(), w = 0.5 - KERB;
+    p.add(new THREE.BoxGeometry(1.0, CURB, w), "#ffffff", { y: CURB / 2, z: KERB + w / 2 }); // the paving (tinted per era)
+    p.add(new THREE.BoxGeometry(1.0, CURB + 0.002, 0.014), "#b8b2a6", { y: (CURB + 0.002) / 2, z: KERB + 0.007 }); // the kerbstone
+    for (let k = -2; k <= 2; k++) p.add(new THREE.BoxGeometry(0.006, CURB + 0.0006, w - 0.016), "#c4c4c4", { x: k * 0.2 + 0.1, y: (CURB + 0.0006) / 2, z: KERB + 0.016 + (w - 0.016) / 2 }); // joints between slabs (darkened by tint)
+    return p.merge();
+  })();
+  const cornerGeo = (() => {
+    const p = parts(), w = 0.5 - KERB;
+    p.add(new THREE.BoxGeometry(w, CURB, w), "#ffffff", { x: KERB + w / 2, y: CURB / 2, z: KERB + w / 2 });
+    p.add(new THREE.BoxGeometry(0.014, CURB + 0.002, w), "#b8b2a6", { x: KERB + 0.007, y: (CURB + 0.002) / 2, z: KERB + w / 2 });
+    p.add(new THREE.BoxGeometry(w, CURB + 0.002, 0.014), "#b8b2a6", { x: KERB + w / 2, y: (CURB + 0.002) / 2, z: KERB + 0.007 });
+    return p.merge();
+  })();
+  /** Does this street tile get sidewalks at all? */
+  const walkable = (d) => d && d.kind !== "villa" && d.kind !== "park";
+  function buildSidewalks(streetTiles, era) {
+    const st = ctx.st;
+    const isStreet = (x, y) => x < 0 || y < 0 || x >= W || y >= H || st.zone[idx(x, y)] === ZONE.STREET;
+    const sides = [], corners = [];
+    const BITS = { N, E, S, W: WEST };
+    for (const t of streetTiles) {
+      const x = t.i % W, y = (t.i / W) | 0;
+      if (!walkable(DISTRICTS[st.grid[t.i]]) || isWater(st, t.i) || stationAt(st, x, y)) continue;
+      const tr = st.track[t.i] & HAS ? st.track[t.i] : 0;
+      const has = {};
+      for (const [side, dx, dy, yaw] of [["S", 0, 1, 0], ["N", 0, -1, Math.PI], ["E", 1, 0, Math.PI / 2], ["W", -1, 0, -Math.PI / 2]]) {
+        has[side] = false;
+        if (isStreet(x + dx, y + dy) || (tr & BITS[side])) continue; // more street, or railway running off this way
+        has[side] = true;
+        sides.push([t.wx, t.wz, yaw, t.open]);
+      }
+      // corners: the street goes on both ways here, but the block beyond the corner comes up to it
+      for (const [a, b, dx, dy, yaw] of [["S", "E", 1, 1, 0], ["E", "N", 1, -1, Math.PI / 2], ["N", "W", -1, -1, Math.PI], ["W", "S", -1, 1, -Math.PI / 2]]) {
+        if (has[a] || has[b] || isStreet(x + dx, y + dy)) continue;
+        corners.push([t.wx, t.wz, yaw, t.open]);
+      }
+    }
+    const tint = era === 1 ? "#cbbfa6" : era === 2 ? "#cfc8b9" : "#d3cec4";
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), pos = new THREE.Vector3(), c = new THREE.Color();
+    for (const [geo, list] of [[sideGeo, sides], [cornerGeo, corners]]) {
+      if (!list.length) continue;
+      const mesh = new THREE.InstancedMesh(geo, ctx.vcMat, list.length);
+      list.forEach(([x, z, yaw, open], k) => {
+        mesh.setMatrixAt(k, m.compose(pos.set(x, LAND_TOP, z), q.setFromAxisAngle(up, yaw), one));
+        c.set(tint).offsetHSL(0, 0, (hash(k, 7) - 0.5) * 0.02);
+        if (!open) c.lerp(MIST, 0.6);
+        mesh.setColorAt(k, c);
+      });
+      mesh.receiveShadow = true;
+      landGroup.add(mesh);
+    }
   }
 
   // ---------------------------------------------------------------- street lamps

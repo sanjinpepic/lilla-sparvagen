@@ -13,7 +13,7 @@ export function createTraffic(ctx) {
   // Toy road traffic that follows the same history as your trams: horses and wagons in 1904,
   // humpback cars and Beetles in 1950, boxy saloons and VW vans in 1968, modern cars in 2002.
   // How many there are on each street comes from the traffic model in world.js.
-  const CAR_LANE = 0.38; // cars keep to the outer lane, beside the tram track
+  const CAR_LANE = 0.33; // cars keep to the outer lane, beside the tram track and clear of the kerb
   const CAR_GAP = 0.42; // tiles from one car's centre to the next one's (a car is about 0.3 long)
   const CAR_GLASS = "#2a3440", TYRE = "#1b1d20", LAMP = "#fff1c4";
   const carWheel = (p, x, z, r = 0.022, t = 0.016, hub = "#9aa1a7") => {
@@ -519,7 +519,7 @@ export function createTraffic(ctx) {
   const trafficHum = () => humLevel;
 
   // ---- cyclists along the kerbs, and people strolling on car-free streets
-  const BIKE_LANE = 0.45, MAX_BIKES = 260, MAX_STROLL = 320;
+  const BIKE_LANE = 0.385, MAX_BIKES = 260, MAX_STROLL = 320;
   function cyclistGeo(coat) {
     const p = parts();
     for (const x of [-0.05, 0.05]) p.add(new THREE.TorusGeometry(0.026, 0.005, 5, 12), "#22262a", { x, y: 0.03 });

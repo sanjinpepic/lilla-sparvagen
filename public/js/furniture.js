@@ -1,10 +1,10 @@
 // Street furniture, toy-style: bikes leaning on the facades, benches and bins, yellow post boxes
 // on the walls, chalkboard signs outside the shops, blade signs over the pavement, and on the
 // squares and park corners a newspaper kiosk and green advertising columns. Cars use the outer
-// lane (0.38 from a street's middle), so everything on a street stands in the thin strip between
+// lane (0.33 from a street's middle) and the sidewalk runs from the kerb (0.41) to the wall, so everything on a street stands in the thin strip between
 // the kerb and the wall. Rebuilt with the buildings; one instanced mesh per kind of thing.
 import * as THREE from "three";
-import { parts, colored, toWorld, LAND_TOP, hash } from "./geo.js";
+import { parts, colored, toWorld, LAND_TOP, hash, CURB } from "./geo.js";
 import { W, H, ZONE, DISTRICTS } from "./map.js";
 import { stationAt, isOpenDistrict, useOf, isLevelCrossing, HAS } from "./world.js";
 
@@ -193,7 +193,7 @@ export function createFurniture(ctx) {
     if (!st) return;
     const lists = {};
     // x, z: world position; yaw turns local +Z to point at the street; col: instance colour
-    const put = (kind, x, z, yaw, col = null, y = LAND_TOP) => {
+    const put = (kind, x, z, yaw, col = null, y = LAND_TOP + CURB) => { // on the sidewalk unless told otherwise
       (lists[kind] ??= []).push({ x, y, z, yaw, col });
       if (kind === "blade") (lists.bladeLit ??= []).push({ x, y, z, yaw, col: lighter.set(col).lerp(WHITE, 0.15).getStyle() });
       if (kind === "kiosk") (lists.kioskLit ??= []).push({ x, y, z, yaw, col: null });
@@ -278,7 +278,7 @@ export function createFurniture(ctx) {
         const [, dx, dy] = sides[Math.floor(hash(i, 361) * sides.length)];
         const u = hash(i, 362) < 0.5 ? -0.3 : 0.3;
         const px = wx + dx * 0.36 + (dx ? 0 : u), pz = wz + dy * 0.36 + (dy ? 0 : u);
-        put(roll < 0.14 ? "kiosk" : "column", px, pz, yawTo(dx, dy));
+        put(roll < 0.14 ? "kiosk" : "column", px, pz, yawTo(dx, dy), null, LAND_TOP);
       }
     }
 
@@ -286,22 +286,22 @@ export function createFurniture(ctx) {
     const done = new Set();
     for (const [j, sq] of ctx.squares?.() ?? []) {
       const [px, pz] = toWorld(j % W, (j / W) | 0);
-      put("paving", px, pz, 0);
+      put("paving", px, pz, 0, null, LAND_TOP);
       if (done.has(sq.tiles[0])) continue;
       done.add(sq.tiles[0]);
       const cs = sq.tiles.map((t) => toWorld(t % W, (t / W) | 0));
       const cx = cs.reduce((a, c) => a + c[0], 0) / cs.length, cz = cs.reduce((a, c) => a + c[1], 0) / cs.length;
       if (sq.kind === "well") {
-        put("well", cx, cz, 0);
-        for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2; put("bench", cx + Math.cos(a) * 0.33, cz + Math.sin(a) * 0.33, Math.atan2(-Math.cos(a), -Math.sin(a))); }
+        put("well", cx, cz, 0, null, LAND_TOP + 0.01);
+        for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2; put("bench", cx + Math.cos(a) * 0.33, cz + Math.sin(a) * 0.33, Math.atan2(-Math.cos(a), -Math.sin(a)), null, LAND_TOP + 0.01); }
       } else if (sq.kind === "market") {
-        put("statue", cx, cz, 0);
+        put("statue", cx, cz, 0, null, LAND_TOP + 0.01);
         const alongX = cs.length > 1 && Math.abs(cs[1][0] - cs[0][0]) > 0.5;
         let n = 0;
         for (const [tx, tz] of cs) for (const row of [-0.27, 0.27]) for (const u of [-0.3, 0, 0.3]) {
           const sx = tx + (alongX ? u : row), sz = tz + (alongX ? row : u);
           if (Math.hypot(sx - cx, sz - cz) < 0.16) continue; // room round the statue
-          put("stall", sx, sz, alongX ? (row < 0 ? 0 : Math.PI) : (row < 0 ? Math.PI / 2 : -Math.PI / 2));
+          put("stall", sx, sz, alongX ? (row < 0 ? 0 : Math.PI) : (row < 0 ? Math.PI / 2 : -Math.PI / 2), null, LAND_TOP + 0.01);
           (lists.stallTop ??= []).push({ ...lists.stall[lists.stall.length - 1], col: ["#c8352b", "#2f7d5b", "#1f4e8c", "#e0892f", "#d9a21b"][n++ % 5] });
         }
       }

@@ -3,7 +3,7 @@
 // days, and little delivery vans trundle up to the shops with a parcel.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { parts, toWorld, LAND_TOP, hash } from "./geo.js";
+import { parts, toWorld, LAND_TOP, hash, CURB, WALK } from "./geo.js";
 import { W, H, ZONE, DISTRICTS } from "./map.js";
 import { idx, isHead, timeOf, demandAt, useOf, drivable, stationAt, vehiclePosition } from "./world.js";
 
@@ -102,7 +102,7 @@ export function createStreetLife(ctx) {
       if (st.zone[i] !== ZONE.LOT || !st.level[i] || hash(i, 77) > 0.5) continue;
       const r = route(st, from, i, walkable, 8);
       if (!r || r.length < 3) continue;
-      const path = lanePoints(r, (hash(i, 78) < 0.5 ? 1 : -1) * 0.36);
+      const path = lanePoints(r, (hash(i, 78) < 0.5 ? 1 : -1) * WALK); // on the sidewalk
       path.shop = !!useOf(st, i);
       (path.shop ? out.shops : out.homes).push(path);
     }
@@ -144,7 +144,7 @@ export function createStreetLife(ctx) {
       // pop in at the door or the stop, pop out at the other end
       const ends = Math.min(w.d, w.path.total - w.d) / 0.15;
       const sc = 1.5 * Math.min(1, ends);
-      dummy.position.set(p.x, LAND_TOP + hop, p.z);
+      dummy.position.set(p.x, LAND_TOP + CURB + hop, p.z);
       dummy.rotation.set(0, p.yaw + (w.dir < 0 ? Math.PI : 0) + Math.sin(t * 9 + w.ph) * 0.12, 0);
       dummy.scale.set(sc * (1 + (0.012 - hop) * 4), sc * (1 - (0.012 - hop) * 4), sc);
       dummy.updateMatrix();
@@ -187,7 +187,7 @@ export function createStreetLife(ctx) {
         const j = (x + dx) + (y + dy) * W;
         if (x + dx < 0 || y + dy < 0 || x + dx >= W || y + dy >= H || st.zone[j] !== ZONE.STREET || stationAt(st, x + dx, y + dy)) continue;
         const [wx, wz] = toWorld(x, y);
-        cafeSpots.push({ i, x: wx + dx * 0.66, z: wz + dy * 0.66, yaw: dx ? Math.PI / 2 : 0, colour: ["#c8352b", "#2f7d5b", "#1f4e8c", "#e0892f"][Math.floor(hash(i, 92) * 4)], sit: Math.floor(hash(i, 93) * 4) });
+        cafeSpots.push({ i, x: wx + dx * (1 - WALK), z: wz + dy * (1 - WALK), yaw: dx ? Math.PI / 2 : 0, colour: ["#c8352b", "#2f7d5b", "#1f4e8c", "#e0892f"][Math.floor(hash(i, 92) * 4)], sit: Math.floor(hash(i, 93) * 4) });
         break;
       }
     }
@@ -200,14 +200,14 @@ export function createStreetLife(ctx) {
     const dummy = new THREE.Object3D(), c = new THREE.Color(), t = performance.now() / 1000;
     for (const sp of cafeSpots) {
       if (!near(sp.x + W / 2 - 0.5, sp.z + H / 2 - 0.5)) continue;
-      dummy.position.set(sp.x, LAND_TOP, sp.z);
+      dummy.position.set(sp.x, LAND_TOP + CURB, sp.z);
       dummy.rotation.set(0, sp.yaw, 0);
       dummy.scale.setScalar(1.3);
       dummy.updateMatrix();
       cafes.setMatrixAt(cafes.count++, dummy.matrix);
       for (const sg of [-1, 1]) {
         const o = new THREE.Vector3(sg * 0.07, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), sp.yaw).multiplyScalar(1.3);
-        dummy.position.set(sp.x + o.x, LAND_TOP, sp.z + o.z);
+        dummy.position.set(sp.x + o.x, LAND_TOP + CURB, sp.z + o.z);
         dummy.updateMatrix();
         parasols.setMatrixAt(parasols.count, dummy.matrix);
         parasols.setColorAt(parasols.count++, c.set(sp.colour));
@@ -215,7 +215,7 @@ export function createStreetLife(ctx) {
       // a few people having a fika, nodding along
       for (let k = 0; k < sp.sit; k++) {
         const o = new THREE.Vector3((k - 1) * 0.07, 0, (k % 2 ? 1 : -1) * 0.035).applyAxisAngle(new THREE.Vector3(0, 1, 0), sp.yaw).multiplyScalar(1.3);
-        dummy.position.set(sp.x + o.x, LAND_TOP + 0.012 + Math.abs(Math.sin(t * 2 + sp.i + k)) * 0.004, sp.z + o.z);
+        dummy.position.set(sp.x + o.x, LAND_TOP + CURB + 0.012 + Math.abs(Math.sin(t * 2 + sp.i + k)) * 0.004, sp.z + o.z);
         dummy.rotation.set(0, sp.yaw + Math.sin(t * 1.3 + k) * 0.3, 0);
         dummy.scale.setScalar(1.25);
         dummy.updateMatrix();

@@ -13,6 +13,9 @@ export const DROP = UNDER * MOUTH; // how far the ramp floor drops across its ti
 export const PITCH = Math.atan2(DROP, 1);
 export const ELEV = 0.62; // how high viaducts carry the track over the street
 export const PITCH_UP = Math.atan2(ELEV, 1); // the ramp up climbs the whole height in one tile
+export const CURB = 0.014; // how high town sidewalks stand over the road
+export const KERB = 0.41; // the kerb line: the sidewalk runs from here to the tile's edge (0.5)
+export const WALK = 0.455; // where people walk: the middle of the sidewalk
 
 export const toWorld = (x, y) => [x - W / 2 + 0.5, y - H / 2 + 0.5];
 
