@@ -27,11 +27,12 @@ function showSub(cat, sub) {
 /** Which category and tab hold the current tool (and flavour). */
 function homeOf(t) {
   if (t === "busstop") return ["transport", ctx.stopMode === "pier" ? "ferry" : "bus"];
+  if (t === "station") return ["transport", ctx.stationLevel === "under" ? "metro" : "tram"];
   return ctx.SUB_OF[t] ?? null;
 }
 /** Light up the tool (and its flavour, and its category) that's in use. */
 function syncToolButtons() {
-  const mode = ctx.tool === "streets" ? ctx.streetMode : ctx.tool === "busstop" ? ctx.stopMode : ctx.tool === "traffic" ? ctx.trafficMode : ctx.tool === "tunnel" ? ctx.tunnelMode : null;
+  const mode = ctx.tool === "streets" ? ctx.streetMode : ctx.tool === "busstop" ? ctx.stopMode : ctx.tool === "traffic" ? ctx.trafficMode : ctx.tool === "tunnel" ? ctx.tunnelMode : ctx.tool === "station" ? ctx.stationLevel : null;
   document.querySelectorAll(".tool[data-tool]").forEach((b) => b.classList.toggle("active", b.dataset.tool === ctx.tool && (!b.dataset.mode || b.dataset.mode === mode)));
   const home = homeOf(ctx.tool);
   document.querySelectorAll(".tool.cat").forEach((b) => b.classList.toggle("active", ctx.catOpen ? ctx.catOpen === b.dataset.cat : home?.[0] === b.dataset.cat));

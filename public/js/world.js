@@ -265,8 +265,15 @@ function attachRandom(st) {
 export function stationById(st, id) {
   return st.stations.find((s) => s.id === id);
 }
-export function stationAt(st, x, y) {
-  return st.stations.find((s) => s.x === x && s.y === y);
+/** The station on tile (x, y): on the given level, or (no level given) the street one first. A tile can hold one on each level. */
+export function stationAt(st, x, y, level) {
+  let any = null;
+  for (const s of st.stations) {
+    if (s.x !== x || s.y !== y) continue;
+    if (level == null ? !s.under : !!s.under === (level === UNDER)) return s;
+    any ??= s;
+  }
+  return level == null ? any : null;
 }
 export function lineById(st, id) {
   return st.lines.find((l) => l.id === id);
@@ -419,20 +426,28 @@ function districtNear(st, x, y) {
   return START_DISTRICTS[0];
 }
 
-export function canPlaceStation(st, x, y) {
+/** Can a station go on tile (x, y)? `want`: the level to try first (SURFACE or UNDER); the other is tried next. */
+export function canPlaceStation(st, x, y, want) {
   if (!inBounds(x, y)) return { ok: false, reason: "That's off the map." };
   const i = idx(x, y);
-  const under = isTunnel(st, i);
-  if (under && isWater(st, i)) return { ok: false, reason: "Underground stations need land above them for the entrance." };
-  if (!(st.track[i] & HAS)) return { ok: false, reason: "Build track (or a tunnel) here first." };
+  const has = (lv) => (bitsAt(st, i, lv) & HAS) !== 0;
+  if (!has(SURFACE) && !has(UNDER)) return { ok: false, reason: "Build track (or a tunnel) here first." };
+  const free = (lv) => has(lv) && !stationAt(st, x, y, lv) && !(lv === UNDER && isWater(st, i));
+  const order = want === UNDER ? [UNDER, SURFACE] : want === SURFACE ? [SURFACE, UNDER] : [SURFACE, UNDER];
+  const level = order.find(free);
+  if (level == null) {
+    if (stationAt(st, x, y)) return { ok: false, reason: has(SURFACE) && has(UNDER) && !isWater(st, i) ? "There's a station on both levels here already." : "There's already a station here." };
+    return { ok: false, reason: "Underground stations need land above them for the entrance." };
+  }
+  const under = level === UNDER;
+  const other = stationAt(st, x, y, under ? SURFACE : UNDER); // a two-level station: this becomes its other platform
   if (!isOpenTile(st, i)) return { ok: false, reason: closedReason(st, i) };
-  if (stationAt(st, x, y)) return { ok: false, reason: "There's already a station here." };
-  if (depotAt(st, x, y)) return { ok: false, reason: "That's a depot. Stations go on running track." };
+  if (!under && depotAt(st, x, y)) return { ok: false, reason: "That's a depot. Stations go on running track." };
   if (under && st.landmark[i] >= 0) return { ok: false, reason: "No room for an entrance under a landmark." };
-  if (rampDir(st, i)) return { ok: false, reason: "That's the tunnel ramp. Put the station one tile further out, or in the tunnel." };
-  const m = st.track[i] & 15;
+  if (!under && rampDir(st, i)) return { ok: false, reason: "That's the tunnel ramp. Put the station one tile further out, or in the tunnel." };
+  const m = bitsAt(st, i, level) & 15;
   const conns = [N, E, S, WEST].filter((b) => m & b).length;
-  if (conns > 2 && !under) {
+  if (conns > 2 && !under && !other) {
     // a street junction has no room for platforms: the station goes on the track just beside it
     const alt = besideJunction(st, x, y);
     if (alt) return { ...canPlaceStation(st, alt[0], alt[1]), at: alt, moved: true };
@@ -443,7 +458,7 @@ export function canPlaceStation(st, x, y) {
   const demolish = under && st.level[i] && DISTRICTS[st.grid[i]].kind !== "park";
   const cost = PRICES.station + (demolish ? PRICES.demolish : 0);
   if (cost > st.money) return { ok: false, reason: "Not enough money." };
-  return { ok: true, reason: null, dir: conns > 2 ? "x" : ew && ns ? "c" : ns ? "v" : "h", under, bridge: isWater(st, i), cost, demolish: !!demolish };
+  return { ok: true, reason: null, dir: conns > 2 ? "x" : ew && ns ? "c" : ns ? "v" : "h", under, level, other, bridge: isWater(st, i), cost, demolish: !!demolish };
 }
 /** The nearest tile of track beside a street junction where a station fits (one tile out, then two). */
 function besideJunction(st, x, y) {
@@ -454,20 +469,20 @@ function besideJunction(st, x, y) {
     if (!inBounds(nx, ny)) continue;
     const j = idx(nx, ny), mj = st.track[j] & 15;
     if (!(st.track[j] & HAS) || [N, E, S, WEST].filter((b) => mj & b).length > 2) continue;
-    const c = canPlaceStation(st, nx, ny);
-    if (c.ok) return [nx, ny];
+    const c = canPlaceStation(st, nx, ny, SURFACE);
+    if (c.ok && !c.under) return [nx, ny];
   }
   return null;
 }
 
-export function placeStation(st, x, y) {
-  const c = canPlaceStation(st, x, y);
+export function placeStation(st, x, y, want) {
+  let c = canPlaceStation(st, x, y, want);
   if (!c.ok) return c;
-  if (c.at) [x, y] = c.at; // clicked a street junction: it goes beside it
+  if (c.at) { [x, y] = c.at; c = { ...canPlaceStation(st, x, y, SURFACE), at: c.at }; } // clicked a street junction: it goes beside it
   const i = idx(x, y);
   const d = districtNear(st, x, y);
-  // right next to an existing station? then this is another platform of it
-  const neighbour = stationNextTo(st, x, y);
+  // the other level of this tile, or right next to an existing station: then this is another platform of it
+  const neighbour = c.other ?? stationNextTo(st, x, y);
   const head = neighbour ? headOf(st, neighbour.id) : null;
   const used = new Set(st.stations.map((s) => s.name));
   const name = head ? head.name : (STATION_NAMES[d] || []).find((n) => !used.has(n)) ?? `${DISTRICTS[d].name} ${st.stations.filter((s) => s.d === d).length + 1}`;
@@ -479,10 +494,11 @@ export function placeStation(st, x, y) {
   st.stations.push(s);
   st.money -= c.cost;
   st.spent += c.cost;
-  if (head) emit(st, { type: "news", text: `${name} gets platform ${platform}. Lines can now pass through without queueing.` });
+  if (head && c.other) emit(st, { type: "news", text: c.under ? `${name} gets an underground platform, right under the street one. Change between the tram and the tunnel without going outside.` : `${name} gets a street-level platform, right above the underground one. Change between the tunnel and the tram without going outside.` });
+  else if (head) emit(st, { type: "news", text: `${name} gets platform ${platform}. Lines can now pass through without queueing.` });
   else emit(st, { type: "news", text: c.under ? `${name} opens deep underground. Commuters marvel at the escalators.` : `${name} opens! Locals cautiously optimistic.` });
   emit(st, { type: "build", cost: c.cost });
-  return { ok: true, station: s, joined: !!head };
+  return { ok: true, station: s, joined: !!head, stacked: !!c.other };
 }
 
 // ---------------------------------------------------------------- moving things: a station, stop, pier or depot to another tile
@@ -518,8 +534,9 @@ export function planMove(st, from, to) {
     kind = s.ferry ? "pier" : "stop";
     cost = Math.round((s.ferry ? PRICES.pier : PRICES.busStop) * MOVE_FEE);
   } else {
-    c = asIfGone(st, s, () => canPlaceStation(st, to.x, to.y));
+    c = asIfGone(st, s, () => canPlaceStation(st, to.x, to.y, s.under ? UNDER : SURFACE));
     if (!c.ok) return c;
+    if (c.other && groupOf(st, c.other.id) !== groupOf(st, s.id)) return { ok: false, reason: `${headOf(st, c.other.id)?.name} is on the other level of that tile. To make a two-level station, add the platform with the Station tool.` };
     if (c.at) at = c.at; // a street junction: it goes beside it
     if (at[0] === from.x && at[1] === from.y) return { ok: false, reason: "That's where it is already.", same: true };
     // platforms stay together: a platform moves along its station, a lone station doesn't join another
@@ -904,8 +921,28 @@ export function recomputeLines(st) {
   }
 }
 
+/** The station's other-level platform on the same tile, if it has one. */
+export function twinOf(st, id) {
+  const s = stationById(st, id);
+  return s && !s.bus && !s.ferry ? stationAt(st, s.x, s.y, s.under ? SURFACE : UNDER) : null;
+}
+/**
+ * At a two-level station a line calls at the level its track reaches: stop by stop, pick the
+ * platform (street or tunnel) that joins up with the stops either side.
+ */
+export function pickLevels(st, ids, loop = false) {
+  const out = [...ids];
+  for (let pass = 0; pass < 2; pass++) for (let k = 0; k < out.length; k++) {
+    const t = twinOf(st, out[k]);
+    if (!t) continue;
+    const near = [out[k - 1] ?? (loop ? out[out.length - 1] : null), out[k + 1] ?? (loop ? out[0] : null)].filter((o) => o != null && o !== out[k] && o !== t.id);
+    const score = (id) => near.filter((o) => bfs(st, stationById(st, id), stationById(st, o))).length;
+    if (score(t.id) > score(out[k])) out[k] = t.id;
+  }
+  return out;
+}
 export function createLine(st, stationIds, loop = false) {
-  const ids = stationIds.filter((id, k) => k === 0 || id !== stationIds[k - 1]);
+  const ids = pickLevels(st, stationIds.filter((id, k) => k === 0 || id !== stationIds[k - 1]), loop);
   if (ids.length < 2) return { ok: false, reason: "A line needs at least two stations." };
   const usedColors = new Set(st.lines.map((l) => l.color));
   const color = linePalette.find((c) => !usedColors.has(c)) ?? linePalette[st.lines.length % linePalette.length];
@@ -934,7 +971,7 @@ export function createLine(st, stationIds, loop = false) {
 export function updateLine(st, id, stationIds, loop) {
   const l = lineById(st, id);
   if (!l) return { ok: false, reason: "That line is gone." };
-  const ids = stationIds.filter((s, k) => k === 0 || s !== stationIds[k - 1]);
+  const ids = pickLevels(st, stationIds.filter((s, k) => k === 0 || s !== stationIds[k - 1]), loop);
   if (ids.length < 2) return { ok: false, reason: "A line needs at least two stations." };
   const mode = l.ferry ? "ferry" : l.bus ? "bus" : "rail";
   if (ids.some((x) => stopMode(stationById(st, x)) !== mode)) return { ok: false, reason: l.ferry ? "Ferry lines only call at piers." : l.bus ? "Bus lines only stop at bus stops." : "Tram lines only stop at tram stations." };

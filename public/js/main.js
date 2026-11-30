@@ -273,6 +273,8 @@ const TOOLS = ["look", "track", "tunnel", "station", "line", "bulldoze", "depot"
 let streetMode = "lane"; // what the Streets tool paints: lane, carfree or normal
 let stopMode = "bus"; // what the Bus stop tool places: a bus stop, or a ferry pier
 let tunnelMode = "new"; // the Tunnel tool: dig a new tunnel, or sink existing street track
+let stationLevel = "street"; // the Station tool, where a tile has track on both levels: which one first
+const stationPref = () => (stationLevel === "under" ? G.UNDER : G.SURFACE);
 let catOpen = null; // the build menu that's open (transport, roads), if any
 let trafficMode = "lights"; // what the Traffic tool does: lights, priority, roundabout, zone30, nothrough, nosign
 const SIGN_MODES = new Set(["zone30", "nothrough", "nosign"]);
@@ -343,6 +345,10 @@ function showHint() {
       stopMode === "bus" ? "Click a street to put a bus stop there. Then use the Line tool on bus stops to make a bus line: no track needed." : "Click the shore next to open water for a pier. Link two piers with the Line tool for a ferry: no bridge needed."
     } Press <kbd>8</kbd> to switch.`)} ${tr("Drag a stop to move it.")}</small>`;
     h.querySelectorAll("[data-stopmode]").forEach((b) => b.addEventListener("click", () => { stopMode = b.dataset.stopmode; play("click"); showHint(); syncToolButtons(); }));
+  } else if (tool === "station" && !moveFrom) {
+    const opt = (id, label) => `<button class="smode${stationLevel === id ? " on" : ""}" data-stationlevel="${id}" type="button">${label}</button>`;
+    h.innerHTML = `<div class="smodes">${opt("street", tr("Street level"))}${opt("under", tr("Underground"))}</div><small>${tr(`${TOOL_HINTS.station} Where there's street track over a tunnel, it goes on this level first; click the station again for a platform on the other level, and passengers change between them. Press <kbd>4</kbd> to switch.`)}</small>`;
+    h.querySelectorAll("[data-stationlevel]").forEach((b) => b.addEventListener("click", () => { stationLevel = b.dataset.stationlevel; play("click"); showHint(); syncToolButtons(); }));
   } else if (tool === "tunnel") {
     const opt = (id, label) => `<button class="smode${tunnelMode === id ? " on" : ""}" data-tunnelmode="${id}" type="button">${label}</button>`;
     h.innerHTML = `<div class="smodes">${opt("new", tr(`New tunnel · ${kr(G.PRICES.tunnel)}/tile`))}${opt("sink", tr("Sink street track"))}</div><small>${tr(`${tunnelMode === "sink" ? "Drag along street track to sink it underground. You pay the difference to a tunnel, stations go underground with it, and the lines keep running." : TOOL_HINTS.tunnel} Press <kbd>3</kbd> to switch.`)}</small>`;
@@ -379,6 +385,7 @@ function pickTile(b) {
   if (b.dataset.mode && b.dataset.tool === "streets") streetMode = b.dataset.mode;
   if (b.dataset.mode && b.dataset.tool === "busstop") stopMode = b.dataset.mode;
   if (b.dataset.tool === "tunnel") tunnelMode = b.dataset.mode ?? "new";
+  if (b.dataset.tool === "station") stationLevel = b.dataset.mode ?? "street";
   if (b.dataset.mode && b.dataset.tool === "traffic") trafficMode = b.dataset.mode;
   const g = b.closest(".catGroup");
   if (g) lastPick[g.dataset.cat] = b;
@@ -470,7 +477,7 @@ function previewFor(e, tile) {
     const plan = G.planRoad(st, tiles);
     R.setPreview(tiles, plan.ok, false, "#7d8790");
     tipAt(e, !plan.ok ? `${plan.reason} (${kr(plan.cost)})` : !plan.cost ? "Already a street" : [kr(plan.cost), plan.bridges ? `${plan.bridges} road bridge${plan.bridges > 1 ? "s" : ""}` : "", plan.demolish ? `${plan.demolish} house${plan.demolish > 1 ? "s" : ""} bought out${lostText(plan)}` : ""].filter(Boolean).join(" · "), !plan.ok);
-  } else if (MOVE_TOOLS.has(tool) && (moveFrom || drag?.grab || (!drag && movableAt(x, y)))) {
+  } else if (MOVE_TOOLS.has(tool) && (moveFrom || (drag?.grab && (drag.last?.x !== drag.start?.x || drag.last?.y !== drag.start?.y)) || (!drag && movableAt(x, y) && !(tool === "station" && G.canPlaceStation(st, x, y, stationPref()).ok)))) {
     // moving a station, stop, pier or depot: where it would go, and what it costs
     const from = moveFrom ?? (drag?.grab ? drag.start : null);
     if (!from) { const m = movableAt(x, y); R.setPreview([[x, y]], true, true); tipAt(e, `Drag ${m.name ?? "the depot"} to move it`); return; }
@@ -490,12 +497,12 @@ function previewFor(e, tile) {
     R.setPreview(tiles, plan.ok, false, tool === "tunnel" ? "#8a63d2" : null);
     tipAt(e, trackTip(plan, tool), !plan.ok);
   } else if (tool === "station") {
-    const c = G.canPlaceStation(st, x, y);
+    const c = G.canPlaceStation(st, x, y, stationPref());
     const [px, py] = c.at ?? [x, y]; // beside a street junction
     R.setPreview([[px, py]], c.ok, true);
     const d = DISTRICTS[st.grid[G.idx(x, y)]];
-    const next = c.ok ? G.stationNextTo(st, px, py) : null;
-    const kind = next ? `Platform ${G.platformsOf(st, G.groupOf(st, next.id)).length + 1} of ${next.name}` : c.under ? "Underground station" : c.bridge ? "Bridge station" : c.dir === "c" ? "Station on the bend" : "Station";
+    const next = c.ok ? c.other ?? G.stationNextTo(st, px, py) : null;
+    const kind = c.ok && c.other ? `${c.under ? "Underground" : "Street-level"} platform of ${G.headOf(st, c.other.id)?.name ?? c.other.name} · change between levels` : next ? `Platform ${G.platformsOf(st, G.groupOf(st, next.id)).length + 1} of ${next.name}` : c.under ? "Underground station" : c.bridge ? "Bridge station" : c.dir === "c" ? "Station on the bend" : "Station";
     tipAt(e, c.ok ? `${kind}${d && !next ? ` in ${d.name}` : ""} · ${kr(c.cost)}${c.demolish ? " (buys out a house)" : ""}${c.moved ? " · goes beside the junction" : c.dir === "x" ? " · in the junction hall: every branch stops" : ""}` : c.reason, !c.ok);
   } else if (tool === "line" || tool === "edit") {
     const s = G.stationAt(st, x, y);
@@ -624,7 +631,12 @@ canvas.addEventListener("pointerup", (e) => {
     else { if (plan.ok && plan.cost) history.pop(); updateUndoButtons(); play("error"); flashHint(res.reason); }
   } else if (MOVE_TOOLS.has(tool) && (moveFrom || d.grab)) {
     const from = moveFrom ?? d.start;
-    if (from.x === tile.x && from.y === tile.y) { if (!moveFrom) flashHint("Drag it to where it should go."); previewFor(e, tile); return; }
+    if (from.x === tile.x && from.y === tile.y) {
+      if (!moveFrom && tool === "station" && G.canPlaceStation(st, tile.x, tile.y, stationPref()).ok) buildStation(tile);
+      else if (!moveFrom) flashHint("Drag it to where it should go.");
+      previewFor(e, tile);
+      return;
+    }
     moveTo(from, tile);
   } else if (tool === "tunnel" && tunnelMode === "sink" && d.start) {
     extendDrawing(d.tiles, tile);
@@ -646,16 +658,7 @@ canvas.addEventListener("pointerup", (e) => {
     if (res.ok) { play("build"); R.rebuildTrack(); markBuildings(true); R.rebuildStations(); buildMinimapBase(); renderPanel(); }
     else { if (plan.ok && plan.cost) history.pop(); updateUndoButtons(); play("error"); flashHint(res.reason); }
   } else if (tool === "station") {
-    if (G.canPlaceStation(st, tile.x, tile.y).ok) checkpoint("station");
-    const res = G.placeStation(st, tile.x, tile.y);
-    if (res.ok) {
-      play("station");
-      R.rebuildStations();
-      markBuildings(true);
-      syncLabels(true);
-      if (res.joined) flashHint(`Platform ${res.station.platform} added to ${res.station.name}. Route lines through it with Edit in the Lines panel.`);
-      renderPanel();
-    } else { play("error"); flashHint(res.reason); }
+    buildStation(tile);
   } else if (tool === "busstop") {
     const pier = stopMode === "pier";
     if ((pier ? G.canPlacePier : G.canPlaceBusStop)(st, tile.x, tile.y).ok) checkpoint(pier ? "ferry pier" : "bus stop");
@@ -724,6 +727,20 @@ function extendDrawing(tiles, tile) {
   }
 }
 
+/** The Station tool's click: a new station, a platform beside one, or one on the other level of its tile. */
+function buildStation(tile) {
+  if (G.canPlaceStation(st, tile.x, tile.y, stationPref()).ok) checkpoint("station");
+  const res = G.placeStation(st, tile.x, tile.y, stationPref());
+  if (res.ok) {
+    play("station");
+    R.rebuildStations();
+    markBuildings(true);
+    syncLabels(true);
+    if (res.stacked) flashHint(`${res.station.name} now has a platform on each level. Passengers change between the street and the tunnel here.`);
+    else if (res.joined) flashHint(`Platform ${res.station.platform} added to ${res.station.name}. Route lines through it with Edit in the Lines panel.`);
+    renderPanel();
+  } else { play("error"); flashHint(res.reason); }
+}
 /** Move a station, stop, pier or depot; lines follow it over the track. */
 function moveTo(from, tile) {
   const plan = G.planMove(st, from, tile);
@@ -807,6 +824,8 @@ function applyEdit(stations, loop, label = "line edit") {
 function toggleInLine(sid) {
   const l = G.lineById(st, editing);
   if (!l) return;
+  const twin = G.twinOf(st, sid);
+  if (twin && !l.stations.includes(sid) && l.stations.includes(twin.id)) sid = twin.id;
   if (l.stations.includes(sid)) {
     if (l.stations.length <= 2) { play("error"); flashHint("A line needs at least two stations. Delete the line instead?"); return; }
     applyEdit(l.stations.filter((x) => x !== sid), l.loop);
@@ -839,6 +858,7 @@ window.addEventListener("keydown", (e) => {
   if (R.following?.cab && CAMERA_KEYS.has(k)) return;
   if (CAMERA_KEYS.has(k)) { held.add(k); e.preventDefault(); return; }
   if (k === "8" && tool === "busstop") { stopMode = stopMode === "bus" ? "pier" : "bus"; showHint(); syncToolButtons(); play("click"); }
+  else if (k === "4" && tool === "station") { stationLevel = stationLevel === "street" ? "under" : "street"; showHint(); syncToolButtons(); play("click"); }
   else if (k === "3" && tool === "tunnel") { tunnelMode = tunnelMode === "new" ? "sink" : "new"; showHint(); syncToolButtons(); play("click"); }
   else if (k === "3") { tunnelMode = "new"; setTool("tunnel"); }
   else if (/^[1-9]$/.test(k)) setTool(TOOLS[Number(k) - 1]);
@@ -1707,7 +1727,7 @@ const { photoMode, whatsNew, showUnit, closeUnit } = extrasKit;
 const { openCat, closeCat, showSub, homeOf, syncToolButtons, revealTutTarget } = createBuildMenus({
   get $() { return $; }, get SUB_OF() { return SUB_OF; },
   get catOpen() { return catOpen; }, set catOpen(v) { catOpen = v; }, get kr() { return kr; },
-  get menuLock() { return menuLock; }, get st() { return st; }, get stopMode() { return stopMode; }, get tunnelMode() { return tunnelMode; },
+  get menuLock() { return menuLock; }, get st() { return st; }, get stopMode() { return stopMode; }, get tunnelMode() { return tunnelMode; }, get stationLevel() { return stationLevel; },
   get streetMode() { return streetMode; }, get tool() { return tool; }, get trafficMode() { return trafficMode; }
 });
 

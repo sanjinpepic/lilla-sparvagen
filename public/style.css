@@ -1210,3 +1210,6 @@ h2.withIcon { display: flex; align-items: center; gap: 8px; }
 .wkCols .wkLines > div { display: block; line-height: 1.4; }
 .wkCols .wkLines .ic { vertical-align: -3px; margin-right: 3px; }
 .wkCols .wkLines .chip { vertical-align: 1px; margin: 0 2px; }
+.platform .lvl { font: 700 11px var(--font-sign); letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); margin: 0 4px; }
+/* icons at the start of a note sit in the line, not above it */
+.tip-note > .ic { display: inline-block; vertical-align: -2px; margin-right: 4px; }

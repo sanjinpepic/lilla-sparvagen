@@ -65,7 +65,7 @@ export function createTunnels(ctx) {
       const dirs = ["N", "E", "S", "W"].filter((d) => t & ctx.BIT[d]);
       // how deep the track is where it leaves this tile: still in the tunnel, or up a ramp to the street
       const edgeDepth = (d) => { const r = linkOf(ctx.st, i, 1, ctx.BIT[d]); return !r ? 1 : r.level === 1 ? 1 : ctx.ramps.has(r.n) ? MOUTH : 0; };
-      const here = stationAt(ctx.st, tx, ty), station = here?.under ? here : null;
+      const station = stationAt(ctx.st, tx, ty, 1);
       const bend = dirs.length === 2 && !((dirs.includes("N") && dirs.includes("S")) || (dirs.includes("E") && dirs.includes("W")));
       if (dirs.length === 1) {
         // a dead end: the tunnel runs on to the far side of the tile and ends at a wall and buffers

@@ -1959,3 +1959,39 @@ describe("tunnels as their own level", () => {
     expect(G.planTunnelUpgrade(st, lPath(33, STREET_Y, 37, STREET_Y)).reason).toContain("already runs under");
   });
 });
+
+describe("two-level stations", () => {
+  test("a station on the street and one under it make one station, and passengers change between them", () => {
+    const st: any = newGame();
+    const [a, b] = starter(st, 24, 46);
+    st.money = 1e6;
+    expect(buildTrack(st, lPath(20, STREET_Y, 50, STREET_Y), "tunnel").ok).toBe(true); // a metro tunnel right under the tram street
+    // the tram stop, then the platform under it
+    const top: any = placeStation(st, 35, STREET_Y, G.SURFACE);
+    expect(top.ok && !top.station.under).toBe(true);
+    const c: any = G.canPlaceStation(st, 35, STREET_Y, G.UNDER);
+    expect(c.ok && c.under).toBe(true);
+    const low: any = placeStation(st, 35, STREET_Y, G.UNDER);
+    expect(low.stacked).toBe(true);
+    expect(low.station.under).toBe(true);
+    expect(G.groupOf(st, low.station.id)).toBe(G.groupOf(st, top.station.id));
+    expect(low.station.name).toBe(top.station.name);
+    expect(G.stationAt(st, 35, STREET_Y)).toBe(top.station); // the street one first
+    expect(G.stationAt(st, 35, STREET_Y, G.UNDER)).toBe(low.station);
+    expect(G.canPlaceStation(st, 35, STREET_Y).reason).toContain("both levels");
+    // a tram line through the street platform, a metro line through the tunnel one
+    const tram = createLine(st, [a.id, top.station.id, b.id]).line;
+    const m1 = placeStation(st, 21, STREET_Y).station;
+    expect(m1.under).toBe(true);
+    // asked for the street platform, the metro calls at the one its track reaches
+    const metro: any = createLine(st, [m1.id, top.station.id]).line;
+    expect(metro.stations[1]).toBe(low.station.id);
+    expect(tram.stations[1]).toBe(top.station.id);
+    expect(metro.path.every((p: any) => p[2] === 1)).toBe(true);
+    buyVehicle(st, tram.id);
+    buyVehicle(st, metro.id);
+    // from the tram's end to the metro's end: one change, at the two-level station
+    const r = G.routeTable(st).get(G.groupOf(st, b.id))?.get(G.groupOf(st, m1.id));
+    expect(r?.changes).toBe(1);
+  });
+});

@@ -217,6 +217,10 @@ const SV = {
   "Drag along existing track to sink it.": "Dra längs befintligt spår för att sänka ner det.", "That's underground already.": "Det ligger redan under jord.",
   "Depots stay above ground: move it off this stretch first.": "Depåer ligger ovan jord: flytta den från sträckan först.", "That's where it is already.": "Där står den redan.",
   "Nothing here to move.": "Inget att flytta här.", "The airport station stays at the airport.": "Flygplatsstationen stannar vid flygplatsen.",
+  "Street level": "Gatuplan", "Underground": "Under jord", "Street-level": "Gatuplan",
+  "On two levels: passengers change between the street and the tunnel here.": "På två plan: resenärerna byter mellan gatan och tunneln här.",
+  "There's a station on both levels here already.": "Det finns redan en station på båda planen här.",
+  "On tunnel track it's an underground station, under street track too: one station on two levels": "På tunnelspår blir det en tunnelbanestation, även under gatuspår: en station på två plan",
 };
 // phrases with numbers or names in them
 const SV_PATTERNS = [
@@ -347,6 +351,7 @@ export function tr(text) {
 
 // ---- longer texts with markup, translated where they're made
 const SV_LONG = {
+  "Click track, a bend, a bridge or a tunnel. Right beside an existing station, across the track, it becomes another platform. Drag a station to move it. Where there's street track over a tunnel, it goes on this level first; click the station again for a platform on the other level, and passengers change between them. Press <kbd>4</kbd> to switch.": "Klicka på spår, en kurva, en bro eller en tunnel. Precis bredvid en befintlig station, tvärs över spåret, blir den en till plattform. Dra en station för att flytta den. Där gatuspår går över en tunnel hamnar den på det här planet först; klicka på stationen igen för en plattform på det andra planet, och resenärerna byter mellan dem. Tryck <kbd>4</kbd> för att byta.",
 // tool hints with keys in them
   "Add more stations, then <kbd>Enter</kbd>. Click the first station again for a loop.": "Lägg till fler stationer, sedan <kbd>Enter</kbd>. Klicka på första stationen igen för en ringlinje.",
   "Click stations to add them (they slot in where they fit best) or to remove them. <kbd>Enter</kbd> when done.": "Klicka på stationer för att lägga till dem (de hamnar där de passar bäst) eller ta bort dem. <kbd>Enter</kbd> när du är klar.",
