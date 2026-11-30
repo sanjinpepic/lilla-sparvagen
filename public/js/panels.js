@@ -175,7 +175,7 @@ function linePageHtml(l) {
   const last = vs.length ? MODEL[vs[vs.length - 1].type] ?? MODEL.tram : null;
   return `<div class="linePage${isEditing ? " editing" : ""}">
     <button class="btn ghost small backBtn" data-act="backLines" type="button">‹ All lines</button>
-    <div class="lineHead"><span class="chip" style="background:${l.color}">${l.number}</span><strong class="rename" data-act="renameLine" data-line="${l.id}" title="Click to rename">${lineName(l)}</strong>
+    <div class="lineHead"><label class="chip lineColour" style="background:${l.color}" title="Pick the line's colour">${l.number}<input type="color" data-colour="${l.id}" value="${/^#[0-9a-f]{6}$/i.test(l.color) ? l.color : "#2f7de1"}" aria-label="Line colour"></label><strong class="rename" data-act="renameLine" data-line="${l.id}" title="Click to rename">${lineName(l)}</strong>
       ${isEditing ? `<button class="btn dark" data-act="doneEdit">Done</button>` : `<button class="btn ghost" data-act="edit" data-line="${l.id}">Edit</button>`}
       <button class="btn danger" data-act="del" data-line="${l.id}" title="Delete line (half of the vehicles' price back)" aria-label="Delete line">✕</button></div>
     ${stopsHtml}
@@ -636,6 +636,17 @@ ctx.$("tabBody").addEventListener("input", (e) => {
 });
 ctx.$("tabBody").addEventListener("change", (e) => {
   if (e.target.closest("[data-price]")) { play("click"); ctx.save(); }
+  const col = e.target.closest("[data-colour]");
+  if (col) {
+    const l = G.lineById(ctx.st, Number(col.dataset.colour));
+    if (!l || l.color === col.value) return;
+    ctx.checkpoint("line colour");
+    l.color = col.value;
+    play("click");
+    ctx.R.rebuildStations(); ctx.R.rebuildTrack(); ctx.syncLabels?.(true);
+    renderPanel();
+    return;
+  }
   const mv = e.target.closest("[data-move]");
   if (mv && mv.value) {
     ctx.checkpoint("move vehicle");

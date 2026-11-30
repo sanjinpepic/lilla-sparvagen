@@ -1284,3 +1284,37 @@ h2.withIcon { display: flex; align-items: center; gap: 8px; }
 .perkRow { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: rgb(29 35 41 / 0.05); }
 .perkRow span { display: flex; flex-direction: column; gap: 2px; }
 .perkRow small { opacity: 0.75; }
+
+/* the right-click menu on the map */
+.ctxMenu { position: fixed; z-index: 40; min-width: 180px; padding: 6px; border-radius: 12px; display: flex; flex-direction: column; gap: 2px; }
+.ctxMenu .ctxHead { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.7; padding: 4px 8px 2px; }
+.ctxMenu button { display: flex; align-items: center; gap: 8px; text-align: left; padding: 7px 10px; border-radius: 8px; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.ctxMenu button:hover, .ctxMenu button:focus-visible { background: rgba(255, 255, 255, 0.14); outline: 2px solid #f2a516; outline-offset: -2px; }
+/* the search box (/) */
+.searchBox { position: fixed; z-index: 40; top: 86px; left: 50%; transform: translateX(-50%); width: min(420px, calc(100vw - 32px)); padding: 10px; border-radius: 14px; display: flex; flex-direction: column; gap: 6px; }
+.searchBox input { font: inherit; font-size: 16px; padding: 9px 12px; border-radius: 10px; border: 0; background: #fffaf0; color: #1d2a3a; }
+.searchList { display: flex; flex-direction: column; gap: 2px; max-height: 50vh; overflow: auto; }
+.searchList button { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.searchList button small { margin-left: auto; opacity: 0.7; }
+.searchList button.on, .searchList button:hover { background: rgba(255, 255, 255, 0.14); }
+.searchList .chip { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
+.searchList p { margin: 4px 8px; }
+/* rebinding keys */
+.keyRow { padding-block: 3px; }
+.keyBtn { min-width: 64px; padding: 4px 10px; border-radius: 8px; border: 2px solid rgba(29, 42, 58, 0.2); background: #fffaf0; font: inherit; font-weight: 700; cursor: pointer; }
+.keyBtn.listening { border-color: #f2a516; background: #fff1cf; }
+/* accessibility: hint text size, calmer motion, clear focus everywhere */
+.hint, #tip, .toast { font-size: calc(1em * var(--hint, 1)); }
+body.calm *, body.calm *::before, body.calm *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }
+button:focus-visible, [role="button"]:focus-visible, .tool:focus-visible, .tab:focus-visible { outline: 3px solid #f2a516; outline-offset: 2px; }
+/* problems sorted by line */
+.pbMode { margin-left: auto; margin-right: 6px; padding: 3px 9px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, 0.35); background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.pbMode.on { background: #f2a516; border-color: #f2a516; color: #1d2a3a; }
+.probGroup { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 12px; margin: 6px 2px 0; }
+.probGroup .chip { min-width: 20px; padding: 0 5px; border-radius: 5px; color: #fff; text-align: center; font-size: 11px; }
+#problemList { max-height: 60vh; overflow: auto; }
+/* the line's colour: click the number chip */
+.lineColour { position: relative; cursor: pointer; }
+.lineColour input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; padding: 0; }
+.lineColour:focus-within { outline: 3px solid #f2a516; outline-offset: 2px; }

@@ -1,7 +1,7 @@
 // photo mode
 import * as G from "./world.js";
 import { play } from "./audio.js";
-import { DISTRICTS } from "./map.js";
+import { DISTRICTS, LANDMARKS } from "./map.js";
 import { tr } from "./i18n.js";
 import { icon } from "./icons.js";
 
@@ -29,6 +29,8 @@ function photoMode(on) {
       <label>Miniature <input type="range" min="0" max="2" step="0.1" value="1" data-ph="tilt"></label>
       <label>Focus <input type="range" min="0.2" max="0.8" step="0.02" value="0.5" data-ph="focus"></label>
       <label>Light <input type="range" min="0" max="24" step="0.25" value="${hourNow.toFixed(2)}" data-ph="hour"></label>
+      <button type="button" data-ph="postcard" data-tip="A postcard view of the city's sights, one after another">Postcard</button>
+      <button type="button" data-ph="golden" data-tip="The warm light just before sunset">Golden hour</button>
       <button type="button" data-ph="freeze">${ctx.speed ? "Freeze" : "Unfreeze"}</button>
       <button type="button" class="primary" data-ph="save">Save picture</button>
       <button type="button" data-ph="exit">Done</button>`;
@@ -44,6 +46,12 @@ function photoMode(on) {
       if (b.dataset.ph === "exit") photoMode(false);
       else if (b.dataset.ph === "freeze") { ctx.setSpeed(ctx.speed ? 0 : photo.wasSpeed || 1); b.textContent = ctx.speed ? "Freeze" : "Unfreeze"; }
       else if (b.dataset.ph === "save") savePhoto();
+      else if (b.dataset.ph === "postcard") nextPostcard();
+      else if (b.dataset.ph === "golden") {
+        const [, set] = ctx.R.daylightNow();
+        photo.hour = Math.max(0, set - 0.6);
+        bar.querySelector('[data-ph="hour"]').value = photo.hour.toFixed(2);
+      }
     });
     ctx.R.setTiltShift(photo.tilt, photo.focus);
     ctx.flashHint("Photo mode: frame your shot. Esc or Done to go back.");
@@ -54,6 +62,18 @@ function photoMode(on) {
     ctx.R.setTiltShift(0);
     photo = null;
   }
+}
+// postcards: each of the city's sights in turn, from a low angle with the city behind it
+let postcardAt = -1;
+function nextPostcard() {
+  const open = LANDMARKS.filter((l) => !ctx.st.open || ctx.st.open.includes(ctx.st.grid[G.idx(l.x, l.y)]));
+  const list = open.length ? open : LANDMARKS;
+  if (!list.length) return;
+  postcardAt = (postcardAt + 1) % list.length;
+  const l = list[postcardAt];
+  const yaw = [0.6, 2.2, 3.8, 5.2][postcardAt % 4];
+  ctx.R.postcard(l.x, l.y, 7 + (postcardAt % 3) * 2, yaw, 0.28 + (postcardAt % 2) * 0.12);
+  ctx.flashHint(l.name);
 }
 function savePhoto() {
   let shot;

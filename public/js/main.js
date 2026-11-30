@@ -20,6 +20,7 @@ import { createAirlines } from "./airlines.js";
 import { createNetMap } from "./netmap.js";
 import { createExtras } from "./extras.js";
 import { createBuildMenus } from "./buildMenus.js";
+import { createInterface, keyRemap } from "./interface.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -686,7 +687,11 @@ canvas.addEventListener("pointerup", (e) => {
     // a right click (not a drag) cancels whatever you were doing
     const r = canvas._rightDown;
     canvas._rightDown = null;
-    if (r && Math.hypot(e.clientX - r.x, e.clientY - r.y) < 5) cancelAction();
+    if (r && Math.hypot(e.clientX - r.x, e.clientY - r.y) < 5) {
+      // nothing to cancel: what can you do here?
+      if (tool === "look" && !(tool === "line" && lineDraft.length) && !R.following?.cab) uiKit.contextMenu(e, R.pick(e.clientX, e.clientY));
+      else cancelAction();
+    }
     return;
   }
   if (!drag || e.button !== 0) { drag = null; return; }
@@ -935,9 +940,13 @@ function toggleInLine(sid) {
 
 // ---------------------------------------------------------------- keyboard
 const CAMERA_KEYS = new Set(["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "q", "e", "z", "x", "+", "=", "-", "_", "pageup", "pagedown"]);
+let remap = null; // made on the first key press (the settings load further down)
+/** The key pressed, as the game knows it (after your own key bindings). */
+const gameKey = (e) => { const k = e.key.toLowerCase(); remap ??= keyRemap(settings.keys); return remap.has(k) ? remap.get(k) : k; };
 window.addEventListener("keydown", (e) => {
-  const k = e.key.toLowerCase();
-  if (e.target.tagName === "INPUT") return;
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA") return;
+  const k = gameKey(e);
+  if (!k) return;
   if (!$("overlay").hidden) {
     if (k === "escape") { if ($("card").classList.contains("wide")) closeShop(); else if (cardsKit.cardEscape) { $("overlay").hidden = true; cardsKit.cardEscape(); } }
     return;
@@ -970,12 +979,13 @@ window.addEventListener("keydown", (e) => {
   else if (k === "t") toggleTrafficView();
   else if (k === "u") toggleLandUse();
   else if (k === "k") photoMode(!extrasKit.photo);
+  else if (k === "/") { e.preventDefault(); uiKit.openSearch(); }
   else if (k === "f" && selected) { const s = G.stationById(st, selected); if (s) R.flyTo(s.x, s.y, 9); }
   else if (k === "tab") { e.preventDefault(); const tabs = ["goals", "lines", "info", "stats", "city"]; setTab(tabs[(tabs.indexOf(tab) + (e.shiftKey ? 4 : 1)) % 5]); }
   else if (k === "escape" && $("unitCard") && !$("unitCard").hidden) closeUnit();
   else if (k === "escape") { if (drag || (tool === "line" && lineDraft.length) || tool !== "look") cancelAction(); else menuCard(); }
 });
-window.addEventListener("keyup", (e) => held.delete(e.key.toLowerCase()));
+window.addEventListener("keyup", (e) => held.delete(gameKey(e)));
 window.addEventListener("blur", () => held.clear());
 
 function keyboardCamera(dt) {
@@ -1140,6 +1150,7 @@ $("followBar").addEventListener("click", (e) => {
 });
 
 // ---------------------------------------------------------------- problems: see what's wrong, fly to it
+let problemsByLine = false;
 let showProblems = false, lastProblems = 0, problems = null;
 function toggleProblems(on = !showProblems) {
   showProblems = on;
@@ -1168,7 +1179,7 @@ function refreshProblems(force = false) {
   badge.hidden = !serious;
   R.setOverlay(showProblems ? problems : null);
   if (!showProblems) return;
-  const items = problems.list.slice(0, 6).map((q, k) => {
+  const rowHtml = (q, k) => {
     const ico = icon({ station: "people", line: "tram", unserved: "home", breakdown: "alert", worn: "wrench", depot: "depot", junction: "route", desire: "line", works: "sign", strike: "people", snow: "snow" }[q.kind] ?? "alert", 18);
     const row = `<button class="probRow sev${q.sev >= 2 ? 2 : q.sev >= 1.2 ? 1 : 0}" data-k="${k}" type="button"><span class="pi">${ico}</span><span><b>${esc(q.text)}</b><small>${esc(q.fix)}</small></span></button>`;
     if (q.settle) return `<div class="probItem">${row}${q.buses ? `<button class="probBuy" data-buses="1" type="button" title="Replacement buses: only a quarter stay in">Buses · ${krShort(q.buses.cost)}</button>` : ""}<button class="probBuy" data-settle="1" type="button" title="Pay the crews: the strike ends now, and the council likes it">Settle · ${krShort(q.settle.cost)}</button></div>`;
@@ -1182,9 +1193,29 @@ function refreshProblems(force = false) {
     if (!q.buy) return row;
     const m = MODEL[q.buy.type];
     return `<div class="probItem">${row}<button class="probBuy" data-buy="${k}" type="button" title="Buy ${q.buy.n} × ${esc(m?.name ?? q.buy.type)} for line ${G.lineById(st, q.buy.line)?.number ?? ""}">Buy ${q.buy.n} · ${krShort(q.buy.cost)}</button></div>`;
-  }).join("");
+  };
+  // the worst six, or everything sorted under the line it's about (with each line's own fixes)
+  let items;
+  if (problemsByLine) {
+    const lineOf = (q) => q.line ?? q.buy?.line ?? q.swap?.line ?? (q.kind === "station" ? st.lines.find((l) => l.stations.includes(q.id))?.id : null) ?? (q.works != null ? st.lines.find((l) => { const w = st.works?.find((x) => x.id === q.works); return w && l.path?.some(([px, py, pl]) => !pl && w.tiles.includes(G.idx(px, py))); })?.id : null) ?? null;
+    const groups = new Map();
+    problems.list.forEach((q, k) => { const id = lineOf(q); if (!groups.has(id)) groups.set(id, []); groups.get(id).push([q, k]); });
+    const order = [...groups.keys()].sort((a, b) => (a == null) - (b == null) || (G.lineById(st, a)?.number ?? 0) - (G.lineById(st, b)?.number ?? 0));
+    items = order.map((id) => {
+      const l = id != null ? G.lineById(st, id) : null;
+      const head = l ? `<div class="probGroup"><span class="chip" style="background:${l.color}">${l.number}</span> ${esc(l.name ?? `${l.ferry ? "Ferry" : l.bus ? "Bus" : "Line"} ${l.number}`)}</div>` : `<div class="probGroup">${esc(tr("Elsewhere"))}</div>`;
+      return head + groups.get(id).map(([q, k]) => rowHtml(q, k)).join("");
+    }).join("");
+  } else items = problems.list.slice(0, 6).map(rowHtml).join("");
   $("problemList").innerHTML = items || '<p class="probNone">All good! Nobody is stuck, full or forgotten. 🎉</p>';
 }
+$("problemMode").addEventListener("click", () => {
+  problemsByLine = !problemsByLine;
+  $("problemMode").classList.toggle("on", problemsByLine);
+  $("problemMode").setAttribute("aria-pressed", String(problemsByLine));
+  refreshProblems(true);
+  play("click");
+});
 $("problemList").addEventListener("click", (e) => {
   const fix = e.target.closest(".probBuy");
   for (const [key, fn, label, ok] of [["settle", G.settleStrike, "settle the strike", "The crews are back at work."], ["buses", G.hireBuses, "replacement buses", "Replacement buses are on their way."], ["plough", G.sendPloughs, "ploughs", "The ploughs are out."]]) {
@@ -1533,6 +1564,8 @@ function applySettings() {
   if (st && !$("hint").hidden) showHint();
   document.body.classList.toggle("noLabels", !settings.labels);
   document.documentElement.style.setProperty("--ui", settings.ui);
+  document.documentElement.style.setProperty("--hint", settings.hintSize ?? 1);
+  document.body.classList.toggle("calm", !!settings.calm);
   document.body.dataset.ui = settings.ui;
 }
 function settingsCard() {
@@ -1549,6 +1582,8 @@ function settingsCard() {
       row("Overhead wires", "The wires and poles over street track and railway.", chk("wires")),
       row("Station signs", "Names and waiting counts over the map.", chk("labels")),
       row("Interface size", "Bigger or smaller buttons and text.", sel("ui", [[0.9, "Small"], [1, "Normal"], [1.12, "Large"]])),
+      row("Hint text", "The tips at the bottom of the screen and over buttons.", sel("hintSize", [[1, "Normal"], [1.2, "Large"], [1.45, "Larger"]])),
+      row("Calmer motion", "Fewer bounces and wobbles in the interface.", chk("calm")),
     ])}
     ${group("Sound", [
       row("Traffic", "The engine rumble (or hooves) of busy streets.", sel("trafficSound", [[1, "Normal"], [0.4, "Quiet"], [0, "Off"]])),
@@ -1556,11 +1591,18 @@ function settingsCard() {
       row("Station announcements", "In the cab: a chime and the next stop, spoken.", chk("announce")),
     ])}
     <p class="setNote">Music and the main volume are on the speaker button in the top bar.</p>
+    ${group("Keys", [uiKit.keysHtml(settings.keys ?? {})])}
     ${group("Game", [
       row("Line colours", "Colour-blind safe colours keep lines apart for everyone. Recolours this city's lines too.", `<select data-set="palette"><option value="classic"${settings.palette !== "safe" ? " selected" : ""}>Classic</option><option value="safe"${settings.palette === "safe" ? " selected" : ""}>Colour-blind safe</option></select>`),
       row("Language", "English, or Svenska.", `<select data-set="lang"><option value="en"${settings.lang !== "sv" ? " selected" : ""}>English</option><option value="sv"${settings.lang === "sv" ? " selected" : ""}>Svenska</option></select>`),
     ])}
   </div>`, [{ label: "Done", cls: "dark", do: () => {} }], () => {});
+  uiKit.wireKeys($("card"), { ...(settings.keys ?? {}) }, (bound) => {
+    settings.keys = { ...bound };
+    remap = keyRemap(settings.keys);
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {}
+    play("click");
+  });
   $("card").querySelectorAll("[data-set]").forEach((el) => el.addEventListener("change", () => {
     const k = el.dataset.set;
     const was = settings.lang;
@@ -1582,6 +1624,7 @@ function menuCard() {
     { label: "Controls", cls: "ghost", icon: "help", group: "Play", do: () => helpCard() },
     { label: "Settings", cls: "ghost", icon: "wrench", group: "Play", do: () => settingsCard() },
     { label: "Photo mode", cls: "ghost", icon: "camera", group: "Play", do: () => photoMode(true) },
+    { label: "Find…", cls: "ghost", icon: "search", group: "Play", do: () => setTimeout(() => uiKit.openSearch(), 50) },
     ...(st.mode === "career" ? [{ label: "Tutorial", cls: "ghost", icon: "flag", group: "Play", do: () => startTutorial() }] : []),
     { label: "Chronicle", cls: "ghost", icon: "newspaper", group: "Your city", do: () => chronicleCard() },
     { label: "Achievements", cls: "ghost", icon: "trophy", group: "Your city", do: () => achievementsCard() },
@@ -1843,6 +1886,16 @@ const { openCat, closeCat, showSub, homeOf, syncToolButtons, revealTutTarget, ma
   get streetMode() { return streetMode; }, get tool() { return tool; }, get trafficMode() { return trafficMode; }
 });
 
+// the right-click menu, the search box and your own keys: see interface.js
+const uiKit = createInterface({
+  get st() { return st; }, get R() { return R; }, esc, play,
+  startFollow: (id) => startFollow(id), toggleCab: (m) => toggleCab(m), setTab: (t) => setTab(t), openLinePage: (id) => openLinePage(id),
+  roadInfo: (tile) => roadInfo(tile), setTool: (t) => setTool(t),
+  selectStation: (s) => { selected = G.groupOf(st, s.id); setTab("info"); syncLabels(true); renderPanel(); },
+  lineFrom: (s) => { setTool("line"); lineDraft = [s.id]; showHint(); renderPanel(); },
+  placeBusStop: (tile) => { if (G.canPlaceBusStop(st, tile.x, tile.y).ok) checkpoint("bus stop"); const res = G.placeBusStop(st, tile.x, tile.y); if (res.ok) { play("station"); R.rebuildStations(); markBuildings(true); syncLabels(true); renderPanel(); } else { play("error"); flashHint(res.reason); } },
+  placeStation: (tile) => buildStation(tile),
+});
 /** The land-use view (U): homes orange, shops and offices blue, parks green, with a little legend. */
 /** U: homes and shops → land value → noise and air → off. A button can ask for a view (true = homes and shops). */
 function toggleLandUse(want) {

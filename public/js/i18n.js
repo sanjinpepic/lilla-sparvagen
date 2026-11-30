@@ -8,6 +8,7 @@ export const getLang = () => lang;
 export function setLang(l) { lang = l === "sv" ? "sv" : "en"; if (typeof document !== "undefined") { document.documentElement.lang = lang; if (lang === "sv") startDom(); } }
 
 const SV = {
+  "By line": "Per linje", "Elsewhere": "Övrigt", "Sort the problems under the line they're about": "Sortera problemen under linjen de gäller", "Find": "Sök", "Find…": "Sök…", "Find a station, line, district or sight": "Sök en station, linje, stadsdel eller sevärdhet", "Nothing by that name.": "Inget med det namnet.", "District": "Stadsdel", "Sight": "Sevärdhet", "Follow": "Följ", "Ride in the cab": "Åk i förarhytten", "New line from here": "Ny linje härifrån", "Street info": "Om gatan", "Bus stop here": "Busshållplats här", "Stop here": "Hållplats här", "Centre here": "Centrera här", "Bulldoze…": "Riv…", "Keys": "Tangenter", "Pan forward": "Panorera framåt", "Pan back": "Panorera bakåt", "Pan left": "Panorera vänster", "Pan right": "Panorera höger", "Turn left": "Vrid vänster", "Turn right": "Vrid höger", "Zoom in": "Zooma in", "Zoom out": "Zooma ut", "Pause / play": "Paus / spela", "Traffic view": "Trafikvy", "Land use": "Markanvändning", "Click a key, then press the new one. Esc keeps it as it was.": "Klicka på en tangent och tryck sedan den nya. Esc behåller den som den var.", "Reset keys": "Återställ tangenter", "Press a key…": "Tryck en tangent…", "Hint text": "Tipstext", "The tips at the bottom of the screen and over buttons.": "Tipsen längst ner på skärmen och över knappar.", "Larger": "Större", "Calmer motion": "Lugnare rörelser", "Fewer bounces and wobbles in the interface.": "Färre studsar och gungningar i gränssnittet.", "Postcard": "Vykort", "Golden hour": "Gyllene timmen", "A postcard view of the city's sights, one after another": "Vykortsvyer av stadens sevärdheter, en i taget", "The warm light just before sunset": "Det varma ljuset strax före solnedgången",
   // ---- toolbox, tabs, top bar
   "Look": "Titta", "Track": "Spår", "Tunnel": "Tunnel", "Station": "Station", "Line": "Linje", "Road": "Väg", "Streets": "Gator", "Bus stop": "Busshållplats", "Depot": "Depå", "Bulldoze": "Riv",
   "Goals": "Mål", "Lines": "Linjer", "Stats": "Statistik", "City": "Stad",
@@ -38,7 +39,7 @@ const SV = {
   "Interface size": "Gränssnittets storlek", "Make buttons and text bigger or smaller.": "Gör knappar och text större eller mindre.", "Small": "Liten", "Normal": "Normal", "Large": "Stor",
   "Street life": "Gatuliv", "Cars, wagons, cyclists and people strolling. Fewer is faster.": "Bilar, vagnar, cyklister och flanörer. Färre går snabbare.", "Full": "Fullt", "Light": "Lätt", "Off": "Av",
   "Traffic sound": "Trafikljud", "The engine rumble (or hooves) of busy streets.": "Motorbrummet (eller hovarna) på livliga gator.", "Quiet": "Tyst",
-  "Line colours": "Linjefärger", "Colour-blind safe colours keep lines apart for everyone. Recolours this city's lines too.": "Färgblindsäkra färger håller isär linjerna för alla. Färgar om stadens linjer också.", "Classic": "Klassiska", "Colour-blind safe": "Färgblindsäkra",
+  "Line colours": "Linjefärger", "Pick the line's colour": "Välj linjens färg", "Line colour": "Linjefärg", "Colour-blind safe colours keep lines apart for everyone. Recolours this city's lines too.": "Färgblindsäkra färger håller isär linjerna för alla. Färgar om stadens linjer också.", "Classic": "Klassiska", "Colour-blind safe": "Färgblindsäkra",
   "Nature": "Natur", "Grass in the parks, flowers, falling leaves, fireflies and morning mist. Less is faster.": "Gräs i parkerna, blommor, fallande löv, eldflugor och morgondimma. Mindre går snabbare.",
   "City sounds": "Stadens ljud", "Motors, doors, wheels on curves, gulls by the water and birds in the parks.": "Motorer, dörrar, hjul i kurvor, måsar vid vattnet och fåglar i parkerna.",
   "Station announcements": "Hållplatsutrop", "In the cab view: a chime and the next stop, spoken.": "I förarhytten: en ljudsignal och nästa hållplats, uppläst.",
@@ -361,6 +362,8 @@ const SV = {
 };
 // phrases with numbers or names in them
 const SV_PATTERNS = [
+  [/^Open line (\d+)$/, "Öppna linje $1"],
+  [/^(.+): info$/, "$1: info"],
   [/^Loan repayments: ([\d ]+) kr this week\.$/, "Amorteringar: $1 kr den här veckan."],
   [/^The bank lends you ([\d ]+) kr: (\d+) kr a week for (\d+) weeks\.$/, "Banken lånar ut $1 kr till dig: $2 kr i veckan i $3 veckor."],
   [/^Election (\d+): a transit-friendly majority wins \((\d+)% of trips without a car\)\. Grants up a fifth for four years\.$/, "Val $1: en kollektivtrafikvänlig majoritet vinner ($2 % av resorna utan bil). Bidragen höjs med en femtedel i fyra år."],
