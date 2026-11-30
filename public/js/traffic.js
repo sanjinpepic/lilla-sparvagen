@@ -828,6 +828,12 @@ export function createTraffic(ctx) {
             ctx.entranceAt.set(head.id, [wx + side[0] * 0.8, wz + side[1] * 0.8]);
           }
         }
+      } else if (!s.high && ctx.st.zone[i] === ZONE.STREET && isStreetJunction(ctx.st, i)) {
+        // a stop right on a street crossing: painted waiting areas level with the road, so the cross
+        // street stays open (no walls, canopy or hall across it)
+        g.add(new THREE.Mesh(ctx.crossingPlatformGeo, ctx.vcMat), ctx.glowPoints([[0.47, 0.5, 0.48]], ctx.stationGlowMat));
+        g.position.set(wx, LAND_TOP, wz);
+        if (vertical) g.rotation.y = Math.PI / 2;
       } else {
         g.add(new THREE.Mesh(ctx.platformGeo, ctx.vcMat), ctx.glowPoints([[-0.25, 0.4, -0.44], [0.25, 0.4, -0.44], [-0.25, 0.4, 0.44], [0.25, 0.4, 0.44]], ctx.stationGlowMat));
         if (tier) {

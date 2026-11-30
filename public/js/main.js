@@ -212,7 +212,7 @@ const { exportCity, importCity, shareCity, openSharedLink } = createCityFiles({
 const achievementsKit = createAchievements({
   get chron() { return chron; }, get esc() { return esc; }, get news() { return news; },
   get scores() { return scores; }, get showCard() { return showCard; }, get st() { return st; },
-  get toast() { return toast; }
+  get toast() { return toast; }, get $() { return $; }
 });
 const { ACHIEVEMENTS, achieved, checkAchievements, achievementsCard } = achievementsKit;
 // ---------------------------------------------------------------- scores (stars per challenge, best week per day)

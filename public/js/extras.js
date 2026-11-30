@@ -72,7 +72,7 @@ function savePhoto() {
 
 // ---------------------------------------------------------------- what's new
 // Shown once after an update, the first time you enter a city (and any time from the main menu).
-const NEWS_ID = "2026-12-years";
+const NEWS_ID = "2026-12-achievements";
 function whatsNew(force, back = () => {}) {
   let seen = null;
   try { seen = localStorage.getItem("lilla.news"); } catch {}
@@ -82,7 +82,9 @@ function whatsNew(force, back = () => {}) {
   try { localStorage.setItem("lilla.news", NEWS_ID); } catch {}
   const item = (t, d) => `<li><b>${tr(t)}</b> ${tr(d)}</li>`; // whole sentences with markup: translated here, not on screen
   ctx.showCard(`<h2>What's new</h2><ul class="newsList">
-    ${item("Trams, metros and trains from round the world.", "The Tatra T3, K2 and KT8D5, Škoda 14T and 15T, Milan's Ventotto, the PCC streamliner, a Düwag GT6, Amsterdam's Werkspoor 3G, Zürich's Tram 2000, the London Tube, Moscow's 81-717, the Copenhagen Metro, the Shinkansen 0 and E5, the TGV and the ICE.")}
+    ${item("30 new achievements.", "In sections, with a progress bar for the ones you count towards: 50 vehicles, a million riders, 12 models, 8 countries, a jumbo jet to Tokyo.")}
+    ${item("Stations in any order.", "Build the street, the tunnel or the viaduct first, in any order: a drag across another level's track passes over or under it, and a stop on a street crossing leaves the cross street open.")}
+    ${item("Trams, metros, trains, buses and ferries from round the world.", "The Tatra T3, K2 and KT8D5, Škoda 14T and 15T, Milan's Ventotto, the PCC streamliner, a Düwag GT6, Amsterdam's Werkspoor 3G, Zürich's Tram 2000, the London Tube, Moscow's 81-717, the Copenhagen Metro, the Shinkansen 0 and E5, the TGV and the ICE. Buses from the Renault TN6 and the Routemaster to the Ikarus bendy bus and the tram-like Exqui.City; ferries from the Vaporetto and the Star Ferry to the Staten Island Ferry and Stockholm's flying electric P-12.")}
     ${item("Couple them in pairs.", "A full-up line can run its trams, metros and trains as coupled sets: twice the room, one driver, one slot on the track. Every stop needs a longer platform first.")}
     ${item("A century, year by year.", "The clock now runs with your city, and the eras take longer to earn. New vehicles reach the shop through the years in between, like the 1910 motor car with trailer.")}
     ${item("Move stations.", "Drag a station, stop, pier or depot to another tile (or Move on its card): it keeps its name, crowd and lines.")}

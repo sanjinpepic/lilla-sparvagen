@@ -2222,3 +2222,37 @@ describe("coupled sets", () => {
     expect(back.vehicles.filter((v: any) => v.type === "tram+2").length).toBe(2);
   });
 });
+
+describe("stations in any build order", () => {
+  const X = 32, Y = 44; // a street crossing in Södermalm
+  const fresh = () => { const st: any = startMode("free", { seed: 3 }); st.money = 1e8; return st; };
+  const ns = (a: number, b: number) => lPath(X, Y + a, X, Y + b), ew = (a: number, b: number) => lPath(X + a, Y, X + b, Y);
+  const orders: [string, (st: any) => void][] = [
+    ["street, station, tunnel from the station", (st) => { buildTrack(st, ns(-5, 5)); placeStation(st, X, Y); buildTrack(st, ew(0, 7), "tunnel"); buildTrack(st, ew(0, -7), "tunnel"); }],
+    ["street, station, tunnel ending on it", (st) => { buildTrack(st, ns(-5, 5)); placeStation(st, X, Y); buildTrack(st, ew(-7, 0), "tunnel"); buildTrack(st, ew(7, 0), "tunnel"); }],
+    ["tunnel, station, street from the station", (st) => { buildTrack(st, ew(-7, 7), "tunnel"); placeStation(st, X, Y, G.UNDER); buildTrack(st, ns(0, -5)); buildTrack(st, ns(0, 5)); }],
+    ["tunnel, station, street along it", (st) => { buildTrack(st, ew(-7, 7), "tunnel"); placeStation(st, X, Y, G.UNDER); buildTrack(st, ew(-5, 5)); }],
+    ["viaduct, station, street from the station", (st) => { buildTrack(st, ew(-7, 7), "elevated"); placeStation(st, X, Y, G.ABOVE); buildTrack(st, ns(0, 5)); buildTrack(st, ns(0, -5)); }],
+    ["street, station, viaduct from the station", (st) => { buildTrack(st, ns(-5, 5)); placeStation(st, X, Y); buildTrack(st, ew(0, 7), "elevated"); buildTrack(st, ew(0, -7), "elevated"); }],
+  ];
+  for (const [name, build] of orders) test(name, () => {
+    const st = fresh();
+    build(st);
+    const i = idx(X, Y);
+    const levels = [G.SURFACE, G.UNDER, G.ABOVE].filter((lv) => G.bitsAt(st, i, lv) & HAS);
+    expect(levels.length).toBe(2); // both levels pass through, neither is a ramp
+    for (const lv of levels) {
+      expect([G.N | G.S, G.E | G.WEST]).toContain(G.bitsAt(st, i, lv) & 15);
+      if (!stationAt(st, X, Y, lv)) expect(placeStation(st, X, Y, lv).ok).toBe(true);
+      expect(stationAt(st, X, Y, lv)).toBeTruthy();
+    }
+    // and a line runs along each level, stopping there
+    for (const lv of levels) {
+      const along = (G.bitsAt(st, i, lv) & (G.N | G.S)) ? [[X, Y - 5], [X, Y + 5]] : [[X - 7, Y], [X + 7, Y]];
+      const ends = along.map(([x, y]) => stationAt(st, x, y, lv) ?? placeStation(st, x, y, lv).station);
+      const l = createLine(st, [ends[0].id, G.stationAt(st, X, Y).id, ends[1].id]);
+      expect(l.ok).toBe(true);
+      expect(l.line.broken).toBeFalsy();
+    }
+  });
+});

@@ -313,8 +313,11 @@ export function lPath(ax, ay, bx, by) {
 }
 
 /**
- * Which level each tile of a drag goes on: the tool's own (street, or tunnels), except that a drag
- * starting or ending on track of the other level joins it there (that tile becomes the ramp).
+ * Which level each tile of a drag goes on: the tool's own (street, tunnel or viaduct), except that a
+ * drag starting or ending where track of another level comes to a dead end joins it there (that tile
+ * becomes the ramp). Where the other level's track runs on through the tile, or has a station on it,
+ * the drag simply passes over or under on its own level, so the order you build things in doesn't
+ * matter.
  */
 function dragLevels(st, tiles, mode) {
   const want = mode === "tunnel" ? UNDER : mode === "elevated" ? ABOVE : SURFACE;
@@ -323,7 +326,15 @@ function dragLevels(st, tiles, mode) {
     const i = idx(x, y);
     const end = k === 0 || k === tiles.length - 1;
     if (bitsAt(st, i, want) & HAS || !end) return want;
-    return NEXT[want].find((o) => bitsAt(st, i, o) & HAS) ?? want;
+    const nb = tiles.length > 1 ? tiles[k === 0 ? 1 : tiles.length - 2] : null;
+    const dir = nb && DIRS.find(([dx, dy]) => x + dx === nb[0] && y + dy === nb[1]);
+    return NEXT[want].find((o) => {
+      if (!(bitsAt(st, i, o) & HAS)) return false;
+      if (!dir) return true; // a single click on the other level: it's that track
+      if (stationAt(st, x, y, o)) return false; // stations don't go on ramps
+      const m = bitsAt(st, i, o) & 15;
+      return (m & (m - 1)) === 0; // a dead end: carry on into it (the ramp, which has to be straight)
+    }) ?? want;
   });
 }
 /** Price a stretch of track. mode: "surface" or "tunnel". Existing track is reused for free. */
@@ -513,6 +524,10 @@ function besideJunction(st, x, y) {
     if (c.ok && !c.under) return [nx, ny];
   }
   return null;
+}
+/** A street tile where another street crosses the street track on it (platforms there would block it). */
+export function streetCrossing(st, i) {
+  return st.zone[i] === ZONE.STREET && isStreetJunction(st, i);
 }
 
 export function placeStation(st, x, y, want) {
@@ -2482,6 +2497,7 @@ function runRequests(st) {
     const ok = q.kind === "link" ? linked(st, q.a, q.b) : q.kind === "traffic" ? carsInto(st, q.d) <= q.target : q.kind === "carfree" ? carFreeIn(st, q.d) >= CARFREE_STREET : servedTile(st, q.x, q.y);
     if (ok) {
       q.state = "done";
+      st.kept = (st.kept ?? 0) + 1;
       st.money += q.reward;
       st.trust = Math.min(100, st.trust + TRUST_KEPT);
       emit(st, { type: "request-done", request: q });
@@ -2516,7 +2532,8 @@ export const LAST_YEAR = { year: 2026, riders: 1800000 };
 /** The year each vehicle reaches the shop in the long game. */
 export const YEAR_OF = {
   lis_28: 1904, sthlm_classic: 1904, gbg_m21: 1904, bus_vabis: 1904, ferry_steam: 1904,
-  se_trailer: 1910, mel_w: 1918, mil_ventotto: 1924, sthlm_lidingo: 1930, tor_pcc: 1937, mlm_mustang: 1944,
+  ferry_vaporetto: 1925, bus_tn6: 1932, bus_bulldog: 1946, se_trailer: 1910, mel_w: 1918, mil_ventotto: 1924, sthlm_lidingo: 1930, tor_pcc: 1937, mlm_mustang: 1944,
+  bus_routemaster: 1956, ferry_star: 1958, bus_ikarus: 1975, ferry_staten: 1981, bus_o405: 1987, bus_nrm: 2012, bus_exquicity: 2017, ferry_candela: 2023,
   sthlm_cx: 1950, bus_dd: 1950, ferry_waxholm: 1950, bru_pcc: 1952, de_gt6: 1955, gbg_m25: 1957, ams_3g: 1959, cz_t3: 1961, par_mp89: 1963, jp_0: 1964, cz_k2: 1966,
   train: 1968, sj_rc6: 1968, bus_volvo: 1968, gbg_m29: 1969, bus_gbg_gs: 1972, bus_mlm_ml: 1972, lon_1973: 1974, zh_tram2000: 1976, be_am08: 1978, msk_717: 1979, fr_tgv: 1981, gbg_m31: 1984, cz_kt8: 1986, par_mi09: 1988, sj_x2: 1990, de_ice1: 1991, nl_sng: 1993, sthlm_c20: 1997,
   tram: 2002, cph_metro: 2002, cz_14t: 2006, cz_15t: 2011, jp_e5: 2011, bus_blue: 2002, oresund_x31: 2002, vie_ulf: 2004, ams_m5: 2005, sj_x40: 2005, bus_mlm_green: 2005, par_citadis: 2007, gbg_m32: 2007,
@@ -3114,7 +3131,6 @@ export function canPlaceBusStop(st, x, y) {
   if (depotAt(st, x, y)) return { ok: false, reason: "That's a depot." };
   if (!isOpenTile(st, i)) return { ok: false, reason: closedReason(st, i) };
   if (isWater(st, i) || st.zone[i] !== ZONE.STREET) return { ok: false, reason: "Bus stops go on a street." };
-  if (isTunnel(st, i)) return { ok: false, reason: "Not over a tunnel." };
   if (PRICES.busStop > st.money) return { ok: false, reason: "Not enough money." };
   return { ok: true, cost: PRICES.busStop };
 }

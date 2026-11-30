@@ -46,6 +46,19 @@ export function createStations(ctx) {
     p.add(new THREE.BoxGeometry(0.02, 0.09, 0.16), "#1f5fae", { x: 0.44, y: 0.62, z: 0.47 });
     return p.merge();
   })();
+  // a stop on a street crossing: the cross street runs through, so just painted waiting areas level
+  // with the road (a yellow edge line, a cross-hatch) and a stop sign on the corner, nothing in the way
+  const crossingPlatformGeo = (() => {
+    const p = parts();
+    for (const side of [-1, 1]) {
+      p.add(new THREE.BoxGeometry(0.96, 0.006, 0.12), "#d9d4c8", { y: 0.004, z: side * 0.43 });
+      p.add(new THREE.BoxGeometry(0.96, 0.008, 0.02), "#f2c24a", { y: 0.005, z: side * 0.37 });
+      for (const x of [-0.3, 0, 0.3]) p.add(new THREE.BoxGeometry(0.1, 0.008, 0.012), "#f4f1ea", { x, y: 0.006, z: side * 0.43, ry: Math.PI / 4 });
+    }
+    p.add(new THREE.CylinderGeometry(0.012, 0.012, 0.55, 5), "#4b5560", { x: 0.47, y: 0.27, z: 0.48 });
+    p.add(new THREE.BoxGeometry(0.02, 0.09, 0.16), "#1f5fae", { x: 0.47, y: 0.52, z: 0.48 });
+    return p.merge();
+  })();
 
   // platform round the outside of a bend; base orientation is the W–S corner, centred on (-0.5, 0.5)
   const OUTER = 0.5 + LANE + 0.23;
@@ -418,6 +431,7 @@ export function createStations(ctx) {
     kioskGeo,
     portalGeo,
     platformGeo,
+    crossingPlatformGeo,
     OUTER,
     curvePlatformGeo,
     cornerOf,
