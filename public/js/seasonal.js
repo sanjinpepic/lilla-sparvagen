@@ -127,7 +127,7 @@ export function createSeasonal(ctx) {
     const st = ctx.st;
     if (!st) return;
     month = monthOf(st);
-    key = `${month}|${st.levelVer ?? 0}|${st.roadCount ?? 0}`;
+    key = `${month}`; // new buildings and streets rebuild this along with them (throttled); here only the month
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), pos = new THREE.Vector3();
     const inst = (geo, mat, list, shadow = true) => {
       if (!list.length) return null;
@@ -328,7 +328,7 @@ export function createSeasonal(ctx) {
   function update(t, hour) {
     const st = ctx.st;
     if (!st) return;
-    if (`${monthOf(st)}|${st.levelVer ?? 0}|${st.roadCount ?? 0}` !== key) {
+    if (`${monthOf(st)}` !== key) {
       // into or out of June: the parks clear a lawn round each maypole (the buildings rebuild, and this with them)
       const was = month, now = monthOf(st);
       if (was >= 0 && was !== now && (was === JUNE || now === JUNE) && ctx.rebuildBuildings) ctx.rebuildBuildings();

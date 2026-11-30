@@ -20,8 +20,7 @@ export function createFurniture(ctx) {
     bike: (() => {
       const p = parts(), r = 0.017, tyre = "#2b2f33";
       for (const x of [-0.032, 0.032]) {
-        p.add(new THREE.TorusGeometry(r, 0.0035, 4, 12), tyre, { x, y: r + 0.002 });
-        p.add(new THREE.CylinderGeometry(0.003, 0.003, 0.006, 5), "#9aa3aa", { x, y: r + 0.002, rx: Math.PI / 2 }); // hub
+        p.add(new THREE.TorusGeometry(r, 0.0035, 3, 8), tyre, { x, y: r + 0.002 }); // a few pixels across: an octagon will do
       }
       const rod = (ax, ay, bx, by, t = 0.004) => p.add(new THREE.BoxGeometry(Math.hypot(bx - ax, by - ay), t, t), "#ffffff", { x: (ax + bx) / 2, y: (ay + by) / 2, rz: Math.atan2(by - ay, bx - ax) });
       const hy = r + 0.002;
@@ -330,6 +329,7 @@ export function createFurniture(ctx) {
     }
     for (const [kind, list] of Object.entries(lists)) {
       const mesh = new THREE.InstancedMesh(GEO[kind], LIT.has(kind) ? litMat : ctx.vcMat, list.length);
+      mesh.name = `furniture:${kind}`;
       list.forEach((it, k) => {
         m.compose(pos.set(it.x, it.y, it.z), q.setFromAxisAngle(up, it.yaw), it.sc ? one.set(...it.sc) : one.setScalar(SCALE[kind] ?? 1));
         mesh.setMatrixAt(k, m);

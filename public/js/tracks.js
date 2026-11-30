@@ -476,6 +476,7 @@ export function createTracks(ctx) {
     for (const [key, list] of Object.entries(lists)) {
       const mat = key === "dash" ? dashMat : ctx.vcMat;
       const mesh = new THREE.InstancedMesh(GEO[key], mat, list.length);
+      mesh.name = `track:${key}`;
       list.forEach(([x, y, z, ry, sy, sx, pitch], k) => {
         q.setFromEuler(e.set(0, ry, pitch, "YZX"));
         m.compose(new THREE.Vector3(x, y, z), q, sc.set(sx, sy, 1));
