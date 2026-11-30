@@ -4,7 +4,7 @@ import { MapControls } from "three/addons/controls/MapControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { W, H, DISTRICTS, LANDMARKS, ZONE, CITY, CITIES } from "./map.js";
-import { signalPhase, SIGNAL_CYCLE, isStreetJunction, ctlAt, idx, HAS, TUNNEL, N, E, S, WEST, PATIENCE, VEHICLES, lineById, isWater, stationAt, rampDir, EVENT_TYPES, GAME_HOUR, isOpenDistrict, junctionTiles, trafficLevels, drivesRight, drivable } from "./world.js";
+import { signalPhase, SIGNAL_CYCLE, isStreetJunction, ctlAt, idx, HAS, TUNNEL, N, E, S, WEST, PATIENCE, VEHICLES, lineById, isWater, stationAt, rampDir, EVENT_TYPES, GAME_HOUR, isOpenDistrict, junctionTiles, trafficLevels, drivesRight, drivable, rampUpDir } from "./world.js";
 import { MODEL, noseProfile, noseReach, colorOf } from "./fleet.js";
 import { hash, choose, colored, parts, LAND_TOP, RAIL_Y, WATER_Y, LANE, UNDER, MOUTH, DROP, PITCH, toWorld, FACADES, ROOFS, GLASS, LIT } from "./geo.js";
 export { toWorld };
@@ -212,18 +212,23 @@ export function createRenderer(canvas) {
   const surface = (i) => (st.track[i] & HAS) && !(st.track[i] & TUNNEL);
   // land tiles where track ramps down into a tunnel (tile -> direction bit towards the mouth)
   let ramps = new Map();
+  // street tiles where track climbs up onto a viaduct (tile -> direction bit towards it)
+  let rampsUp = new Map();
   function computeRamps() {
     ramps = new Map();
+    rampsUp = new Map();
     for (let i = 0; i < W * H; i++) {
       const b = rampDir(st, i);
       if (b && !isWater(st, i)) ramps.set(i, b);
+      const u = rampUpDir(st, i);
+      if (u) rampsUp.set(i, u);
     }
   }
 
   // street surfaces through the eras: see ground.js
   const { buildLand, buildLamps } = createGround({
     get buildGrass() { return buildGrass; }, get lampGlowMat() { return lampGlowMat; },
-    get plainMat() { return plainMat; }, get ramps() { return ramps; }, get st() { return st; },
+    get plainMat() { return plainMat; }, get ramps() { return ramps; }, get rampsUp() { return rampsUp; }, get st() { return st; },
     get vcMat() { return vcMat; }, get world() { return world; }
   });
   // buildings: see cityscape.js
@@ -257,7 +262,7 @@ export function createRenderer(canvas) {
   const { buildLandmarks } = landmarksKit;
   // track geometry (double track): see tracks.js
   const { BIT, buildTrack } = createTracks({
-    get ramps() { return ramps; }, get st() { return st; }, get surface() { return surface; },
+    get ramps() { return ramps; }, get rampsUp() { return rampsUp; }, get st() { return st; }, get surface() { return surface; },
     get vcMat() { return vcMat; }, get world() { return world; }
   });
   // stations: see stations.js
@@ -284,7 +289,7 @@ export function createRenderer(canvas) {
     get headGlowMat() { return headGlowMat; }, get kioskGeo() { return kioskGeo; },
     get kioskTier() { return kioskTier; }, get lastTime() { return lastTime; }, get people() { return people; },
     get pierModel() { return pierModel; }, get plainMat() { return plainMat; },
-    get platformGeo() { return platformGeo; }, get portalGeo() { return portalGeo; }, get ramps() { return ramps; },
+    get platformGeo() { return platformGeo; }, get portalGeo() { return portalGeo; }, get ramps() { return ramps; }, get rampsUp() { return rampsUp; },
     get riderAt() { return riderAt; }, get scene() { return scene; }, get signNow() { return signNow; },
     get st() { return st; }, get stationGlowMat() { return stationGlowMat; },
     get stationsKit() { return stationsKit; }, get straightTier() { return straightTier; },
@@ -692,7 +697,7 @@ export function createRenderer(canvas) {
   // road bridges and the insides of tunnels: see tunnels.js
   const tunnelsKit = createTunnels({
     get BIT() { return BIT; }, get followKit() { return followKit; }, get glowMat() { return glowMat; },
-    get glowPoints() { return glowPoints; }, get ramps() { return ramps; }, get scene() { return scene; },
+    get glowPoints() { return glowPoints; }, get ramps() { return ramps; }, get rampsUp() { return rampsUp; }, get scene() { return scene; },
     get st() { return st; }, get vcMat() { return vcMat; }, get world() { return world; }
   });
   const { buildRoadBridges, buildTunnels } = tunnelsKit;

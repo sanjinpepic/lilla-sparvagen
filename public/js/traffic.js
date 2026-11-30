@@ -1,8 +1,8 @@
 // private traffic
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { parts, toWorld, LAND_TOP, WATER_Y, MOUTH, LANE, RAIL_Y, UNDER, hash } from "./geo.js";
-import { trafficLevels, drivable, idx, drivesRight, ctlAt, stationAt, isOpenDistrict, SIGNAL_CYCLE, GAME_HOUR, N, S, E, WEST, isStreetJunction, TUNNEL, lineById, VEHICLES, worksAt } from "./world.js";
+import { parts, toWorld, LAND_TOP, WATER_Y, MOUTH, LANE, RAIL_Y, UNDER, ELEV, hash } from "./geo.js";
+import { trafficLevels, drivable, idx, drivesRight, ctlAt, stationAt, isOpenDistrict, SIGNAL_CYCLE, GAME_HOUR, N, S, E, WEST, isStreetJunction, TUNNEL, lineById, VEHICLES, worksAt, bitsAt } from "./world.js";
 import { W, H, ZONE, DISTRICTS } from "./map.js";
 import { MODEL } from "./fleet.js";
 import { boatGeo, sectionGeo, jointGeo } from "./vehicleGeo.js";
@@ -768,7 +768,7 @@ export function createTraffic(ctx) {
     for (const s of ctx.st.stations) {
       const i = idx(s.x, s.y);
       const [wx, wz] = toWorld(s.x, s.y);
-      const m = ctx.st.track[i] & 15;
+      const m = bitsAt(ctx.st, i, s.high ? 2 : s.under ? 1 : 0) & 15;
       const vertical = (m & (N | S)) && !(m & (E | WEST));
       const corner = !s.under ? ctx.cornerOf(m) : null;
       const head = ctx.st.stations.find((q) => q.id === (s.group ?? s.id)) ?? s;
@@ -844,6 +844,13 @@ export function createTraffic(ctx) {
         });
         g.position.set(wx, LAND_TOP, wz);
         if (vertical) g.rotation.y = Math.PI / 2;
+      }
+      if (s.high) {
+        // up on the viaduct, with a lift tower down to the street beside it
+        g.position.y += ELEV;
+        const tower = new THREE.Mesh(new THREE.BoxGeometry(0.16, ELEV + 0.16, 0.16).translate(0.36, -ELEV / 2 + 0.08, 0.58), ctx.plainMat("#d9d2c3"));
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(0.17, ELEV * 0.7, 0.06).translate(0.36, -ELEV / 2 + 0.1, 0.65), ctx.plainMat("#7fb3c9"));
+        g.add(tower, glass);
       }
       g.traverse((o) => { if (o.isMesh && !o.material.transparent) { o.castShadow = true; o.receiveShadow = true; } });
       ctx.stationsKit.stationGroup.add(g);
@@ -962,13 +969,20 @@ export function createTraffic(ctx) {
 
   // 0 on the surface, 1 deep in a tunnel. Trams dip down the ramp tile's cutting to the
   // mouth (MOUTH), then keep going down inside the tunnel tile.
-  const isTunnel = (p) => p[2] === 1; // the line's path marks tiles on the tunnel level
+  // (depth is negative going up: a viaduct is ELEV above the street)
+  const UP = -ELEV / UNDER;
+  const isTunnel = (p) => p[2] === -1; // the line's path marks tiles on the tunnel level
+  const isHigh = (p) => p[2] === 1; // and on the viaduct level
   const isRamp = (p) => !p[2] && ctx.ramps.has(idx(p[0], p[1]));
-  const centreDepth = (p) => (isTunnel(p) ? 1 : isRamp(p) ? MOUTH / 2 : 0);
+  const isRampUp = (p) => !p[2] && ctx.rampsUp.has(idx(p[0], p[1]));
+  const centreDepth = (p) => (isTunnel(p) ? 1 : isHigh(p) ? UP : isRamp(p) ? MOUTH / 2 : isRampUp(p) ? UP / 2 : 0);
   function edgeDepth(a, b) {
     const ta = isTunnel(a), tb = isTunnel(b);
     if (ta && tb) return 1;
     if (ta || tb) return isRamp(ta ? b : a) ? MOUTH : 0; // 0: an old bridge-into-tunnel, covered portal
+    const ha = isHigh(a), hb = isHigh(b);
+    if (ha && hb) return UP;
+    if (ha || hb) return isRampUp(ha ? b : a) ? UP : 0;
     return 0;
   }
   const busPaths = new WeakSet(); // bus routes stay on the street, even over a tunnel

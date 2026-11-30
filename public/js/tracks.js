@@ -1,6 +1,6 @@
 // track geometry (double track)
 import * as THREE from "three";
-import { parts, LANE, colored, PITCH, DROP, toWorld, WATER_Y, LAND_TOP } from "./geo.js";
+import { parts, LANE, colored, PITCH, DROP, toWorld, WATER_Y, LAND_TOP, ELEV, PITCH_UP } from "./geo.js";
 import { N, E, S, WEST, HAS, TUNNEL, isWater, idx, stationAt, bitsAt, linkOf } from "./world.js";
 import { W, H, ZONE } from "./map.js";
 
@@ -108,6 +108,19 @@ export function createTracks(ctx) {
     return p.merge();
   })();
 
+  // the ramp up to a viaduct: a concrete embankment that climbs the whole tile; local +X points up the ramp
+  GEO.rampUp = (() => {
+    const p = parts();
+    for (let k = 0; k < 4; k++) {
+      const h = ELEV * (k + 0.5) / 4 - 0.04;
+      p.add(new THREE.BoxGeometry(0.25, h, 0.66), "#cfc9bd", { x: -0.5 + (k + 0.5) * 0.25, y: h / 2 });
+    }
+    p.add(new THREE.BoxGeometry(1 / Math.cos(PITCH_UP), 0.05, 0.74), "#bdb7ab", { y: ELEV / 2 - 0.035, rz: PITCH_UP });
+    return p.merge();
+  })();
+  GEO.highDeck = colored(new THREE.BoxGeometry(1.0, 0.12, 0.74).translate(0, -0.06, 0), "#cfc9bd");
+  GEO.highDeckSquare = colored(new THREE.BoxGeometry(1.0, 0.12, 1.0).translate(0, -0.06, 0), "#cfc9bd");
+
   function buildTrack() {
     if (trackGroup) ctx.world.remove(trackGroup);
     trackGroup = new THREE.Group();
@@ -145,6 +158,15 @@ export function createTracks(ctx) {
       const has = (d) => dirs.includes(d);
       const station = stationAt(ctx.st, tx, ty);
       const straightNS = has("N") && has("S"), straightEW = has("E") && has("W");
+      if (ctx.rampsUp.has(i)) {
+        // straight ramp up onto the viaduct
+        const to = Object.keys(BIT).find((d) => BIT[d] === ctx.rampsUp.get(i));
+        add("rampUp", wx, y, wz, ROT[to]);
+        const sx = 1 / Math.cos(PITCH_UP);
+        add("ballastHalf", wx, y + ELEV / 2, wz, ROT[to], { pitch: PITCH_UP, sx });
+        add("ballastHalf", wx, y + ELEV / 2, wz, ROT[OPP[to]], { pitch: -PITCH_UP, sx });
+        continue;
+      }
       if (ctx.ramps.has(i)) {
         // straight ramp down to the tunnel mouth
         const to = Object.keys(BIT).find((d) => BIT[d] === ctx.ramps.get(i));
@@ -177,6 +199,38 @@ export function createTracks(ctx) {
         }
         if (slim) add("railing", wx, y, wz, vert ? Math.PI / 2 : 0);
       }
+    }
+    // the viaduct level: the same rails up on a deck, on pillars. Over a street the pillars stand at
+    // its edges so the trams and cars pass underneath; elsewhere, like a bridge, along the middle
+    for (let i = 0; i < W * H; i++) {
+      const t = bitsAt(ctx.st, i, 2);
+      if (!(t & HAS)) continue;
+      const tx = i % W, ty = (i / W) | 0;
+      const [wx, wz] = toWorld(tx, ty);
+      const dirs = ["N", "E", "S", "W"].filter((d) => t & BIT[d]);
+      const has = (d) => dirs.includes(d);
+      const y = LAND_TOP + ELEV;
+      const straightNS = has("N") && has("S"), straightEW = has("E") && has("W");
+      if (dirs.length === 2 && !straightNS && !straightEW) {
+        const c = CORNERS.find(([pair]) => has(pair[0]) && has(pair[1]));
+        add("ballastArc", wx, y, wz, c[1]);
+      } else if (dirs.length === 3) {
+        const through = straightNS ? ["N", "S"] : ["E", "W"];
+        for (const d of through) add("ballastHalf", wx, y, wz, ROT[d]);
+        for (const [pair, ry] of CORNERS) if (has(pair[0]) && has(pair[1])) add("ballastArc", wx, y, wz, ry);
+      } else {
+        for (const d of dirs) add("ballastHalf", wx, y, wz, ROT[d]);
+        if (dirs.length === 1) add("buffer", wx, y, wz, ROT[dirs[0]]);
+      }
+      const vert = straightNS && !has("E") && !has("W"), horiz = straightEW && !has("N") && !has("S");
+      const slim = (vert || horiz) && !stationAt(ctx.st, tx, ty, 2);
+      add(slim ? "highDeck" : "highDeckSquare", wx, y, wz, vert ? Math.PI / 2 : 0);
+      if (slim) add("railing", wx, y, wz, vert ? Math.PI / 2 : 0);
+      const wet = isWater(ctx.st, i);
+      const base = wet ? -0.9 : LAND_TOP;
+      const street = !wet && (ctx.st.zone[i] === ZONE.STREET || (ctx.st.track[i] & HAS));
+      const offs = street ? [[vert ? 0.44 : 0, vert ? 0 : 0.44], [vert ? -0.44 : 0, vert ? 0 : -0.44]] : [[vert ? 0 : 0.3, vert ? 0.3 : 0], [vert ? 0 : -0.3, vert ? -0.3 : 0]];
+      for (const [ox, oz] of offs) add("pillar", wx + ox, base, wz + oz, 0, { sy: y - 0.12 - base });
     }
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, "YZX"), sc = new THREE.Vector3();
     for (const [key, list] of Object.entries(lists)) {

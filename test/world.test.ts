@@ -1904,7 +1904,7 @@ describe("tunnels as their own level", () => {
     expect(n.under && s.under).toBe(true);
     const metro = createLine(st, [n.id, s.id]).line;
     expect(metro.broken).toBe(false);
-    expect(metro.path.find((p: any) => p[0] === 35 && p[1] === STREET_Y)?.[2]).toBe(1);
+    expect(metro.path.find((p: any) => p[0] === 35 && p[1] === STREET_Y)?.[2]).toBe(-1);
   });
 
   test("a tunnel along a street with tram track, and street track over a tunnel", () => {
@@ -1978,7 +1978,7 @@ describe("two-level stations", () => {
     expect(low.station.name).toBe(top.station.name);
     expect(G.stationAt(st, 35, STREET_Y)).toBe(top.station); // the street one first
     expect(G.stationAt(st, 35, STREET_Y, G.UNDER)).toBe(low.station);
-    expect(G.canPlaceStation(st, 35, STREET_Y).reason).toContain("both levels");
+    expect(G.canPlaceStation(st, 35, STREET_Y).reason).toContain("every level");
     // a tram line through the street platform, a metro line through the tunnel one
     const tram = createLine(st, [a.id, top.station.id, b.id]).line;
     const m1 = placeStation(st, 21, STREET_Y).station;
@@ -1987,11 +1987,83 @@ describe("two-level stations", () => {
     const metro: any = createLine(st, [m1.id, top.station.id]).line;
     expect(metro.stations[1]).toBe(low.station.id);
     expect(tram.stations[1]).toBe(top.station.id);
-    expect(metro.path.every((p: any) => p[2] === 1)).toBe(true);
+    expect(metro.path.every((p: any) => p[2] === -1)).toBe(true);
     buyVehicle(st, tram.id);
     buyVehicle(st, metro.id);
     // from the tram's end to the metro's end: one change, at the two-level station
     const r = G.routeTable(st).get(G.groupOf(st, b.id))?.get(G.groupOf(st, m1.id));
     expect(r?.changes).toBe(1);
+  });
+});
+
+describe("viaducts: level +1", () => {
+  const bits = (st: any, x: number, y: number, level: number) => G.bitsAt(st, idx(x, y), level);
+  test("a viaduct crosses over a tram street and leaves it alone; a ramp joins street track", () => {
+    const st: any = newGame();
+    const [a, b] = starter(st, 24, 46);
+    const tram = createLine(st, [a.id, b.id]).line;
+    st.money = 1e6;
+    const across = lPath(35, STREET_Y - 6, 35, STREET_Y + 6);
+    const plan: any = planTrack(st, across, "elevated");
+    expect(plan.ok).toBe(true);
+    expect(plan.over).toBe(1);
+    expect(buildTrack(st, across, "elevated").ok).toBe(true);
+    expect(bits(st, 35, STREET_Y, G.SURFACE) & 15).toBe(G.E | G.WEST); // the street track is untouched
+    expect(bits(st, 35, STREET_Y, G.ABOVE) & 15).toBe(G.N | G.S);
+    expect(tram.broken).toBe(false);
+    expect(tram.path.some((p: any) => p[2])).toBe(false);
+    // a raised station on the viaduct, and a line up there
+    const n = placeStation(st, 35, STREET_Y - 4).station, s = placeStation(st, 35, STREET_Y + 4).station;
+    expect(n.high && s.high).toBe(true);
+    const sky = createLine(st, [n.id, s.id]).line;
+    expect(sky.broken).toBe(false);
+    expect(sky.path.every((p: any) => p[2] === 1)).toBe(true);
+    // street track up a ramp onto a viaduct: the drag starts on the street track's end
+    const st2: any = newGame();
+    st2.money = 1e6;
+    expect(buildTrack(st2, lPath(24, STREET_Y, 30, STREET_Y)).ok).toBe(true);
+    expect(buildTrack(st2, lPath(30, STREET_Y, 40, STREET_Y), "elevated").ok).toBe(true);
+    expect(G.rampUpDir(st2, idx(30, STREET_Y))).toBe(G.E);
+    expect(G.drivable(st2, idx(30, STREET_Y))).toBe(false); // no cars up the ramp
+    const p1 = placeStation(st2, 25, STREET_Y).station, p2 = placeStation(st2, 39, STREET_Y).station;
+    expect(p2.high).toBe(true);
+    const up = createLine(st2, [p1.id, p2.id]).line;
+    expect(up.broken).toBe(false);
+    expect(up.path.find((p: any) => p[0] === 31)?.[2]).toBe(1);
+    expect(up.path.find((p: any) => p[0] === 30)?.[2]).toBeUndefined(); // the ramp tile is street level
+    // no station on the ramp
+    expect(G.canPlaceStation(st2, 30, STREET_Y).reason).toContain("ramp");
+  });
+
+  test("three levels on one tile: one station, bulldozed from the top down, and saved", () => {
+    const st: any = newGame();
+    const [a] = starter(st, 24, 46);
+    st.money = 1e6;
+    expect(buildTrack(st, lPath(20, STREET_Y, 50, STREET_Y), "tunnel").ok).toBe(true);
+    expect(buildTrack(st, lPath(35, STREET_Y - 5, 35, STREET_Y + 5), "elevated").ok).toBe(true);
+    const mid = placeStation(st, 35, STREET_Y, G.SURFACE).station;
+    const low = placeStation(st, 35, STREET_Y, G.UNDER).station;
+    const top = placeStation(st, 35, STREET_Y, G.ABOVE).station;
+    expect([mid.under, low.under, !!top.high]).toEqual([false, true, true]);
+    expect(new Set([mid, low, top].map((s: any) => G.groupOf(st, s.id))).size).toBe(1);
+    expect(G.canPlaceStation(st, 35, STREET_Y).reason).toContain("every level");
+    expect(G.siblingsOf(st, mid.id).length).toBe(2);
+    // a line that asks for the street platform calls at the viaduct one when that's where its track goes
+    const far = placeStation(st, 35, STREET_Y - 4).station;
+    const sky = createLine(st, [far.id, mid.id]).line;
+    expect(sky.stations[1]).toBe(top.id);
+    const back: any = deserialize(serialize(st));
+    expect(G.bitsAt(back, idx(35, STREET_Y), G.ABOVE) & 15).toBe(G.N | G.S);
+    expect(back.stations.find((s: any) => s.id === top.id).high).toBe(true);
+    // the bulldozer works down from the top: the viaduct station, then the street one, then the tunnel one
+    expect(G.topStationAt(st, 35, STREET_Y)).toBe(top);
+    G.bulldoze(st, 35, STREET_Y);
+    expect(G.stationAt(st, 35, STREET_Y, G.ABOVE)).toBeNull();
+    expect(G.stationAt(st, 35, STREET_Y, G.SURFACE)).toBe(mid);
+    // with the stations gone, track goes the same way: viaduct first
+    G.bulldoze(st, 35, STREET_Y); G.bulldoze(st, 35, STREET_Y);
+    expect(G.bulldoze(st, 35, STREET_Y).what).toBe("viaduct");
+    expect(G.hasSurfaceTrack(st, idx(35, STREET_Y))).toBe(true);
+    expect(G.bitsAt(st, idx(35, STREET_Y), G.UNDER) & G.HAS).toBe(G.HAS);
   });
 });

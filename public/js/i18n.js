@@ -221,6 +221,16 @@ const SV = {
   "On two levels: passengers change between the street and the tunnel here.": "På två plan: resenärerna byter mellan gatan och tunneln här.",
   "There's a station on both levels here already.": "Det finns redan en station på båda planen här.",
   "On tunnel track it's an underground station, under street track too: one station on two levels": "På tunnelspår blir det en tunnelbanestation, även under gatuspår: en station på två plan",
+  "Viaduct": "Viadukt", "On the ground": "På marken", "Track up on a viaduct, over streets, street track and water": "Spår uppe på en viadukt, över gator, gatuspår och vatten",
+  "There's a station on every level here already.": "Det finns redan en station på varje plan här.",
+  "Build track (or a tunnel, or a viaduct) here first.": "Bygg spår (eller en tunnel, eller en viadukt) här först.",
+  "Two levels of track can't both run into the same tile there: one of them would have to change level on top of the other.": "Två spårnivåer kan inte båda gå in i samma ruta där: en av dem skulle behöva byta nivå ovanpå den andra.",
+  "A ramp can't climb and dip at once: leave a straight tile of street track between the tunnel and the viaduct.": "En ramp kan inte både stiga och sjunka: lämna en rak ruta gatuspår mellan tunneln och viadukten.",
+  "The tile before a viaduct must be straight track (that's where the ramp climbs).": "Rutan före en viadukt måste vara rakt spår (där klättrar rampen).",
+  "There's a viaduct over the tile where the ramp would climb.": "Det går en viadukt över rutan där rampen skulle klättra.",
+  "There's a station where the ramp would climb.": "Det står en station där rampen skulle klättra.",
+  "That's the ramp up to the viaduct. Put the station one tile further out, or up on the viaduct.": "Det där är rampen upp till viadukten. Sätt stationen en ruta längre ut, eller uppe på viadukten.",
+  "That's a council project. Go round it, or tunnel under.": "Det är ett kommunprojekt. Gå runt det, eller gräv under.",
 };
 // phrases with numbers or names in them
 const SV_PATTERNS = [
@@ -244,6 +254,11 @@ const SV_PATTERNS = [
   [/^(\d+) of (\d+) get there without a car$/, "$1 av $2 tar sig fram utan bil"],
   [/^from (.+)$/, "från $1"],
   [/^Line (\d+)$/, "Linje $1"],
+  [/^Viaduct · (.+)$/, "Viadukt · $1"],
+  [/^(\d+) tiles up on the viaduct$/, "$1 rutor uppe på viadukten"],
+  [/^over (\d+) tiles? of street track$/, "över $1 rutor gatuspår"],
+  [/^Remove viaduct \(\+(.+)\)$/, "Ta bort viadukten (+$1)"],
+  [/^Can't build over (.+)\. Go round it, or tunnel under\.$/, "Kan inte bygga över $1. Gå runt, eller gräv under."],
   [/^under (\d+) tiles? of street track$/, "under $1 rutor gatuspår"],
   [/^(\d+) tiles underground$/, "$1 rutor under jord"],
   [/^New tunnel · (.+)$/, "Ny tunnel · $1"],
@@ -351,7 +366,9 @@ export function tr(text) {
 
 // ---- longer texts with markup, translated where they're made
 const SV_LONG = {
-  "Click track, a bend, a bridge or a tunnel. Right beside an existing station, across the track, it becomes another platform. Drag a station to move it. Where there's street track over a tunnel, it goes on this level first; click the station again for a platform on the other level, and passengers change between them. Press <kbd>4</kbd> to switch.": "Klicka på spår, en kurva, en bro eller en tunnel. Precis bredvid en befintlig station, tvärs över spåret, blir den en till plattform. Dra en station för att flytta den. Där gatuspår går över en tunnel hamnar den på det här planet först; klicka på stationen igen för en plattform på det andra planet, och resenärerna byter mellan dem. Tryck <kbd>4</kbd> för att byta.",
+  "Click track, a bend, a bridge or a tunnel. Right beside an existing station, across the track, it becomes another platform. Drag a station to move it. Where a tile has track on more than one level, it goes on this level first; click the station again for a platform on another level, and passengers change between them. Press <kbd>4</kbd> to switch.": "Klicka på spår, en kurva, en bro eller en tunnel. Precis bredvid en befintlig station, tvärs över spåret, blir den en till plattform. Dra en station för att flytta den. Där en ruta har spår på flera plan hamnar den på det här planet först; klicka på stationen igen för en plattform på ett annat plan, och resenärerna byter mellan dem. Tryck <kbd>4</kbd> för att byta.",
+  "Draw a viaduct: track up on pillars, over streets, street track and water. Start or end on street track and that tile becomes the ramp up (it has to be straight). Hold <kbd>Shift</kbd> for a straight line. Press <kbd>2</kbd> to switch.": "Rita en viadukt: spår uppe på pelare, över gator, gatuspår och vatten. Börja eller sluta på gatuspår så blir den rutan rampen upp (den måste vara rak). Håll <kbd>Shift</kbd> för en rak linje. Tryck <kbd>2</kbd> för att byta.",
+  "Draw track: it follows your mouse tile by tile. Hold <kbd>Shift</kbd> for a straight line, drag back to undo, right-click to cancel. Press <kbd>2</kbd> to switch.": "Rita spår: det följer musen ruta för ruta. Håll <kbd>Shift</kbd> för en rak linje, dra tillbaka för att ångra, högerklicka för att avbryta. Tryck <kbd>2</kbd> för att byta.",
 // tool hints with keys in them
   "Add more stations, then <kbd>Enter</kbd>. Click the first station again for a loop.": "Lägg till fler stationer, sedan <kbd>Enter</kbd>. Klicka på första stationen igen för en ringlinje.",
   "Click stations to add them (they slot in where they fit best) or to remove them. <kbd>Enter</kbd> when done.": "Klicka på stationer för att lägga till dem (de hamnar där de passar bäst) eller ta bort dem. <kbd>Enter</kbd> när du är klar.",
@@ -362,6 +379,8 @@ const SV_LONG = {
   "Drag a station, stop, pier or depot to another tile (or Move on its card): it keeps its name, crowd and lines.": "Dra en station, hållplats, brygga eller depå till en annan ruta (eller Flytta på dess kort): den behåller namn, väntande och linjer.",
   "Sink track.": "Sänk spåret.",
   "Tunnel ▸ Sink track puts street track underground for the difference in price, stations and all.": "Tunnel ▸ Sänk spår lägger gatuspår under jord för mellanskillnaden, stationer och allt.",
+  "Viaducts.": "Viadukter.",
+  "Track up on pillars, over streets, tram streets and water, with a ramp up from street track and stations on the viaduct. A station can have a platform on all three levels.": "Spår uppe på pelare, över gator, spårvagnsgator och vatten, med en ramp upp från gatuspår och stationer uppe på viadukten. En station kan ha en plattform på alla tre plan.",
   "Tunnels under everything.": "Tunnlar under allt.",
   "Tunnels are their own level now: dig under a tram street, across it or along it, and the street track and its lines stay as they are.": "Tunnlarna är en egen nivå nu: gräv under en spårvagnsgata, tvärs över eller längs med, och gatuspåret och dess linjer får vara kvar som de är.",
   "Roadworks.": "Vägarbeten.",

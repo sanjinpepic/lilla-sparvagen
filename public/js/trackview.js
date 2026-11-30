@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { parts, toWorld, LAND_TOP } from "./geo.js";
 import { W, H } from "./map.js";
 import { HAS, TUNNEL, N, E, S, WEST, isHead, bitsAt } from "./world.js";
+const HIGH = "#3fb7d9"; // viaducts
 
 const SURFACE = "#ffd24a", UNDER = "#b07cff", STOP = "#ffffff";
 
@@ -47,6 +48,17 @@ export function createTrackView(ctx) {
         p.add(new THREE.BoxGeometry(dx ? 0.5 : 0.13, 0.02, dz ? 0.5 : 0.13), col, { x: wx + dx * 0.25, y: LAND_TOP + 0.04, z: wz + dz * 0.25 });
       }
       p.add(new THREE.CylinderGeometry(0.09, 0.09, 0.022, 10), col, { x: wx, y: LAND_TOP + 0.041, z: wz });
+      any = true;
+    }
+    for (let i = 0; i < W * H; i++) {
+      const up = bitsAt(st, i, 2);
+      if (!(up & HAS)) continue;
+      const [wx, wz] = toWorld(i % W, (i / W) | 0);
+      for (const [bit, dx, dz] of [[N, 0, -1], [E, 1, 0], [S, 0, 1], [WEST, -1, 0]]) {
+        if (!(up & bit)) continue;
+        p.add(new THREE.BoxGeometry(dx ? 0.5 : 0.1, 0.02, dz ? 0.5 : 0.1), HIGH, { x: wx + dx * 0.25, y: LAND_TOP + 0.06, z: wz + dz * 0.25 });
+      }
+      p.add(new THREE.CylinderGeometry(0.07, 0.07, 0.022, 10), HIGH, { x: wx, y: LAND_TOP + 0.061, z: wz });
       any = true;
     }
     for (const s of st.stations) {

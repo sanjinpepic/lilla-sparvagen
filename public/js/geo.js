@@ -11,6 +11,8 @@ export const UNDER = 0.95; // how deep tunnels go
 export const MOUTH = 0.6; // depth (0..1) at a tunnel mouth, reached at the end of the ramp tile
 export const DROP = UNDER * MOUTH; // how far the ramp floor drops across its tile
 export const PITCH = Math.atan2(DROP, 1);
+export const ELEV = 0.62; // how high viaducts carry the track over the street
+export const PITCH_UP = Math.atan2(ELEV, 1); // the ramp up climbs the whole height in one tile
 
 export const toWorld = (x, y) => [x - W / 2 + 0.5, y - H / 2 + 0.5];
 
