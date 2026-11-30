@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "start": "bun src/server.ts",
-    "test": "bun test"
+    "test": "bun test",
+    "smoke": "node test/smoke.mjs"
   },
   "devDependencies": {
     "acorn": "^8.19.0",
