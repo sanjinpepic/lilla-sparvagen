@@ -95,6 +95,102 @@ const SV = {
   "Bikes stay home and the trams fill up. Whoever doesn't fit under the roof gets wet.": "Cyklarna får stå och spårvagnarna fylls. Den som inte får plats under taket blir blöt.",
   "Rain over the city. Umbrellas up at every stop; the cycle lanes are empty.": "Regn över stan. Paraplyerna uppe vid varje hållplats; cykelbanorna är tomma.",
   "The rain has stopped. Puddles, wet cobbles, and the bikes come back out.": "Regnet har slutat. Vattenpölar, blöta kullerstenar, och cyklarna kommer fram igen.",
+  // ---- the top bar and toolbox
+  "Expected passengers through today. The marker shows now.": "Väntade resenärer i dag. Markören visar nu.",
+  "Game speed": "Spelets fart", "Fastest": "Snabbast", "Passengers delivered": "Resenärer framme", "Share of passengers who got where they wanted": "Andelen resenärer som kom dit de ville",
+  "Game": "Spel", "Undo": "Ångra", "Redo": "Gör om", "Nothing to undo": "Inget att ångra", "Nothing to redo": "Inget att göra om", "Show problems": "Visa problem", "Close problems": "Stäng problemvyn",
+  "Sound and music (M mutes sounds)": "Ljud och musik (M stänger av ljudet)", "Sound and music": "Ljud och musik", "Menu": "Meny", "North": "Norr", "Tools": "Verktyg",
+  "Transport": "Kollektivtrafik", "Roads": "Vägar", "Tram & train": "Spårvagn och tåg", "Bus": "Buss", "Street rules": "Gaturegler", "Traffic": "Trafik",
+  "Look around · click stations, trams, cars and people": "Titta runt · klicka på stationer, spårvagnar, bilar och folk",
+  "Track, stations, tunnels, bus stops and piers": "Spår, stationer, tunnlar, busshållplatser och färjelägen",
+  "Roads, bus lanes, car-free streets and traffic": "Vägar, bussfiler, bilfria gator och trafik",
+  "Open a station on track · next to one makes a platform": "Öppna en station på spår · bredvid en annan blir den en plattform",
+  "Dig a tunnel under the city and the water": "Gräv en tunnel under staden och vattnet",
+  "On tunnel track it's an underground station": "På tunnelspår blir det en tunnelbanestation",
+  "A bus stop on any street: no track needed": "En busshållplats på vilken gata som helst: inget spår behövs",
+  "Draw a road · over water it's a road bridge": "Rita en väg · över vatten blir det en vägbro",
+  "A ferry pier on the shore, next to open water": "Ett färjeläge på stranden, vid öppet vatten",
+  "Bus & tram lane: they skip the traffic": "Buss- och spårvagnsfil: de slipper trafiken",
+  "Car-free street: people stroll, buses and trams still run": "Bilfri gata: folk flanerar, bussar och spårvagnar kör ändå",
+  "Green bike lanes: more people cycle": "Gröna cykelbanor: fler cyklar",
+  "Back to an ordinary street": "Tillbaka till en vanlig gata",
+  "Traffic lights on a junction: cars take turns · click again to remove": "Trafikljus i en korsning: bilarna turas om · klicka igen för att ta bort",
+  "Lights that turn green for your trams and buses · click again to remove": "Ljus som slår om till grönt för dina spårvagnar och bussar · klicka igen för att ta bort",
+  "A roundabout: no lights, more cars get through · not over track": "En rondell: inga ljus, fler bilar kommer fram · inte över spår",
+  "Drag along streets: cars slow down and go round, more people cycle": "Dra längs gator: bilarna saktar ner och åker runt, fler cyklar",
+  "Drag along streets: only cars going there come in": "Dra längs gator: bara bilar som ska dit kör in",
+  "Drag along streets to take the signs away": "Dra längs gator för att ta bort skyltarna",
+  "Drag along streets.": "Dra längs gator.",
+  "no goals, no council": "inga mål, inget kommunfullmäktige", "What's new": "Nyheter",
+  "Pick the": "Välj verktyget", "tool and click a station to see who's waiting and to upgrade it.": "och klicka på en station för att se vilka som väntar och för att bygga ut den.",
+  // ---- the Lines tab
+  "Your lines": "Dina linjer", "+ New line": "+ Ny linje", "‹ All lines": "‹ Alla linjer",
+  "Track missing": "Spår saknas", "No vehicles": "Inga fordon", "Queueing": "Köar", "Breakdown": "Haveri", "Packed": "Fullpackad", "Running": "I trafik",
+  "Click to rename": "Klicka för att byta namn", "Delete line": "Ta bort linjen", "Delete line (half of the vehicles' price back)": "Ta bort linjen (halva fordonspriset tillbaka)",
+  "Status": "Status", "A vehicle every": "Ett fordon var", "How full": "Beläggning", "No priority": "Inget företräde", "Priority": "Företräde",
+  "Night service: worn vehicles are fixed at 02:00 in a depot connected to the line, for 6% of their price. Off saves money, but worn vehicles break down.": "Nattservice: slitna fordon lagas kl. 02:00 i en depå som linjen når, för 6 % av priset. Av sparar pengar, men slitna fordon går sönder.",
+  "Service hours: all day, day only (vehicles rest 01:00–05:00 and cost nothing to run), or night only (a night bus, 23:00–05:00)": "Trafiktider: hela dygnet, bara dagtid (fordonen vilar 01:00–05:00 och kostar inget att köra) eller bara natt (en nattbuss, 23:00–05:00)",
+  "Priority at junctions: other lines give way to this one": "Företräde i korsningar: andra linjer väntar in den här",
+  "Ride along": "Åk med", "Move to another line": "Flytta till en annan linje", "Sell": "Sälj",
+  // ---- the Stats and City tabs
+  "Riders today": "Resenärer i dag", "Fares today": "Biljetter i dag", "Fares last hour": "Biljetter senaste timmen", "Changes of line": "Linjebyten", "Gave up waiting": "Tröttnade på att vänta",
+  "Riders per hour": "Resenärer per timme", "Fares per hour": "Biljettintäkter per timme", "last 24 h": "senaste 24 h", "now": "nu",
+  "Weekdays peak around 08:00 and 17:00. Weekends are calmer mornings and busy afternoons to the parks, the old town and the sights. Running costs keep ticking at night, so don't over-buy.": "Vardagar toppar runt 08.00 och 17.00. Helger har lugnare morgnar och fulla eftermiddagar till parkerna, gamla stan och sevärdheterna. Driftkostnaderna tickar på om natten, så köp inte för mycket.",
+  "Homes and shops": "Bostäder och affärer", "Homes": "Bostäder", "Shops and offices": "Affärer och kontor", "Parks": "Parker",
+  "Exhaust from cars and lorries:": "Avgaser från bilar och lastbilar:", "a day": "om dagen",
+  "the paper announces them each morning": "tidningen berättar om dem varje morgon", "Show on the map": "Visa på kartan",
+  "Everyone takes the tram home afterwards too.": "Alla tar spårvagnen hem efteråt också.", "Bring": "Ta hit", "Grown round it": "Har vuxit runt den",
+  // ---- the controls sheet
+  "Camera": "Kamera", "Drag": "Dra", "Move the map": "Flytta kartan", "Right-drag": "Högerdra", "Turn and tilt": "Vrid och luta", "Scroll": "Scrolla", "Zoom to the cursor": "Zooma mot markören",
+  "Move (arrows too)": "Flytta (piltangenterna också)", "Turn": "Vrid", "Zoom (+ and − too)": "Zooma (+ och − också)", "Double-click": "Dubbelklicka", "Fly there": "Flyg dit",
+  "Back to the centre": "Tillbaka till mitten", "Minimap": "Minikarta", "Click or drag to jump": "Klicka eller dra för att hoppa",
+  "Building": "Bygga", "drag": "dra", "Straight track": "Rakt spår", "Drag back": "Dra tillbaka", "Shorten what you draw": "Korta det du ritar", "Right-click": "Högerklicka",
+  "Finish a line or edit": "Avsluta en linje eller ändring", "Cancel, or the menu": "Avbryt, eller menyn",
+  "Riding and views": "Åka med och vyer", "Click a vehicle": "Klicka på ett fordon", "Follow it": "Följ det", "The driver's cab": "Förarhytten", "A window seat": "En fönsterplats", "Stop following": "Sluta följa",
+  "Problems": "Problem", "Photo mode": "Fotoläge", "Space": "Mellanslag", "Pause and resume": "Pausa och fortsätt", "Slower, faster": "Långsammare, snabbare",
+  "Next panel": "Nästa flik", "Fly to the station": "Flyg till stationen", "Mute": "Ljud av", "This sheet": "Den här listan", "Got it": "Uppfattat",
+  "Drag to move · two fingers to zoom and turn · tap a tram to ride along.": "Dra för att flytta · två fingrar för att zooma och vrida · tryck på en spårvagn för att åka med.",
+  // ---- settings
+  "Sharpness": "Skärpa", "Sound": "Ljud",
+  "Cars, wagons, cyclists and people out walking. Fewer is faster.": "Bilar, vagnar, cyklister och folk på promenad. Färre går snabbare.",
+  "Grass, flowers, falling leaves, fireflies and morning mist. Less is faster.": "Gräs, blommor, fallande löv, eldflugor och morgondimma. Mindre går snabbare.",
+  "Bigger or smaller buttons and text.": "Större eller mindre knappar och text.",
+  "Motors, doors, building sites, gulls by the water, birds in the parks.": "Motorer, dörrar, byggarbetsplatser, måsar vid vattnet, fåglar i parkerna.",
+  "In the cab: a chime and the next stop, spoken.": "I förarhytten: en ljudsignal och nästa hållplats, uppläst.",
+  "Music and the main volume are on the speaker button in the top bar.": "Musik och huvudvolym finns på högtalarknappen i toppraden.",
+  // ---- the pause menu, photo mode, chronicle, sharing
+  "Your city": "Din stad", "Chronicle": "Krönikan", "Keep and share": "Spara och dela", "Share a link": "Dela en länk", "Save a file": "Spara en fil", "Tutorial": "Introduktion", "Portrait": "Porträtt",
+  "Photo mode: frame your shot. Esc or Done to go back.": "Fotoläge: komponera bilden. Esc eller Klar för att gå tillbaka.",
+  "Miniature": "Miniatyr", "Focus": "Fokus", "Freeze": "Frys", "Save picture": "Spara bilden",
+  "Nothing in the archive yet. Build your first line and make the news!": "Inget i arkivet än. Bygg din första linje och kom i tidningen!",
+  "Share your city": "Dela din stad", "Share link": "Delningslänk", "Copy link": "Kopiera länken",
+  // ---- achievements
+  "Not yet": "Inte än", "Run your first line.": "Kör din första linje.", "Lagom perfect": "Lagom perfekt", "Get an A in a weekly report.": "Få ett A i en veckorapport.",
+  "Live through Dagen H.": "Upplev Dagen H.", "Kept the trams": "Behöll spårvagnarna", "Keep your trams in the tram vote, and see them proven right in 2002.": "Behåll spårvagnarna i omröstningen och se dem få rätt 2002.",
+  "Car-free old town": "Bilfri gamla stan", "Make 6 tiles of an old town car-free.": "Gör 6 rutor av en gamla stan bilfria.",
+  "A city for people": "En stad för människor", "Make 80% of all trips possible without a car.": "Gör 80 % av alla resor möjliga utan bil.", "Get 10% of trips cycled.": "Få 10 % av resorna cyklade.",
+  "Everyone gets there": "Alla kommer fram", "Every resident of a city gets there without a car (at least 15 of them).": "Alla invånare i en stad kommer fram utan bil (minst 15 av dem).",
+  "Reach 2002 in a career.": "Nå 2002 i ett långt spel.", "Have 3 000 000 kr in the bank in a career.": "Ha 3 000 000 kr på banken i ett långt spel.",
+  "Open two links to other cities.": "Öppna två förbindelser till andra städer.", "Challenge champion": "Utmaningsmästare", "Earn 30 challenge stars.": "Ta 30 utmaningsstjärnor.",
+  // ---- what people say
+  "Hej!": "Hej!", "Fika later?": "Fika sen?", "Is it coming?": "Kommer den?", "Lagom crowded": "Lagom trångt", "Ding ding?": "Pling plong?", "I love trams": "Jag älskar spårvagnar", "Ooh, a seagull": "Oj, en mås", "Nice weather, for once.": "Fint väder, för en gångs skull.",
+  "Late for work!": "Sen till jobbet!", "Squeeze in!": "Tryck in dig!", "Next one please": "Nästa, tack", "Rush hour, ugh": "Rusningstid, usch",
+  "Last tram home?": "Sista vagnen hem?", "So quiet tonight": "Så tyst i kväll", "Look, stars!": "Titta, stjärnor!",
+  "Forgot my umbrella!": "Glömde paraplyet!", "Typical Swedish summer": "Typisk svensk sommar", "Splash!": "Plask!", "At least the tram is dry": "Spårvagnen är i alla fall torr", "Move up, I'm getting wet": "Flytta på dig, jag blir blöt",
+  "Brr!": "Brr!", "Snow on the rails…": "Snö på spåret…", "My toes!": "Mina tår!", "Is it even running?": "Går den ens?",
+  "Late AGAIN": "Sen IGEN", "I'll walk. In the rain.": "Jag går. I regnet.", "Typical!": "Typiskt!", "Grrr": "Grrr", "Where IS it?": "Var ÄR den?", "I'm writing a letter!": "Jag skriver insändare!",
+  "Tack!": "Tack!", "Smooth ride!": "Skön resa!", "Right on time": "Prick i tid", "Lovely tram": "Fin spårvagn", "Fika time!": "Fikadags!",
+  // ---- city events
+  "Book fair at Svenska mässan": "Bokmässan på Svenska mässan", "Christmas at Liseberg": "Jul på Liseberg", "Christmas market in Gamla stan": "Julmarknad i Gamla stan", "Christmas market on Gustav Adolfs torg": "Julmarknad på Gustav Adolfs torg",
+  "Concert at the big white ball": "Konsert i det stora vita klotet", "Culture night in Davidshall": "Kulturnatt i Davidshall", "Culture night on Norrmalm": "Kulturnatt på Norrmalm",
+  "Fashion night on the Avenue": "Modekväll på Avenyn", "Fashion week on Norrmalm": "Modevecka på Norrmalm", "Football derby at Stadion": "Fotbollsderby på Stadion",
+  "Hockey final at Malmö Arena": "Hockeyfinal i Malmö Arena", "Hockey final at Scandinavium": "Hockeyfinal i Scandinavium", "IFK–GAIS derby at Ullevi": "IFK–GAIS-derby på Ullevi",
+  "Ice hockey final at the Globe": "Ishockeyfinal i Globen", "Malmö FF at the stadium": "Malmö FF på stadion", "Midsummer at Skansen": "Midsommar på Skansen",
+  "Nobel banquet at City Hall": "Nobelfesten i Stadshuset", "Snowstorm": "Snöstorm", "Stockholm Marathon": "Stockholm Marathon", "Stockholm Pride parade": "Prideparaden i Stockholm",
+  "Tech fair in Kista": "Teknikmässa i Kista", "Tech fair in Västra hamnen": "Teknikmässa i Västra hamnen", "Way Out West in Slottsskogen": "Way Out West i Slottsskogen",
+  "Let's go": "Nu kör vi",
+  "Drag along streets. Shift for a straight line. Pick another kind in the Roads menu, Traffic tab.": "Dra längs gator. Shift för en rak linje. Välj en annan sort i menyn Vägar, fliken Trafik.",
+  "Click a junction where three or four streets meet. Click it again to take it away. Pick another kind in the Roads menu, Traffic tab.": "Klicka på en korsning där tre eller fyra gator möts. Klicka igen för att ta bort den. Välj en annan sort i menyn Vägar, fliken Trafik.",
 };
 // phrases with numbers or names in them
 const SV_PATTERNS = [
@@ -118,6 +214,7 @@ const SV_PATTERNS = [
   [/^(\d+) of (\d+) get there without a car$/, "$1 av $2 tar sig fram utan bil"],
   [/^from (.+)$/, "från $1"],
   [/^Line (\d+)$/, "Linje $1"],
+  [/^Editing line (\d*)$/, "Ändrar linje $1"],
   [/^Loop (\d+)$/, "Ringlinje $1"],
   [/^Bus (\d+)$/, "Buss $1"],
   [/^Buy · (.+)$/, "Köp · $1"],
@@ -134,7 +231,32 @@ const SV_PATTERNS = [
   [/^⭐ (\d+) of (\d+) stars$/, "⭐ $1 av $2 stjärnor"],
   [/^Today: start in (.+)$/, (_m, rest) => "I dag: börja i " + rest.replace(/ with /, " med ").replace(/ on day /g, " dag ")],
   [/^(\d+) \/ (\d+) riders$/, "$1 / $2 resenärer"],
-  [/^Your (.+)$/, "Ditt $1"],
+  [/^Your (Stockholm|Göteborg|Malmö|Sweden)$/, (_m, c) => c === "Sweden" ? "Ditt Sverige" : `Ditt ${c}`],
+  [/^🔁 (\d+) changing$/, "🔁 $1 byter"],
+  [/^Bank balance: (.+) kr\. Below it, the change over the last game hour\.$/, "Saldo: $1 kr. Under: ändringen den senaste speltimmen."],
+  [/^(\d+) · (\d+) vehicles?$/, "$1 · $2 fordon"],
+  [/^Line (\d+): (\d+) vehicles?, (\d+)% full, (.+)$/, (_m, n, v, p, st) => `Linje ${n}: ${v} fordon, ${p} % fullt, ${tr(st)}`],
+  [/^(\d+)% full$/, "$1 % fullt"],
+  [/^(\d+) lines? · (\d+) vehicles? · (\d+) stations?$/, "$1 linjer · $2 fordon · $3 stationer"],
+  [/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (\d\d:\d\d) · (.+)$/, (_m, d, h, rest) => `${DAYS[d]} ${h} · ${rest.replace(/^in (.+)$/, "om $1").replace(/(\d+) days?/, "$1 dagar").replace(/(\d+) hours?/, "$1 timmar")}`],
+  [/^(\d+) \/ (\d+) aboard$/, "$1 / $2 ombord"],
+  [/^Condition (\d+)%$/, "Skick $1 %"],
+  [/^Ride along with this (.+)$/, "Åk med den här $1"],
+  [/^Sell for (.+)$/, "Sälj för $1"],
+  [/^Timetable for line (\d+)$/, "Tidtabell för linje $1"],
+  [/^Show (.+)'s trip$/, "Visa $1s resa"],
+  [/^(Walk|Bike|Car|Horse and cart|Can't make the trip|Your network): (\d+)%$/, (_m, k, n) => `${{ Walk: "Gå", Bike: "Cykel", Car: "Bil", "Horse and cart": "Häst och vagn", "Can't make the trip": "Kommer inte fram", "Your network": "Ditt nät" }[k]}: ${n} %`],
+  [/^(can't get to|drives to|cycles to|takes the horse and cart to|walks to|takes (?:line|bus) \d+ from|rides from) (.+)$/, (m) => svTrip(m)],
+  [/^The archive · (\d+) headlines?$/, "Arkivet · $1 rubriker"],
+  [/^Achievements (\d+) \/ (\d+)$/, "Utmärkelser $1 / $2"],
+  [/^(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4})$/, (_m, d, mo, y) => `${d} ${MONTHS[mo]} ${y}`],
+  [/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), day (\d+)\. Your city saves by itself\.$/, (_m, d, n) => `${{ Monday: "Måndag", Tuesday: "Tisdag", Wednesday: "Onsdag", Thursday: "Torsdag", Friday: "Fredag", Saturday: "Lördag", Sunday: "Söndag" }[d]}, dag ${n}. Din stad sparas av sig själv.`],
+  [/^All of (.+) is open\. Build whatever you like\. The Stats tab and the problems view \(P\) still help you tune it\.$/, "Hela $1 är öppet. Bygg vad du vill. Fliken Statistik och problemvyn (P) hjälper dig ändå att finjustera."],
+  [/^Anyone who opens it gets a copy of (.+) as it is now, to look around or keep playing\. Nothing is uploaded: the whole city is in the link\.$/, "Den som öppnar den får en kopia av $1 som det ser ut nu, att titta runt i eller spela vidare. Inget laddas upp: hela staden finns i länken."],
+  [/^fans to (.+) stations for a$/, "fans till stationerna i $1 för en"],
+  [/^fans to (.+) stations\. Everyone takes the tram home afterwards too\.$/, "fans till stationerna i $1. Alla tar spårvagnen hem efteråt också."],
+  [/^city bonus\. Everyone takes the tram home afterwards too\.$/, "stadsbonus. Alla tar spårvagnen hem efteråt också."],
+  [/^(.+) left · \+(.+)$/, (_m, a, b) => `${a.replace(/(\d+) hours?/, "$1 timmar").replace(/(\d+) days?/, "$1 dagar")} kvar · +${b}`],
   [/^typical ride now (.+)$/i, "en vanlig resa nu $1"],
   [/^Build (.+) airport · (.+)$/, "Bygg $1 flygplats · $2"],
   [/^Open · (.+)$/, "Öppna · $1"],
@@ -146,6 +268,17 @@ const SV_PATTERNS = [
 const DAYS = { Mon: "mån", Tue: "tis", Wed: "ons", Thu: "tor", Fri: "fre", Sat: "lör", Sun: "sön" };
 const MONTHS = { Jan: "jan", Feb: "feb", Mar: "mar", Apr: "apr", May: "maj", Jun: "jun", Jul: "jul", Aug: "aug", Sep: "sep", Oct: "okt", Nov: "nov", Dec: "dec" };
 
+const PLACE_SV = { work: "jobbet", school: "skolan", "the park": "parken", "the shops": "affärerna" };
+const WHY_SV = (w) => w.replace(/^your lines don't connect them$/, "dina linjer når inte dit").replace(/^no stop near home in (.+)$/, "ingen hållplats nära hemmet i $1").replace(/^no stop near (work|school|the park|the shops) in (.+)$/, (_m, p, d) => `ingen hållplats nära ${PLACE_SV[p]} i ${d}`);
+function svTrip(text) {
+  const [trip, ...why] = text.split(" · ");
+  const t = trip
+    .replace(/^can't get to/, "kommer inte to")
+    .replace(/ to (work|school|the park|the shops) in ([^,]+)$/, (_m, p, d) => ` till ${PLACE_SV[p]} i ${d}`)
+    .replace(/^kommer inte to/, "kommer inte till").replace(/^drives/, "kör bil").replace(/^cycles/, "cyklar").replace(/^takes the horse and cart/, "tar häst och vagn")
+    .replace(/^walks to ([^,]+), /, "går till $1, ").replace(/takes (line|bus) (\d+) from/, (_m, k, n) => `tar ${k === "bus" ? "buss" : "linje"} ${n} från`).replace(/^rides from/, "åker från").replace(/, changes at ([^,]+?) till/, ", byter vid $1 till");
+  return [t, ...why.map(WHY_SV)].join(" · ");
+}
 /** Translate a text (exact phrase or pattern). Unknown text comes back unchanged. */
 export function tr(text) {
   if (lang !== "sv" || !text) return text;
@@ -161,6 +294,36 @@ export function tr(text) {
 
 // ---- longer texts with markup, translated where they're made
 const SV_LONG = {
+// tool hints with keys in them
+  "Add more stations, then <kbd>Enter</kbd>. Click the first station again for a loop.": "Lägg till fler stationer, sedan <kbd>Enter</kbd>. Klicka på första stationen igen för en ringlinje.",
+  "Click stations to add them (they slot in where they fit best) or to remove them. <kbd>Enter</kbd> when done.": "Klicka på stationer för att lägga till dem (de hamnar där de passar bäst) eller ta bort dem. <kbd>Enter</kbd> när du är klar.",
+  "Click a street to put a bus stop there. Then use the Line tool on bus stops to make a bus line: no track needed. Press <kbd>8</kbd> to switch.": "Klicka på en gata för att sätta en busshållplats där. Använd sedan linjeverktyget på busshållplatser för att göra en busslinje: inget spår behövs. Tryck <kbd>8</kbd> för att byta.",
+  "Click the shore next to open water for a pier. Link two piers with the Line tool for a ferry: no bridge needed. Press <kbd>8</kbd> to switch.": "Klicka på stranden vid öppet vatten för ett färjeläge. Koppla ihop två med Linje-verktyget för en färja: ingen bro behövs. Tryck <kbd>8</kbd> för att byta.",
+// the What's new card
+  "A living city.": "En levande stad.",
+  "Lots are homes or shops and grow round your stations: buildings boing up inside toy scaffolding with a crane, and a bulldozer toots along whatever you knock down. People walk to the stop, cafés put tables out, vans deliver, repair trucks fix breakdowns.": "Tomterna är bostäder eller affärer och växer runt dina stationer: husen studsar upp i leksaksställningar med en kran, och en bulldozer tutar fram över det du river. Folk promenerar till hållplatsen, kaféerna ställer ut bord, skåpbilar levererar och servicebilar lagar haverier.",
+  "See your network.": "Se ditt nät.",
+  "Hold Track or Tunnel and the whole network shows over the map, tunnels in purple. Hold Line and every route floats in its colour, with its vehicles ringed. Press <kbd>U</kbd> for homes and shops.": "Med Spår eller Tunnel valt syns hela nätet över kartan, tunnlarna i lila. Med Linje valt svävar varje linje i sin färg, med fordonen inringade. Tryck <kbd>U</kbd> för bostäder och affärer.",
+  "Lights after dark.": "Ljus när det mörknar.",
+  "Headlights, tail lights and a pool of light ahead of every tram, train and bus; cars light up too.": "Strålkastare, baklyktor och en ljuskägla framför varje spårvagn, tåg och buss; bilarna tänder också.",
+  "Tidier menus.": "Prydligare menyer.",
+  "The pause menu in groups, settings with switches, clearer stats and goals, a proper controls sheet, and one icon set throughout.": "Pausmenyn i grupper, inställningar med reglage, tydligare statistik och mål, en ordentlig kontrollista och samma ikoner överallt.",
+  "Stations at junctions.": "Stationer vid korsningar.",
+  "Underground, right in the junction hall; on the street, just beside it.": "Under jord mitt i korsningshallen; på gatan precis bredvid.",
+  "Rain.": "Regn.",
+  "Grey skies, wet shiny streets and umbrellas. Cyclists take the tram instead, and whoever doesn't fit under a stop's roof gives up sooner: a good day for station upgrades.": "Grå himmel, blanka våta gator och paraplyer. Cyklisterna tar spårvagnen i stället, och den som inte får plats under hållplatsens tak ger upp fortare: en bra dag att bygga ut stationer.",
+  "Ride as a passenger.": "Åk som passagerare.",
+  "Follow a tram and press <kbd>V</kbd> for a window seat, among the other riders. <kbd>C</kbd> is still the driver's cab.": "Följ en spårvagn och tryck <kbd>V</kbd> för en fönsterplats bland de andra resenärerna. <kbd>C</kbd> är fortfarande förarhytten.",
+  "People at the windows.": "Folk i fönstren.",
+  "Zoom in: the riders sit at the windows, as many as are aboard, and show up against the lit windows at night.": "Zooma in: resenärerna sitter vid fönstren, lika många som är ombord, och syns mot de tända fönstren på natten.",
+  "Göteborg and Malmö challenges.": "Utmaningar i Göteborg och Malmö.",
+  "A ferry over the älv, Way Out West, Malmöfestivalen, a line out to Turning Torso, and a very wet day.": "En färja över älven, Way Out West, Malmöfestivalen, en linje ut till Turning Torso och en väldigt blöt dag.",
+  "Build menus.": "Byggmenyer.",
+  "Transport and Roads open menus with tabs, like a city builder. Roads ▸ Traffic has lights, roundabouts and signs; the city paints its own crossings.": "Kollektivtrafik och Vägar öppnar menyer med flikar, som i ett stadsbyggarspel. Vägar ▸ Trafik har trafikljus, rondeller och skyltar; staden målar sina egna övergångsställen.",
+  "Tunnels and nature.": "Tunnlar och natur.",
+  "Lit tunnels from the cab, grass and trees that sway in the wind, a sky dome and morning mist.": "Upplysta tunnlar från förarhytten, gräs och träd som vajar i vinden, en himmel och morgondimma.",
+  "Ferries.": "Färjor.",
+  "Transport ▸ Ferry: a pier on each shore, link them with the Line tool, and boats sail over the water.": "Kollektivtrafik ▸ Färja: ett färjeläge på varje strand, koppla ihop dem med Linje-verktyget, och båtarna seglar över vattnet.",
   // tool hints
   "Drag to move · right-drag to turn · scroll to zoom · click a tram to ride along. Press <kbd>?</kbd> for all controls.": "Dra för att flytta · högerdra för att vrida · scrolla för att zooma · klicka på en spårvagn för att åka med. Tryck <kbd>?</kbd> för alla kontroller.",
   "Draw track: it follows your mouse tile by tile. Hold <kbd>Shift</kbd> for a straight line, drag back to undo, right-click to cancel.": "Rita spår: det följer musen ruta för ruta. Håll <kbd>Shift</kbd> för en rak linje, dra tillbaka för att ångra, högerklicka för att avbryta.",

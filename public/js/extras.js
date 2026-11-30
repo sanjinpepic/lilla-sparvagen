@@ -2,6 +2,7 @@
 import * as G from "./world.js";
 import { play } from "./audio.js";
 import { DISTRICTS } from "./map.js";
+import { tr } from "./i18n.js";
 
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
 export function createExtras(ctx) {
@@ -78,7 +79,7 @@ function whatsNew(force, back = () => {}) {
   if (!force && !ctx.$("overlay").hidden) { setTimeout(() => whatsNew(false, back), 2000); return; } // wait for any open card (the tutorial, a report)
   if (!force && ctx.st?.tutorial != null) return; // a brand-new player gets the tutorial instead
   try { localStorage.setItem("lilla.news", NEWS_ID); } catch {}
-  const item = (t, d) => `<li><b>${t}</b> ${d}</li>`;
+  const item = (t, d) => `<li><b>${tr(t)}</b> ${tr(d)}</li>`; // whole sentences with markup: translated here, not on screen
   ctx.showCard(`<h2>What's new</h2><ul class="newsList">
     ${item("A living city.", "Lots are homes or shops and grow round your stations: buildings boing up inside toy scaffolding with a crane, and a bulldozer toots along whatever you knock down. People walk to the stop, cafés put tables out, vans deliver, repair trucks fix breakdowns.")}
     ${item("See your network.", "Hold Track or Tunnel and the whole network shows over the map, tunnels in purple. Hold Line and every route floats in its colour, with its vehicles ringed. Press <kbd>U</kbd> for homes and shops.")}

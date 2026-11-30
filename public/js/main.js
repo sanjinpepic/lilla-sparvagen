@@ -321,18 +321,18 @@ function showHint() {
   if (!st) { h.hidden = true; return; }
   if (tool === "line" && lineDraft.length) {
     const names = lineDraft.map((id) => G.stationById(st, id)?.name).join(" → ");
-    h.innerHTML = `${esc(names)}<br><small>Add more stations, then <kbd>Enter</kbd>. Click the first station again for a loop.</small><div class="hintBtns"><button type="button" data-hint="finish" ${lineDraft.length < 2 ? "disabled" : ""}>Finish line</button><button type="button" data-hint="cancel">Cancel</button></div>`;
+    h.innerHTML = `${esc(names)}<br><small>${tr("Add more stations, then <kbd>Enter</kbd>. Click the first station again for a loop.")}</small><div class="hintBtns"><button type="button" data-hint="finish" ${lineDraft.length < 2 ? "disabled" : ""}>Finish line</button><button type="button" data-hint="cancel">Cancel</button></div>`;
     h.querySelector('[data-hint="finish"]').addEventListener("click", () => finishLine(false));
     h.querySelector('[data-hint="cancel"]').addEventListener("click", () => cancelAction());
   } else if (tool === "edit" && editing) {
     const l = G.lineById(st, editing);
-    h.innerHTML = `Editing line ${l?.number ?? ""}<br><small>${TOOL_HINTS.edit} <kbd>Enter</kbd> when done.</small><div class="hintBtns"><button type="button" data-hint="done">Done</button></div>`;
+    h.innerHTML = `Editing line ${l?.number ?? ""}<br><small>${tr(`${TOOL_HINTS.edit} <kbd>Enter</kbd> when done.`)}</small><div class="hintBtns"><button type="button" data-hint="done">Done</button></div>`;
     h.querySelector('[data-hint="done"]').addEventListener("click", () => setTool("look"));
   } else if (tool === "busstop") {
     const opt = (id, label) => `<button class="smode${stopMode === id ? " on" : ""}" data-stopmode="${id}" type="button">${label}</button>`;
-    h.innerHTML = `<div class="smodes">${opt("bus", `Bus stop · ${kr(G.PRICES.busStop)}`)}${opt("pier", `Ferry pier · ${kr(G.PRICES.pier)}`)}</div><small>${
+    h.innerHTML = `<div class="smodes">${opt("bus", `Bus stop · ${kr(G.PRICES.busStop)}`)}${opt("pier", `Ferry pier · ${kr(G.PRICES.pier)}`)}</div><small>${tr(`${
       stopMode === "bus" ? "Click a street to put a bus stop there. Then use the Line tool on bus stops to make a bus line: no track needed." : "Click the shore next to open water for a pier. Link two piers with the Line tool for a ferry: no bridge needed."
-    } Press <kbd>8</kbd> to switch.</small>`;
+    } Press <kbd>8</kbd> to switch.`)}</small>`;
     h.querySelectorAll("[data-stopmode]").forEach((b) => b.addEventListener("click", () => { stopMode = b.dataset.stopmode; play("click"); showHint(); syncToolButtons(); }));
   } else if (tool === "traffic") {
     h.innerHTML = `${esc(G.TRAFFIC_CONTROLS[trafficMode].name)}<br><small>${SIGN_MODES.has(trafficMode) ? "Drag along streets. Shift for a straight line." : "Click a junction where three or four streets meet. Click it again to take it away."} Pick another kind in the Roads menu, Traffic tab.</small>`;
@@ -1293,6 +1293,7 @@ function applySettings() {
   setCityVolume(settings.citySound ?? 1);
   G.setLinePalette(settings.palette);
   setLang(settings.lang);
+  if (st && !$("hint").hidden) showHint();
   document.body.classList.toggle("noLabels", !settings.labels);
   document.documentElement.style.setProperty("--ui", settings.ui);
   document.body.dataset.ui = settings.ui;
