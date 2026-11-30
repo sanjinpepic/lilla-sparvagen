@@ -509,6 +509,7 @@ transformed.z += cos(windT * 0.9 + tph * 0.8) * tk * 0.5;`;
       bldGroup.add(mesh);
     }
     ctx.world.add(bldGroup);
+    ctx.afterBuildings?.(); // the street furniture stands against these walls
   }
 
   // Window panes (+ white frames) on the faces of a building body.

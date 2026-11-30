@@ -1,4 +1,5 @@
 // Lilla Spårvägen: the 3D toy diorama (three.js).
+import { createFurniture } from "./furniture.js";
 import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -238,7 +239,11 @@ export function createRenderer(canvas) {
     get festTiles() { return festTiles; }, get glowTex() { return glowTex; }, get isLot() { return isLot; },
     get lastTime() { return lastTime; }, get plainMat() { return plainMat; }, get scene() { return scene; },
     get st() { return st; }, get surface() { return surface; }, get windowMat() { return windowMat; },
-    get world() { return world; }
+    get world() { return world; }, get afterBuildings() { return furnitureKit.build; }
+  });
+  // street furniture (bikes, benches, kiosks, signs): see furniture.js
+  const furnitureKit = createFurniture({
+    get st() { return st; }, get vcMat() { return vcMat; }, get world() { return world; }, get facadeAt() { return cityscapeKit.facadeAt; }
   });
   // the city at work: construction sites and bulldozers: see construction.js
   const worksKit = createConstruction({
@@ -732,6 +737,7 @@ export function createRenderer(canvas) {
   }
 
   return {
+    furnitureCounts: () => furnitureKit.counts(), furnitureAt: (kind, n) => furnitureKit.where(kind, n),
     renderer, scene, camera, controls, setState, rebuildTrack, rebuildStations: buildStations, rebuildBuildings: buildBuildings,
     update, pick: pickTile, project, setPreview, resize, focus, pop,
     setTime, setSeason, panBy, rotateBy, zoomBy, flyTo, footprint, heading, setInterp, get time() { return lastTime; },

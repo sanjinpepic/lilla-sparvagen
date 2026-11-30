@@ -1,0 +1,224 @@
+// Street furniture, toy-style: bikes leaning on the facades, benches and bins, yellow post boxes
+// on the walls, chalkboard signs outside the shops, blade signs over the pavement, and on the
+// squares and park corners a newspaper kiosk and green advertising columns. Cars use the outer
+// lane (0.38 from a street's middle), so everything on a street stands in the thin strip between
+// the kerb and the wall. Rebuilt with the buildings; one instanced mesh per kind of thing.
+import * as THREE from "three";
+import { parts, toWorld, LAND_TOP, hash } from "./geo.js";
+import { W, H, ZONE, DISTRICTS } from "./map.js";
+import { stationAt, isOpenDistrict, useOf, isLevelCrossing, HAS } from "./world.js";
+
+const BIKES = ["#c8352b", "#1f4e8c", "#2b2f33", "#e8e2d6", "#2f7d5b", "#e0892f", "#7aa6c9"];
+const SIGNS = ["#c8352b", "#1f4e8c", "#2f7d5b", "#e0a42f", "#7a3d6a", "#2b2f33", "#d9784a"];
+
+/** Built once by the renderer; `ctx` reads the renderer's live state. */
+export function createFurniture(ctx) {
+  let group = null;
+  // Every piece is built facing the street: local +Z points from the wall out to the street, X along it.
+  const GEO = {
+    // a bike leant on the wall, white so its instance colour paints the frame
+    bike: (() => {
+      const p = parts(), r = 0.017, tyre = "#2b2f33";
+      for (const x of [-0.032, 0.032]) {
+        p.add(new THREE.TorusGeometry(r, 0.0035, 4, 12), tyre, { x, y: r + 0.002 });
+        p.add(new THREE.CylinderGeometry(0.003, 0.003, 0.006, 5), "#9aa3aa", { x, y: r + 0.002, rx: Math.PI / 2 }); // hub
+      }
+      const rod = (ax, ay, bx, by, t = 0.004) => p.add(new THREE.BoxGeometry(Math.hypot(bx - ax, by - ay), t, t), "#ffffff", { x: (ax + bx) / 2, y: (ay + by) / 2, rz: Math.atan2(by - ay, bx - ax) });
+      const hy = r + 0.002;
+      rod(-0.032, hy, -0.004, hy); // chain stay
+      rod(-0.004, hy, 0.022, 0.044); // down tube
+      rod(-0.032, hy, -0.008, 0.046); // seat stay
+      rod(-0.008, 0.046, 0.022, 0.044); // top tube
+      rod(-0.004, hy, -0.01, 0.05); // seat tube
+      rod(0.032, hy, 0.022, 0.052); // fork
+      p.add(new THREE.BoxGeometry(0.014, 0.004, 0.006), "#2b2f33", { x: -0.011, y: 0.052 }); // saddle
+      p.add(new THREE.BoxGeometry(0.004, 0.004, 0.028), "#2b2f33", { x: 0.021, y: 0.054 }); // handlebar
+      p.add(new THREE.BoxGeometry(0.014, 0.01, 0.012), "#8a6a48", { x: 0.036, y: 0.044 }); // a basket
+      return p.merge().rotateX(-0.12); // leaning back on the wall
+    })(),
+    // a park bench: green iron ends, wooden slats
+    bench: (() => {
+      const p = parts(), wood = "#9a7350", iron = "#2f4d3c";
+      for (const x of [-0.04, 0.04]) p.add(new THREE.BoxGeometry(0.005, 0.024, 0.026), iron, { x, y: 0.012 });
+      for (const z of [-0.007, 0.004]) p.add(new THREE.BoxGeometry(0.095, 0.004, 0.009), wood, { y: 0.024, z });
+      for (const y of [0.034, 0.045]) p.add(new THREE.BoxGeometry(0.095, 0.008, 0.003), wood, { y, z: -0.013, rx: -0.15 });
+      return p.merge();
+    })(),
+    bin: (() => {
+      const p = parts();
+      p.add(new THREE.CylinderGeometry(0.011, 0.009, 0.034, 8), "#3d5a47", { y: 0.017 });
+      p.add(new THREE.CylinderGeometry(0.012, 0.012, 0.004, 8), "#2b3a30", { y: 0.035 });
+      return p.merge();
+    })(),
+    // a yellow post box on the wall, with its blue post horn
+    postbox: (() => {
+      const p = parts();
+      p.add(new THREE.BoxGeometry(0.026, 0.03, 0.014), "#f2c23a", { y: 0.05, z: 0.007 });
+      p.add(new THREE.BoxGeometry(0.03, 0.006, 0.018), "#e0a42f", { y: 0.068, z: 0.008 }); // the lid
+      p.add(new THREE.BoxGeometry(0.012, 0.008, 0.002), "#1f4e8c", { y: 0.052, z: 0.0145 }); // the horn
+      p.add(new THREE.BoxGeometry(0.014, 0.002, 0.002), "#2b2f33", { y: 0.062, z: 0.0145 }); // the slot
+      return p.merge();
+    })(),
+    // a chalkboard on the pavement outside a shop or café
+    aframe: (() => {
+      const p = parts();
+      for (const sg of [-1, 1]) {
+        p.add(new THREE.BoxGeometry(0.026, 0.04, 0.003), "#2b2f33", { y: 0.019, z: sg * 0.005, rx: sg * 0.22 });
+        p.add(new THREE.BoxGeometry(0.03, 0.044, 0.002), "#a07a52", { y: 0.019, z: sg * 0.0045, rx: sg * 0.22 }); // frame behind
+      }
+      for (const y of [0.025, 0.016]) for (const sg of [-1, 1]) p.add(new THREE.BoxGeometry(0.016, 0.002, 0.001), "#f4f1ea", { y, z: sg * (0.0075 + (0.04 - y) * 0.22 * 0.5) , rx: sg * 0.22 });
+      return p.merge();
+    })(),
+    // a blade sign over the pavement, white so its instance colour paints it; hung on a bracket
+    blade: (() => {
+      const p = parts();
+      p.add(new THREE.BoxGeometry(0.004, 0.004, 0.07), "#555555", { y: 0.064, z: 0.035 }); // bracket
+      p.add(new THREE.BoxGeometry(0.006, 0.05, 0.05), "#ffffff", { y: 0.035, z: 0.042 }); // the board
+      p.add(new THREE.BoxGeometry(0.0065, 0.036, 0.036), "#f4f1ea", { y: 0.035, z: 0.042 }); // its light panel
+      return p.merge();
+    })(),
+    // the green advertising column on a corner, with posters and a little dome
+    column: (() => {
+      const p = parts();
+      p.add(new THREE.CylinderGeometry(0.032, 0.036, 0.012, 12), "#2e5e45", { y: 0.006 });
+      p.add(new THREE.CylinderGeometry(0.029, 0.029, 0.14, 12), "#e8e2d6", { y: 0.082 });
+      const posters = ["#c8352b", "#f2c23a", "#1f4e8c", "#f4f1ea", "#e0892f", "#2f7d5b"];
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        p.add(new THREE.BoxGeometry(0.026, 0.05, 0.003), posters[k], { x: Math.sin(a) * 0.03, y: 0.06 + (k % 2) * 0.05, z: Math.cos(a) * 0.03, ry: a });
+      }
+      p.add(new THREE.CylinderGeometry(0.034, 0.03, 0.012, 12), "#2e5e45", { y: 0.158 });
+      p.add(new THREE.SphereGeometry(0.03, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), "#2e5e45", { y: 0.164 });
+      p.add(new THREE.SphereGeometry(0.006, 6, 4), "#c9a24a", { y: 0.198 });
+      return p.merge();
+    })(),
+    // a newspaper and sweets kiosk: green walls, a striped awning, a window full of papers
+    kiosk: (() => {
+      const p = parts();
+      p.add(new THREE.BoxGeometry(0.15, 0.12, 0.12), "#2f6b4f", { y: 0.06 });
+      p.add(new THREE.BoxGeometry(0.17, 0.014, 0.14), "#e8e2d6", { y: 0.127 });
+      p.add(new THREE.BoxGeometry(0.1, 0.045, 0.002), "#a9c4d6", { y: 0.075, z: 0.061 }); // the window
+      for (let k = 0; k < 5; k++) p.add(new THREE.BoxGeometry(0.016, 0.02, 0.002), ["#f4f1ea", "#c8352b", "#f2c23a", "#f4f1ea", "#1f4e8c"][k], { x: -0.04 + k * 0.02, y: 0.07, z: 0.0625 });
+      p.add(new THREE.BoxGeometry(0.12, 0.006, 0.02), "#d9c9a6", { y: 0.05, z: 0.07 }); // the counter
+      for (let k = 0; k < 6; k++) p.add(new THREE.BoxGeometry(0.025, 0.005, 0.04), k % 2 ? "#f4f1ea" : "#c8352b", { x: -0.0625 + k * 0.025, y: 0.11, z: 0.075, rx: 0.4 }); // awning
+      p.add(new THREE.BoxGeometry(0.15, 0.022, 0.003), "#c8352b", { y: 0.142, z: 0.07 }); // the name board
+      p.add(new THREE.BoxGeometry(0.09, 0.008, 0.001), "#f4f1ea", { y: 0.142, z: 0.072 });
+      return p.merge();
+    })(),
+  };
+  const TINTED = new Set(["bike", "blade"]);
+  const SCALE = { blade: 1.4, aframe: 1.35, postbox: 1.2 }; // small things you should still spot from above
+
+  /** Where a lot's facade meets the street on `side`, if it stands at the pavement. */
+  const facadeAt = (i, side) => {
+    const f = ctx.facadeAt?.(i, side);
+    return f && f.reach > 0.44 ? f : null;
+  };
+  const SIDES = [["N", 0, -1], ["S", 0, 1], ["E", 1, 0], ["W", -1, 0]];
+  const OPP = { N: "S", S: "N", E: "W", W: "E" };
+
+  function build() {
+    if (group) ctx.world.remove(group);
+    group = new THREE.Group();
+    const st = ctx.st;
+    if (!st) return;
+    const lists = {};
+    // x, z: world position; yaw turns local +Z to point at the street; col: instance colour
+    const put = (kind, x, z, yaw, col = null, y = LAND_TOP) => (lists[kind] ??= []).push({ x, y, z, yaw, col });
+    const yawTo = (dx, dy) => Math.atan2(dx, dy); // local +Z towards (dx, dy) in tile steps
+    const isStreet = (x, y) => x >= 0 && y >= 0 && x < W && y < H && st.zone[y * W + x] === ZONE.STREET;
+
+    for (let i = 0; i < W * H; i++) {
+      const tx = i % W, ty = (i / W) | 0;
+      const d = DISTRICTS[st.grid[i]];
+      if (!d || !isOpenDistrict(st, st.grid[i])) continue;
+      const dense = d.kind === "city" || d.kind === "old" || d.kind === "modern";
+      const busy = dense ? 1 : d.kind === "tech" ? 0.6 : 0.35;
+      if (st.zone[i] === ZONE.STREET) {
+        if (stationAt(st, tx, ty) || isLevelCrossing(st, i)) continue;
+        const [wx, wz] = toWorld(tx, ty);
+        for (const [side, dx, dy] of SIDES) {
+          // the lot on this side of the street, its wall at the back of the pavement
+          const nx = tx + dx, ny = ty + dy;
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+          const j = ny * W + nx, out = yawTo(-dx, -dy); // facing back into the street
+          const along = (u, depth) => [wx + dx * depth + (dx ? 0 : u), wz + dy * depth + (dy ? 0 : u)];
+          if (st.zone[j] === ZONE.PARK || DISTRICTS[st.grid[j]]?.kind === "park") {
+            // a bench on the park's edge, facing the street, and a bin beside it
+            if (hash(i, 300 + dx * 3 + dy) < 0.45 * busy + 0.15) {
+              const [bx, bz] = along(-0.2, 0.47);
+              put("bench", bx, bz, out);
+              const [cx, cz] = along(-0.08, 0.475);
+              if (hash(i, 310 + dx * 3 + dy) < 0.6) put("bin", cx, cz, out);
+            }
+            continue;
+          }
+          if (st.zone[j] !== ZONE.LOT || !st.level[j]) continue;
+          const f = facadeAt(j, OPP[side]);
+          if (!f) continue;
+          const wall = 1 - f.reach; // from the street's middle to the wall
+          const shop = useOf(st, j) === 1, r = (k) => hash(i * 4 + (dx + 1) * 2 + dy + 1, k);
+          // two spots on this pavement, clear of the span pole in the middle and the lamp on the corner
+          for (const [u, k] of [[-0.24, 0], [0.2, 1]]) {
+            const roll = r(320 + k);
+            const [px, pz] = along(u, wall - 0.018);
+            if (shop) {
+              if (roll < 0.3 * busy) { for (const o of [-0.05, 0.05]) { const [bx, bz] = along(u + o, wall - 0.016); put("bike", bx, bz, out, BIKES[Math.floor(r(330 + k + o * 100) * BIKES.length)]); } }
+              else if (roll < 0.45 * busy) put("aframe", ...along(u, wall - 0.06), out);
+              else if (roll < 0.55 * busy) put("bin", ...along(u, wall - 0.03), out);
+            } else {
+              if (roll < 0.22 * busy) put("bike", px, pz, out, BIKES[Math.floor(r(340 + k) * BIKES.length)]);
+              else if (roll < 0.3 * busy) put("bench", ...along(u, wall - 0.03), out);
+              else if (roll < 0.36 * busy) put("postbox", ...along(u, wall), out);
+              else if (roll < 0.42 * busy) put("bin", ...along(u, wall - 0.03), out);
+            }
+          }
+          // shops hang a blade sign over the pavement, up on the first floor
+          if (shop && f.top > 0.36 && r(350) < 0.7) {
+            const [sx, sz] = along(r(351) < 0.5 ? -0.36 : 0.34, wall);
+            put("blade", sx, sz, out, SIGNS[Math.floor(r(352) * SIGNS.length)], LAND_TOP + 0.26);
+          }
+        }
+        continue;
+      }
+      // a park or square on a street corner in town: a kiosk, or an advertising column
+      if ((st.zone[i] === ZONE.PARK || d.kind === "park") && dense && !(st.track[i] & HAS) && st.landmark[i] < 0) {
+        const roll = hash(i, 360);
+        if (roll > 0.35) continue;
+        const [wx, wz] = toWorld(tx, ty);
+        const sides = SIDES.filter(([, dx, dy]) => isStreet(tx + dx, ty + dy));
+        if (!sides.length) continue;
+        const [, dx, dy] = sides[Math.floor(hash(i, 361) * sides.length)];
+        const u = hash(i, 362) < 0.5 ? -0.3 : 0.3;
+        const px = wx + dx * 0.36 + (dx ? 0 : u), pz = wz + dy * 0.36 + (dy ? 0 : u);
+        put(roll < 0.14 ? "kiosk" : "column", px, pz, yawTo(dx, dy));
+      }
+    }
+
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), pos = new THREE.Vector3(), c = new THREE.Color();
+    for (const [kind, list] of Object.entries(lists)) {
+      const mesh = new THREE.InstancedMesh(GEO[kind], ctx.vcMat, list.length);
+      list.forEach((it, k) => {
+        m.compose(pos.set(it.x, it.y, it.z), q.setFromAxisAngle(up, it.yaw), one.setScalar(SCALE[kind] ?? 1));
+        mesh.setMatrixAt(k, m);
+        if (TINTED.has(kind)) mesh.setColorAt(k, c.set(it.col ?? "#ffffff"));
+      });
+      mesh.castShadow = kind === "kiosk" || kind === "column" || kind === "bench";
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+    ctx.world.add(group);
+  }
+  /** How many of each piece stand in town (for tests and the debug handle). */
+  const counts = () => Object.fromEntries((group?.children ?? []).map((m) => [Object.keys(GEO).find((k) => GEO[k] === m.geometry), m.count]));
+  /** Where the n-th piece of a kind stands (debug: to point the camera at it). */
+  function where(kind, n = 0) {
+    const mesh = group?.children.find((m) => m.geometry === GEO[kind]);
+    if (!mesh || !mesh.count) return null;
+    const m = new THREE.Matrix4();
+    mesh.getMatrixAt(n % mesh.count, m);
+    const p = new THREE.Vector3().setFromMatrixPosition(m);
+    return [p.x, p.z];
+  }
+  return { build, counts, where };
+}
