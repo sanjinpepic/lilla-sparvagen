@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { parts, toWorld, LAND_TOP, WATER_Y, MOUTH, LANE, RAIL_Y, UNDER, ELEV, hash } from "./geo.js";
-import { trafficLevels, drivable, idx, drivesRight, ctlAt, stationAt, isOpenDistrict, SIGNAL_CYCLE, GAME_HOUR, N, S, E, WEST, isStreetJunction, TUNNEL, lineById, VEHICLES, worksAt, bitsAt, platformTiles } from "./world.js";
+import { trafficLevels, drivable, idx, roadTypeAt, drivesRight, ctlAt, stationAt, isOpenDistrict, SIGNAL_CYCLE, GAME_HOUR, N, S, E, WEST, isStreetJunction, TUNNEL, lineById, VEHICLES, worksAt, bitsAt, platformTiles } from "./world.js";
 import { W, H, ZONE, DISTRICTS } from "./map.js";
 import { MODEL } from "./fleet.js";
 import { boatGeo, sectionGeo, jointGeo } from "./vehicleGeo.js";
@@ -14,6 +14,12 @@ export function createTraffic(ctx) {
   // humpback cars and Beetles in 1950, boxy saloons and VW vans in 1968, modern cars in 2002.
   // How many there are on each street comes from the traffic model in world.js.
   const CAR_LANE = 0.33; // cars keep to the outer lane, beside the tram track and clear of the kerb
+  // the lanes each road type has, out from its middle: a one-way street's one lane is in the
+  // middle; a boulevard and a highway have two each way, and cars keep to one of them
+  const LANES = { street: [CAR_LANE], oneway: [0], boulevard: [0.33, 0.18], highway: [0.36, 0.2] };
+  const laneOf = (c) => { const ls = c.run.lanes ?? LANES.street; return ls[(c.seed ?? 0) % ls.length]; };
+  /** A one-way street: its cars are only seen on the leg that goes the right way. */
+  const offLeg = (c, margin = 0.3) => { if (!c.run.oneway) return false; runPose(c.run, c.s / c.loop, 0, 1, 0, 1, 0, margin); return pose.turn || pose.leg !== c.run.oneway; };
   const CAR_GAP = 0.42; // tiles from one car's centre to the next one's (a car is about 0.3 long)
   const CAR_GLASS = "#2a3440", TYRE = "#1b1d20", LAMP = "#fff1c4";
   const carWheel = (p, x, z, r = 0.022, t = 0.016, hub = "#9aa1a7") => {
@@ -175,12 +181,18 @@ export function createTraffic(ctx) {
         while (a < B) {
           const ok = (k) => (h ? street(k, c) : street(c, k));
           if (!ok(a)) { a++; continue; }
+          // a run is one kind of road: it breaks where a street becomes a boulevard or a highway
+          const typeAt = (k) => ctx.st.roadType?.[h ? idx(k, c) : idx(c, k)] ?? 0;
           let b = a;
-          while (b + 1 < B && ok(b + 1)) b++;
+          while (b + 1 < B && ok(b + 1) && typeAt(b + 1) === typeAt(a)) b++;
           if (b > a) {
             let lv = 0;
             for (let k = a; k <= b; k++) lv += peak(h ? idx(k, c) : idx(c, k));
-            runs.push({ h, c, a, b, level: lv / (b - a + 1), sum: lv });
+            const T = roadTypeAt(ctx.st, h ? idx(a, c) : idx(c, a));
+            const dir = ctx.st.roadDir?.[h ? idx(a, c) : idx(c, a)] ?? 0;
+            // a one-way street's cars go the drawn way: +1 along the run (east or south), -1 back
+            const oneway = T.id === "oneway" ? (dir === (h ? E : S) ? 1 : -1) : 0;
+            runs.push({ h, c, a, b, level: lv / (b - a + 1), sum: lv, lanes: LANES[T.id] ?? LANES.street, speed: T.speed, oneway });
           }
           a = b + 1;
         }
@@ -224,7 +236,7 @@ export function createTraffic(ctx) {
       }
       if (!list.length) continue;
       // the slowest vehicle sets the pace (a horse and cart holds everyone up), slower in a jam
-      const pace = Math.min(...list.map((c) => c.kind.speed)) * (0.9 + rnd(n++) * 0.2) * (1 - 0.5 * r.level);
+      const pace = Math.min(...list.map((c) => c.kind.speed)) * (0.9 + rnd(n++) * 0.2) * (1 - 0.5 * r.level) * (r.speed ?? 1);
       for (const c of list) { c.run = r; c.loop = loop; c.s %= loop; c.vmax = pace; if (fresh) c.v = pace; kept.add(c); next.push(c); }
     }
     for (const c of cars) if (!kept.has(c)) { leaveCrossing(c); c.gone = true; }
@@ -233,7 +245,7 @@ export function createTraffic(ctx) {
     if (fresh) for (const c of cars) {
       const side = drivesRight(ctx.st) ? 1 : -1;
       for (let tries = 0; tries < 3; tries++) {
-        const here = streamTile(c, c.s, CAR_LANE, side, 0.3);
+        const here = streamTile(c, c.s, laneOf(c), side, 0.3);
         if (!streetCross[here]) break;
         const j = crossing.get(here);
         if (!j || j.h === c.run.h) { const jj = j ?? { h: c.run.h, users: new Set(), waitSince: null, waitH: null }; if (!j) crossing.set(here, jj); jj.users.add(c); c.claim = here; break; }
@@ -270,13 +282,14 @@ export function createTraffic(ctx) {
    * round at each end (a U-turn across the road), so nobody pops in or out of thin air or water.
    * Returns grid position and heading (rotation about y).
    */
-  const pose = { gx: 0, gy: 0, rot: 0, turn: false };
+  const pose = { gx: 0, gy: 0, rot: 0, turn: false, leg: 1 };
   function runPose(r, phase, speed, dir0, lane, side, gt, margin) {
     const L = Math.max(0.1, r.b - r.a + 1 - 2 * margin), start = r.a - 0.5 + margin;
     const turn = 0.5, loop = 2 * (L + turn);
     let t = ((((phase + (dir0 < 0 ? 0.5 : 0)) * loop + gt * speed) % loop) + loop) % loop;
     let along, lat, th; // along the street, across it (+1 = this leg's own lane), and how far round (0..2π)
     pose.turn = !(t < L || (t >= L + turn && t < 2 * L + turn));
+    pose.leg = t < L ? 1 : t >= L + turn && t < 2 * L + turn ? -1 : 0;
     if (t < L) { along = t; lat = 1; th = 0; }
     else if ((t -= L) < turn) { const a = (t / turn) * Math.PI; along = L + Math.sin(a) * 0.06; lat = Math.cos(a); th = a; }
     else if ((t -= turn) < L) { along = L - t; lat = -1; th = Math.PI; }
@@ -307,6 +320,7 @@ export function createTraffic(ctx) {
   /** Move every vehicle in the list on by dt seconds. */
   function stepStream(list, dt, lane, margin, gap, look, side, accel) {
     if (dt <= 0) return;
+    const laneFor = typeof lane === "function" ? lane : () => lane;
     // the gap to the next one along each street (only ones you can see count)
     const byRun = new Map();
     for (const c of list) { c.room = Infinity; if (c.shown) (byRun.get(c.run) ?? byRun.set(c.run, []).get(c.run)).push(c); }
@@ -317,7 +331,7 @@ export function createTraffic(ctx) {
     }
     const now = ctx.st.t;
     for (const c of list) {
-      if (!c.shown) {
+      if (!c.shown || offLeg(c, margin)) {
         leaveCrossing(c);
         c.v = c.vmax;
         c.s = (c.s + c.vmax * dt) % c.loop;
@@ -326,7 +340,7 @@ export function createTraffic(ctx) {
         c.clear = !cs || cs.every((o) => { const d = Math.abs(o.s - c.s) % c.loop; return Math.min(d, c.loop - d) > gap * 1.15; });
         continue;
       }
-      const here = streamTile(c, c.s, lane, side, margin), ahead = streamTile(c, c.s + look, lane, side, margin);
+      const ln = laneFor(c), here = streamTile(c, c.s, ln, side, margin), ahead = streamTile(c, c.s + look, ln, side, margin);
       // out of the crossing (and not about to go back in): let it go
       if (c.claim != null && here !== c.claim && ahead !== c.claim) leaveCrossing(c);
       let want = c.vmax;
@@ -406,7 +420,7 @@ export function createTraffic(ctx) {
     const dt = Math.max(0, Math.min(0.25, tNow - (lastCarT ?? tNow)));
     lastCarT = tNow;
     ctx.updateStreetSignals();
-    stepStream(cars, dt, CAR_LANE, 0.3, CAR_GAP, 0.55, side, 1.2);
+    stepStream(cars, dt, laneOf, 0.3, CAR_GAP, 0.55, side, 1.2);
     const lightsOn = (ctx.lastTime.glow ?? 0) > 0.03;
     const headPos = carHeads.geometry.attributes.position.array, tailPos = carTails.geometry.attributes.position.array;
     let nLights = 0;
@@ -414,7 +428,7 @@ export function createTraffic(ctx) {
       const m = car.kind.mesh;
       if (m.count >= m.instanceMatrix.count) continue;
       // keep to your side in the outer lane, a car's length inside the street's ends, U-turn at each end
-      const q = roundIsland(runPose(car.run, car.s / car.loop, 0, 1, CAR_LANE, side, 0, 0.3), 0.33);
+      const q = roundIsland(runPose(car.run, car.s / car.loop, 0, 1, laneOf(car), side, 0, 0.3), 0.33);
       // as the rush grows or fades, cars join or leave only while turning round at a street's end
       const want = car.need <= vis;
       if (car.shown === undefined || (want !== car.shown && q.turn)) {
@@ -422,6 +436,7 @@ export function createTraffic(ctx) {
         if (!(want && ((j && j.h !== car.run.h) || (car.shown === false && car.clear === false)))) car.shown = want;
       }
       if (!car.shown) continue;
+      if (car.run.oneway && (q.turn || q.leg !== car.run.oneway)) continue; // round the block, out of sight
       const [wx, wz] = toWorld(q.gx, q.gy);
       carDummy.position.set(wx, LAND_TOP, wz);
       carDummy.rotation.set(0, q.rot, 0);
@@ -546,7 +561,7 @@ export function createTraffic(ctx) {
     const peakBike = (i) => Math.min(1, (tl.bike(i) * RUSH_MAX) / tl.rush);
     const rnd = (n) => { const x = Math.sin(n * 91.7 + tl.at * 0.021) * 43758.5453; return x - Math.floor(x); };
     // cyclists: runs of street (car-free ones too) with their share of bike trips
-    const street = (x, y) => x >= 0 && y >= 0 && x < W && y < H && drivable(ctx.st, idx(x, y)) && !surfaceStop(x, y);
+    const street = (x, y) => x >= 0 && y >= 0 && x < W && y < H && drivable(ctx.st, idx(x, y)) && !surfaceStop(x, y) && ctx.st.roadType?.[idx(x, y)] !== 3; // no cyclists on a highway
     const runs = [];
     for (const h of [true, false]) {
       const A = h ? H : W, B = h ? W : H;
@@ -617,7 +632,7 @@ export function createTraffic(ctx) {
     }
     const c = u.ref;
     if (!c.shown || c.gone) return null;
-    const q = runPose(c.run, c.s / c.loop, 0, 1, u.kind === "bike" ? BIKE_LANE : CAR_LANE, drivesRight(ctx.st) ? 1 : -1, 0, u.kind === "bike" ? 0.22 : 0.3);
+    const q = runPose(c.run, c.s / c.loop, 0, 1, u.kind === "bike" ? BIKE_LANE : laneOf(c), drivesRight(ctx.st) ? 1 : -1, 0, u.kind === "bike" ? 0.22 : 0.3);
     const [x, z] = toWorld(q.gx, q.gy);
     return pickTmp.set(x, LAND_TOP, z);
   }
@@ -633,7 +648,7 @@ export function createTraffic(ctx) {
       if (d < bd) { bd = d; best = u; }
     };
     const side = drivesRight(ctx.st) ? 1 : -1;
-    for (const c of cars) if (c.shown && !c.gone) { const q = runPose(c.run, c.s / c.loop, 0, 1, CAR_LANE, side, 0, 0.3); const [x, z] = toWorld(q.gx, q.gy); test({ kind: "car", ref: c }, x, LAND_TOP, z); }
+    for (const c of cars) if (c.shown && !c.gone && !offLeg(c)) { const q = runPose(c.run, c.s / c.loop, 0, 1, laneOf(c), side, 0, 0.3); const [x, z] = toWorld(q.gx, q.gy); test({ kind: "car", ref: c }, x, LAND_TOP, z); }
     for (const b of bikes) if (b.shown && !b.gone) { const q = runPose(b.run, b.s / b.loop, 0, 1, BIKE_LANE, side, 0, 0.22); const [x, z] = toWorld(q.gx, q.gy); test({ kind: "bike", ref: b }, x, LAND_TOP, z); }
     for (let k = 0; k < ctx.people.count; k++) { if (!ctx.riderAt[k]) continue; ctx.people.getMatrixAt(k, pickM); pickTmp.setFromMatrixPosition(pickM); test({ kind: "rider", ref: ctx.riderAt[k] }, pickTmp.x, pickTmp.y, pickTmp.z); }
     if (!best) return null;

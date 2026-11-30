@@ -28,11 +28,13 @@ function showSub(cat, sub) {
 function homeOf(t) {
   if (t === "busstop") return ["transport", ctx.stopMode === "pier" ? "ferry" : "bus"];
   if (t === "station") return ["transport", ctx.stationLevel === "under" ? "metro" : "tram"];
+  if (t === "track") return ["transport", ctx.trackLevel === "street" ? "tram" : "train"];
+  if (t === "road") return ctx.roadMode === "tram" ? ["transport", "tram"] : ["roads", "roads"];
   return ctx.SUB_OF[t] ?? null;
 }
 /** Light up the tool (and its flavour, and its category) that's in use. */
 function syncToolButtons() {
-  const mode = ctx.tool === "streets" ? ctx.streetMode : ctx.tool === "busstop" ? ctx.stopMode : ctx.tool === "traffic" ? ctx.trafficMode : ctx.tool === "tunnel" ? ctx.tunnelMode : ctx.tool === "station" ? ctx.stationLevel : ctx.tool === "track" ? ctx.trackLevel : null;
+  const mode = ctx.tool === "streets" ? ctx.streetMode : ctx.tool === "busstop" ? ctx.stopMode : ctx.tool === "traffic" ? ctx.trafficMode : ctx.tool === "tunnel" ? ctx.tunnelMode : ctx.tool === "station" ? ctx.stationLevel : ctx.tool === "track" ? ctx.trackLevel : ctx.tool === "road" ? ctx.roadMode : null;
   document.querySelectorAll(".tool[data-tool]").forEach((b) => b.classList.toggle("active", b.dataset.tool === ctx.tool && (!b.dataset.mode || b.dataset.mode === mode)));
   const home = homeOf(ctx.tool);
   document.querySelectorAll(".tool.cat").forEach((b) => b.classList.toggle("active", ctx.catOpen ? ctx.catOpen === b.dataset.cat : home?.[0] === b.dataset.cat));
@@ -61,7 +63,7 @@ function syncToolButtons() {
 function fillPrices() {
   if (!ctx.st) return;
   const P = G.PRICES;
-  const price = { sink: "the difference", viaduct: `${ctx.kr(P.viaduct)}/tile`, track: `${ctx.kr(P.track)}/tile`, station: ctx.kr(P.station), depot: ctx.kr(P.depot), tunnel: `${ctx.kr(P.tunnel)}/tile`, bus: ctx.kr(P.busStop), pier: ctx.kr(P.pier), road: `${ctx.kr(P.road)}/tile`, lane: "150 kr/tile", carfree: "300 kr/tile", bike: "120 kr/tile", normal: "", lights: ctx.kr(G.TRAFFIC_CONTROLS.lights.cost), priority: ctx.kr(G.TRAFFIC_CONTROLS.priority.cost), roundabout: ctx.kr(G.TRAFFIC_CONTROLS.roundabout.cost), zone30: `${ctx.kr(G.TRAFFIC_CONTROLS.zone30.cost)}/tile`, nothrough: `${ctx.kr(G.TRAFFIC_CONTROLS.nothrough.cost)}/tile`, nosign: "" };
+  const price = { sink: "the difference", viaduct: `${ctx.kr(P.viaduct)}/tile`, track: `${ctx.kr(P.track)}/tile`, station: ctx.kr(P.station), depot: ctx.kr(P.depot), tunnel: `${ctx.kr(P.tunnel)}/tile`, bus: ctx.kr(P.busStop), pier: ctx.kr(P.pier), road: `${ctx.kr(P.road)}/tile`, streettrack: `${ctx.kr(P.street)}/tile`, fast: `${ctx.kr(P.highspeed)}/tile`, tramstreet: `${ctx.kr(P.road + P.street)}/tile`, oneway: `${ctx.kr(G.ROAD_TYPES[1].cost)}/tile`, boulevard: `${ctx.kr(G.ROAD_TYPES[2].cost)}/tile`, highway: `${ctx.kr(G.ROAD_TYPES[3].cost)}/tile`, lane: "150 kr/tile", carfree: "300 kr/tile", bike: "120 kr/tile", normal: "", lights: ctx.kr(G.TRAFFIC_CONTROLS.lights.cost), priority: ctx.kr(G.TRAFFIC_CONTROLS.priority.cost), roundabout: ctx.kr(G.TRAFFIC_CONTROLS.roundabout.cost), zone30: `${ctx.kr(G.TRAFFIC_CONTROLS.zone30.cost)}/tile`, nothrough: `${ctx.kr(G.TRAFFIC_CONTROLS.nothrough.cost)}/tile`, nosign: "" };
   document.querySelectorAll(".catPanel .price").forEach((el) => (el.textContent = price[el.dataset.price] ?? ""));
 }
 /** A tutorial step pointing at a tool inside a build menu: open the menu there, and light up its button. */

@@ -48,7 +48,7 @@ export const TUTORIAL = [
   },
   {
     title: "Lay some track",
-    text: "Pick <b>Track</b> (key <kbd>2</kbd>) and draw along the glowing street. Streets are the cheapest place for track.",
+    text: "Open <b>Transport</b>, pick <b>Street track</b> (key <kbd>2</kbd>) and draw along the glowing street. Streets are the cheapest place for track.",
     target: '.tool[data-tool="track"]', guide: (st) => bestStreet(st),
     done: ({ st }) => trackOn(st, bestStreet(st)) >= Math.min(12, bestStreet(st).length - 2),
   },
@@ -90,7 +90,7 @@ export const TUTORIAL = [
   },
   {
     title: "A depot for the night",
-    text: "Trams wear out. Draw two tiles of track off the end of your line (the glowing tiles), then pick <b>Depot</b> (<kbd>7</kbd>) and click the end. Lines connected to a depot get fixed every night.",
+    text: "Trams wear out. Draw two tiles of track off the end of your line (the glowing tiles; off the street that's <b>Railway</b>, in the Train tab), then pick <b>Depot</b> (<kbd>7</kbd>) and click the end. Lines connected to a depot get fixed every night.",
     target: '.tool[data-tool="depot"]', guide: sidingGuide,
     fly: (st) => { const g = sidingGuide(st); return g.length ? [g[1][0], g[1][1], null, 800, [-0.3, 0.05]] : null; },
     done: ({ st, G }) => (st.depots ?? []).some(() => own(st).lines.some((l) => G.depotsFor(st, l).length)),

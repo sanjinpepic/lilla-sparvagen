@@ -9,7 +9,9 @@ export function createTracks(ctx) {
   // ---------------------------------------------------------------- track geometry (double track)
   const BALLAST = "#8d877e", SLEEPER = "#6b4f3a", RAIL = "#cfd6dc", STREETBED = "#8f9394", GROOVE = "#5d6366";
 
+  let BAL = BALLAST, SLP = SLEEPER; // high-speed track swaps these for pale ballast and concrete sleepers
   function laneStraight(p, x0, x1, z, street) {
+    const BALLAST = BAL, SLEEPER = SLP;
     const len = x1 - x0, cx = (x0 + x1) / 2;
     if (street) {
       p.add(new THREE.BoxGeometry(len, 0.012, 0.26), STREETBED, { x: cx, y: 0.006, z });
@@ -22,6 +24,7 @@ export function createTracks(ctx) {
   }
   const RD = 0.075 - 0.016, BD = 0.045 - 0.012; // how far railway rails and ballast drop to meet street track
   function laneArc(p, radius, street, edge = "") {
+    const BALLAST = BAL, SLEEPER = SLP;
     // quarter circle around (-0.5, 0.5) from the west edge (angle -90°) to the south edge (0°).
     // edge "A" (west end) and/or "B" (south end) meets street track: rails and ballast slope down there
     const n = street || edge ? 24 : 10, cx = -0.5, cz = 0.5; // fine steps: a smooth edge, a smooth slope
@@ -49,6 +52,11 @@ export function createTracks(ctx) {
     GEO[key + "Half"] = (() => { const p = parts(); for (const z of [-LANE, LANE]) laneStraight(p, 0, 0.5, z, street); return p.merge(); })();
     GEO[key + "Arc"] = (() => { const p = parts(); laneArc(p, 0.5 - LANE, street); laneArc(p, 0.5 + LANE, street); return p.merge(); })();
   }
+  // high-speed: pale granite ballast and concrete sleepers
+  [BAL, SLP] = ["#aaa79f", "#c8c4ba"];
+  GEO.fastHalf = (() => { const p = parts(); for (const z of [-LANE, LANE]) laneStraight(p, 0, 0.5, z, false); return p.merge(); })();
+  GEO.fastArc = (() => { const p = parts(); laneArc(p, 0.5 - LANE, false); laneArc(p, 0.5 + LANE, false); return p.merge(); })();
+  [BAL, SLP] = [BALLAST, SLEEPER];
   for (const edge of ["A", "B", "AB"]) GEO["ballastArc" + edge] = (() => { const p = parts(); laneArc(p, 0.5 - LANE, false, edge); laneArc(p, 0.5 + LANE, false, edge); return p.merge(); })();
   // railway running into street track: the ballast slopes down and the rails drop to the grooves,
   // so they meet the street's rails at its edge instead of stepping down (local +X towards the street)
@@ -380,7 +388,7 @@ export function createTracks(ctx) {
       }
       const wet = isWater(ctx.st, i);
       const street = !wet && ctx.st.zone[i] === ZONE.STREET;
-      const k = street ? "street" : "ballast";
+      const k = street ? "street" : ctx.st.fast?.[i] ? "fast" : "ballast";
       const y = LAND_TOP;
       const has = (d) => dirs.includes(d);
       const station = stationAt(ctx.st, tx, ty);
@@ -407,12 +415,12 @@ export function createTracks(ctx) {
       }
       if (dirs.length === 2 && !straightNS && !straightEW) {
         const c = CORNERS.find(([pair]) => has(pair[0]) && has(pair[1]));
-        add(k + "Arc" + (street ? "" : edgeOf(tx, ty, c[0])), wx, y, wz, c[1]);
+        add(k + "Arc" + (k === "ballast" ? edgeOf(tx, ty, c[0]) : ""), wx, y, wz, c[1]);
       } else if (dirs.length === 3) {
         // T junction: the through route straight, the branch curving off both ways
         const through = straightNS ? ["N", "S"] : ["E", "W"];
         for (const d of through) add(!street && streetTrackNext(tx, ty, d) ? "ballastEdge" : k + "Half", wx, y, wz, ROT[d]);
-        for (const [pair, ry] of CORNERS) if (has(pair[0]) && has(pair[1])) add(k + "Arc" + (street ? "" : edgeOf(tx, ty, pair)), wx, y, wz, ry);
+        for (const [pair, ry] of CORNERS) if (has(pair[0]) && has(pair[1])) add(k + "Arc" + (k === "ballast" ? edgeOf(tx, ty, pair) : ""), wx, y, wz, ry);
       } else {
         for (const d of dirs) add(!street && streetTrackNext(tx, ty, d) ? "ballastEdge" : k + "Half", wx, y, wz, ROT[d]);
         if (dirs.length === 1) add("buffer", wx, y, wz, ROT[dirs[0]]);

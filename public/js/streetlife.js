@@ -19,7 +19,7 @@ export function createStreetLife(ctx) {
   const rbox = (w, h, d, r = 0.01) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.2, h / 2.2, d / 2.2));
 
   // ---------------------------------------------------------------- the street grid
-  const walkable = (st, i) => st.zone[i] === ZONE.STREET || !!stationAt(st, i % W, (i / W) | 0);
+  const walkable = (st, i) => (st.zone[i] === ZONE.STREET && st.roadType?.[i] !== 3) || !!stationAt(st, i % W, (i / W) | 0); // nobody walks along a highway
   /** Shortest way along the streets from tile a to tile b (each a lot or a station next to a street). */
   function route(st, a, b, ok, limit = 10) {
     const prev = new Map([[a, -1]]);

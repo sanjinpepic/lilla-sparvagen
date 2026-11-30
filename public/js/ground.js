@@ -118,7 +118,7 @@ export function createGround(ctx) {
       const isStreet = (x, y) => x >= 0 && y >= 0 && x < W && y < H && ctx.st.zone[idx(x, y)] === ZONE.STREET;
       const dashes = [];
       for (const t of streetTiles) {
-        if (streetSurface(t.kind, era)[0] !== "asphalt" || ctx.st.track[t.i] & HAS || !t.open || ctx.st.streetRule?.[t.i]) continue;
+        if (streetSurface(t.kind, era)[0] !== "asphalt" || ctx.st.track[t.i] & HAS || !t.open || ctx.st.streetRule?.[t.i] || ctx.st.roadType?.[t.i]) continue; // other road types paint their own lines
         const x = t.i % W, y = (t.i / W) | 0;
         const h = isStreet(x - 1, y) && isStreet(x + 1, y), v = isStreet(x, y - 1) && isStreet(x, y + 1);
         if (h === v) continue; // crossings and dead ends have no line
@@ -169,8 +169,68 @@ export function createGround(ctx) {
         landGroup.add(mesh);
       }
     }
+    buildRoadTypes(streetTiles);
     buildSidewalks(streetTiles, era);
     ctx.world.add(landGroup);
+  }
+
+  // ---------------------------------------------------------------- road types
+  // A highway: darker asphalt, two lanes each way with dashes between, white edge lines and a steel
+  // barrier down the middle. A boulevard: a kerbed strip of grass down the middle (its trees come
+  // with the buildings), a dash between its lanes. A one-way street: white arrows the way it goes.
+  function buildRoadTypes(streetTiles) {
+    const st = ctx.st;
+    if (!st.roadType) return;
+    const isStreet = (x, y) => x >= 0 && y >= 0 && x < W && y < H && st.zone[idx(x, y)] === ZONE.STREET;
+    const p = parts();
+    let any = false;
+    const Y = LAND_TOP + 0.002;
+    for (const t of streetTiles) {
+      const type = st.roadType[t.i];
+      if (!type || !t.open) continue;
+      const x = t.i % W, y = (t.i / W) | 0;
+      const h = isStreet(x - 1, y) || isStreet(x + 1, y), v = isStreet(x, y - 1) || isStreet(x, y + 1);
+      const straight = h !== v; // junctions stay plain
+      const along = h; // the road runs east–west here
+      const box = (lx, lz, len, wid, col, y = Y, hgt = 0.004) => p.add(new THREE.BoxGeometry(along ? len : wid, hgt, along ? wid : len), col, { x: t.wx + (along ? lx : lz), y: y + hgt / 2 - 0.002, z: t.wz + (along ? lz : lx) });
+      any = true;
+      if (type === 3) {
+        p.add(new THREE.BoxGeometry(1, 0.003, 1), "#5b6064", { x: t.wx, y: LAND_TOP + 0.0005, z: t.wz }); // darker, newer asphalt
+        if (!straight) continue;
+        for (const sg of [-1, 1]) {
+          box(0, sg * 0.47, 1, 0.02, "#f4f2ea"); // edge lines
+          for (const o of [-0.25, 0.25]) box(o, sg * 0.28, 0.2, 0.02, "#f4f2ea"); // lane dashes
+        }
+        box(0, 0, 1, 0.03, "#c9ccce", LAND_TOP, 0.03); // the barrier
+        box(0, 0, 1, 0.05, "#9aa0a4", LAND_TOP, 0.006); // its footing
+        for (const o of [-0.4, 0, 0.4]) box(o, 0, 0.018, 0.04, "#8a9095", LAND_TOP, 0.032); // posts
+      } else if (type === 2) {
+        if (!straight) continue;
+        for (const sg of [-1, 1]) for (const o of [-0.25, 0.25]) box(o, sg * 0.255, 0.2, 0.016, "#f4f2ea"); // lane dashes
+        if (st.track[t.i] & HAS) { box(0, 0, 1, 0.05, "#d0cabd", LAND_TOP, 0.012); continue; } // track down the middle: just a low divide
+        box(0, 0, 1, 0.13, "#b8b2a6", LAND_TOP, 0.016); // the kerbed strip
+        box(0, 0, 1, 0.11, "#7cb862", LAND_TOP, 0.018); // its grass
+      } else if (type === 1) {
+        const dir = st.roadDir[t.i];
+        if (!straight || st.track[t.i] & HAS) continue;
+        const sgn = dir === E || dir === S ? 1 : -1;
+        if ((along && (dir === N || dir === S)) || (!along && (dir === E || dir === WEST))) continue;
+        for (const o of [-0.22, 0.22]) {
+          box(o - sgn * 0.03, 0, 0.12, 0.022, "#f4f2ea"); // the shaft
+          // the head: two short strokes back from the tip
+          const tip = o + sgn * 0.06;
+          for (const side of [-1, 1]) {
+            const ang = (along ? 1 : -1) * side * sgn * 0.7;
+            p.add(new THREE.BoxGeometry(0.07, 0.004, 0.02), "#f4f2ea", { x: t.wx + (along ? tip - sgn * 0.025 : side * 0.018), y: Y, z: t.wz + (along ? side * 0.018 : tip - sgn * 0.025), ry: (along ? 0 : Math.PI / 2) + ang });
+          }
+        }
+      }
+    }
+    if (!any) return;
+    const mesh = new THREE.Mesh(p.merge(), ctx.vcMat);
+    mesh.receiveShadow = true;
+    mesh.castShadow = true;
+    landGroup.add(mesh);
   }
 
   // ---------------------------------------------------------------- sidewalks
@@ -200,7 +260,7 @@ export function createGround(ctx) {
     const BITS = { N, E, S, W: WEST };
     for (const t of streetTiles) {
       const x = t.i % W, y = (t.i / W) | 0;
-      if (!walkable(DISTRICTS[st.grid[t.i]]) || isWater(st, t.i) || stationAt(st, x, y)) continue;
+      if (!walkable(DISTRICTS[st.grid[t.i]]) || isWater(st, t.i) || stationAt(st, x, y) || st.roadType?.[t.i] === 3) continue; // no sidewalks on a highway
       const tr = st.track[t.i] & HAS ? st.track[t.i] : 0;
       const has = {};
       for (const [side, dx, dy, yaw] of [["S", 0, 1, 0], ["N", 0, -1, Math.PI], ["E", 1, 0, Math.PI / 2], ["W", -1, 0, -Math.PI / 2]]) {

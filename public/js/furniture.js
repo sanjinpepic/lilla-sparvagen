@@ -209,7 +209,7 @@ export function createFurniture(ctx) {
       const dense = d.kind === "city" || d.kind === "old" || d.kind === "modern";
       const busy = dense ? 1 : d.kind === "tech" ? 0.6 : 0.35;
       if (st.zone[i] === ZONE.STREET) {
-        if (stationAt(st, tx, ty) || isLevelCrossing(st, i)) continue;
+        if (stationAt(st, tx, ty) || isLevelCrossing(st, i) || st.roadType?.[i] === 3) continue; // nothing to stand on along a highway
         const [wx, wz] = toWorld(tx, ty);
         for (const [side, dx, dy] of SIDES) {
           // the lot on this side of the street, its wall at the back of the pavement
