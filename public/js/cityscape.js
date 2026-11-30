@@ -75,9 +75,16 @@ export function createCityscape(ctx) {
     if (z === ZONE.PARK) { trees(1 + Math.floor(r(1) * 3), 0.36); return out; }
     if (z === ZONE.STREET) {
       // boulevards get street trees, but never on track
-      if ((d.kind === "city" || d.kind === "modern") && !(ctx.st.track[i] & HAS) && (x % 8 === 0) !== (y % 8 === 0) && r(2) < 0.7) {
-        const alongX = y % 8 === 0;
-        for (const side of [-1, 1]) tree(alongX ? 0 : side * 0.4, alongX ? side * 0.4 : 0, 0.75);
+      // which way the street runs, from its neighbours: trees only on straight stretches, never at
+      // junctions, and out on the pavement edge by the houses, clear of the cars' lane
+      const st = (xx, yy) => xx >= 0 && yy >= 0 && xx < W && yy < H && ctx.st.zone[idx(xx, yy)] === ZONE.STREET;
+      const ew = st(x - 1, y) && st(x + 1, y), ns = st(x, y - 1) && st(x, y + 1);
+      if ((d.kind === "city" || d.kind === "modern") && !(ctx.st.track[i] & HAS) && ew !== ns && (x + y) % 4 === 0 && r(2) < 0.7) {
+        for (const side of [-1, 1]) {
+          const lx = ew ? x : x + side, ly = ew ? y + side : y; // the tile beside the pavement
+          if (lx < 0 || ly < 0 || lx >= W || ly >= H || ctx.st.zone[idx(lx, ly)] === ZONE.STREET || isWater(ctx.st, idx(lx, ly))) continue;
+          tree(ew ? 0 : side * 0.46, ew ? side * 0.46 : 0, 0.7);
+        }
       }
       return out;
     }
