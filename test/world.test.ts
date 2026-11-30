@@ -16,7 +16,7 @@ import {
 import { moreVehicles, TRUST_BROKEN, problemReport as problemsOf } from "../public/js/world.js";
 import { placePier, canPlacePier } from "../public/js/world.js";
 import { setLineHours, lineResting, timeOf as clockOf } from "../public/js/world.js";
-import { weatherOf, RAIN_BIKES, RAIN_PATIENCE, roofFits, useCity } from "../public/js/world.js";
+import { weatherOf, RAIN_BIKES, RAIN_PATIENCE, roofFits, useCity, useOf, districtBuilt } from "../public/js/world.js";
 import { setJunction, planJunction, setSign, isStreetJunction, trafficLevels as levelsOf, congestionAt as jamAt, updateTraffic as recountTraffic } from "../public/js/world.js";
 
 const run = (st: any, seconds: number) => { for (let i = 0; i < seconds * 20; i++) step(st, 0.05); };
@@ -1594,6 +1594,53 @@ describe("traffic control", () => {
       expect(st.streetSign[busy]).toBe(0);
     }
     expect(dropped).toBeGreaterThan(0);
+  });
+});
+
+describe("land use: homes, shops and offices", () => {
+  test("lots are homes or shops; tearing them down costs homes and jobs, and the district notices", () => {
+    const st: any = newGame();
+    // a city district has both kinds of lot, and a homes lot has more homes than a shops lot
+    const lots = [...Array(96 * 60).keys()].filter((i) => st.grid[i] === "S" && st.zone[i] === ZONE.LOT && st.level[i] === 1);
+    const homesLot = lots.find((i) => useOf(st, i) === 0)!, shopsLot = lots.find((i) => useOf(st, i) === 1)!;
+    expect(homesLot).toBeDefined();
+    expect(shopsLot).toBeDefined();
+    expect(tileRes(st, homesLot)).toBeGreaterThan(tileRes(st, shopsLot));
+    expect(tileJobs(st, shopsLot)).toBeGreaterThan(tileJobs(st, homesLot));
+    // track straight through a block: the plan says what goes, the demolition says it too
+    let path: number[][] = [];
+    for (let y = 40; y < 52 && !path.length; y++) {
+      const row = [...Array(12).keys()].map((k) => [30 + k, y]);
+      if (row.filter(([x, yy]) => st.zone[idx(x, yy)] === ZONE.LOT && st.level[idx(x, yy)]).length >= 4) path = row;
+    }
+    expect(path.length).toBeGreaterThan(0);
+    const plan = planTrack(st, path);
+    expect(plan.demolish).toBeGreaterThan(0);
+    expect(plan.homes + plan.jobs).toBeGreaterThan(0);
+    const before = districtBuilt(st)[st.grid[idx(path[4][0], path[4][1])]];
+    st.money = 1e6;
+    st.events = [];
+    expect(buildTrack(st, path).ok).toBe(true);
+    const gone = st.events.filter((e: any) => e.type === "demolish");
+    expect(gone.length).toBe(plan.demolish);
+    expect(gone.reduce((a: number, e: any) => a + e.homes + e.jobs, 0)).toBeGreaterThan(0);
+    const after = districtBuilt(st)[st.grid[idx(path[4][0], path[4][1])]];
+    expect(after.res + after.jobs).toBeLessThan(before.res + before.jobs);
+    // saves keep each lot's use
+    const back: any = deserialize(serialize(st));
+    expect(Array.from(back.use)).toEqual(Array.from(st.use));
+  });
+
+  test("the city grows round busy stations, and says what went up", () => {
+    const st: any = newGame();
+    const [a, b] = starter(st, 24, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    for (let k = 0; k < 3; k++) buyVehicle(st, line.id);
+    st.money = 1e6;
+    const grown: any[] = [];
+    for (let i = 0; i < 20 * 400; i++) { step(st, 0.05); for (const e of st.events.splice(0)) if (e.type === "grow") grown.push(e); }
+    expect(grown.length).toBeGreaterThan(0);
+    for (const e of grown) { expect([0, 1]).toContain(e.use); expect(e.homes + e.jobs).toBeGreaterThan(0); }
   });
 });
 

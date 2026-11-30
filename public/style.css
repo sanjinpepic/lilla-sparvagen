@@ -322,6 +322,9 @@ button { font: inherit; color: inherit; }
   animation: rise 1.4s ease-out forwards;
 }
 .coin.change { color: #1d5fae; font-size: 14px; }
+.coin.homes { color: #c06a1a; font-size: 14px; }
+.coin.jobs { color: #1d5fae; font-size: 14px; }
+.coin.lost { color: #c8352b; font-size: 15px; animation-duration: 2.2s; }
 @keyframes rise { from { opacity: 0; margin-top: 0; } 15% { opacity: 1; } to { opacity: 0; margin-top: -46px; } }
 .bubble {
   position: absolute; transform: translate(-50%, -100%);

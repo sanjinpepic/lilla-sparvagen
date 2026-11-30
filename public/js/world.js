@@ -188,6 +188,7 @@ export function newGame(seed = 7) {
     zone,
     level,
     variant,
+    use: startUses(grid, variant),
     landmark,
     track: new Uint8Array(W * H),
     road: new Uint8Array(W * H),
@@ -252,7 +253,7 @@ export function lPath(ax, ay, bx, by) {
 
 /** Price a stretch of track. mode: "surface" or "tunnel". Existing track is reused for free. */
 export function planTrack(st, tiles, mode = "surface") {
-  let cost = 0, bridges = 0, fresh = 0, demolish = 0, streets = 0;
+  let cost = 0, bridges = 0, fresh = 0, demolish = 0, streets = 0, homes = 0, jobs = 0;
   for (const [x, y] of tiles) {
     if (!inBounds(x, y)) return { ok: false, cost, reason: "That's off the edge of the map." };
     const i = idx(x, y);
@@ -272,11 +273,12 @@ export function planTrack(st, tiles, mode = "surface") {
     else {
       cost += PRICES.track;
       const d = DISTRICTS[st.grid[i]];
-      if (st.level[i] && d.kind !== "park") { cost += PRICES.demolish; demolish++; }
+      if (st.level[i] && d.kind !== "park") { cost += PRICES.demolish; demolish++; homes += tileRes(st, i); jobs += tileJobs(st, i); }
     }
   }
-  if (cost > st.money) return { ok: false, cost, bridges, fresh, demolish, streets, reason: "Not enough money." };
-  return { ok: true, cost, bridges, fresh, demolish, streets, reason: null };
+  homes = Math.round(homes); jobs = Math.round(jobs);
+  if (cost > st.money) return { ok: false, cost, bridges, fresh, demolish, streets, homes, jobs, reason: "Not enough money." };
+  return { ok: true, cost, bridges, fresh, demolish, streets, homes, jobs, reason: null };
 }
 
 /** Surface tile i leads into a tunnel: returns the direction bit towards the tunnel, else 0. */
@@ -326,7 +328,7 @@ export function buildTrack(st, tiles, mode = "surface") {
   if (problem) return { ...plan, ok: false, reason: problem };
   for (const [x, y] of tiles) {
     const i = idx(x, y);
-    if (!(st.track[i] & HAS) && mode !== "tunnel" && !isWater(st, i) && st.level[i]) { emit(st, { type: "demolish", i }); st.level[i] = 0; }
+    if (!(st.track[i] & HAS) && mode !== "tunnel" && !isWater(st, i) && st.level[i]) clearLot(st, i);
   }
   st.track = track;
   st.money -= plan.cost;
@@ -387,7 +389,7 @@ export function placeStation(st, x, y) {
   const head = neighbour ? headOf(st, neighbour.id) : null;
   const used = new Set(st.stations.map((s) => s.name));
   const name = head ? head.name : (STATION_NAMES[d] || []).find((n) => !used.has(n)) ?? `${DISTRICTS[d].name} ${st.stations.filter((s) => s.d === d).length + 1}`;
-  if (c.demolish) { st.level[i] = 0; emit(st, { type: "demolish", i }); }
+  if (c.demolish) clearLot(st, i);
   const id = st.nextId++;
   const platform = head ? platformsOf(st, head.id).length + 1 : 1;
   const s = { id, group: head ? head.id : id, platform, x, y, d: head ? head.d : d, name, dir: c.dir, under: c.under, waiting: [], acc: 0, res: 0, jobs: 0, fun: 0, served: 0 };
@@ -447,10 +449,30 @@ export function catchmentTiles(x, y, radius = RADIUS) {
   return out;
 }
 
+// ---------------------------------------------------------------- land use
+// Every lot is homes (0) or shops and offices (1). A district starts with its own mix; a
+// homes lot has lots of homes and a few jobs (a corner shop), a shops lot the other way round,
+// scaled so a district's totals come out as before. Building near a station decides what goes up.
+export const USE = { HOMES: 0, SHOPS: 1 };
+const shopShare = (d) => Math.min(0.85, Math.max(0.08, d.jobs / (d.res + d.jobs + 1e-9)));
+const MINOR = 0.25; // the other use's share on a lot
+function startUses(grid, variant) {
+  const use = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) {
+    const d = DISTRICTS[grid[i]];
+    if (d && d.kind !== "park") use[i] = ((variant[i] * 131 + i * 7) % 256) / 256 < shopShare(d) ? 1 : 0;
+  }
+  return use;
+}
+const resMul = (d, u) => (u ? MINOR : 1) / (1 - shopShare(d) + MINOR * shopShare(d));
+const jobsMul = (d, u) => (u ? 1 : MINOR) / (shopShare(d) + MINOR * (1 - shopShare(d)));
+/** Homes (0) or shops and offices (1) on tile i. */
+export const useOf = (st, i) => (st.use ? st.use[i] : 0);
+
 export function tileRes(st, i) {
   if (st.open && st.grid[i] !== "~" && !openSet(st).has(st.grid[i])) return 0;
   const d = DISTRICTS[st.grid[i]];
-  return d ? d.res * st.level[i] : 0;
+  return d ? d.res * st.level[i] * (d.kind === "park" ? 1 : resMul(d, useOf(st, i))) : 0;
 }
 export function tileJobs(st, i) {
   const place = st.places?.find((q) => q.i === i);
@@ -458,7 +480,41 @@ export function tileJobs(st, i) {
   const d = DISTRICTS[st.grid[i]];
   if (!d) return 0;
   const park = d.kind === "park" && !hasSurfaceTrack(st, i) ? 1 : 0;
-  return d.jobs * Math.max(st.level[i], park) + (st.landmark[i] >= 0 ? 25 : 0);
+  return d.jobs * Math.max(st.level[i] * (d.kind === "park" ? 1 : jobsMul(d, useOf(st, i))), park) + (st.landmark[i] >= 0 ? 25 : 0);
+}
+
+/** Pull down whatever stands on lot i; says how many homes and jobs went with it. */
+function clearLot(st, i) {
+  if (!st.level[i]) return;
+  const homes = Math.round(tileRes(st, i)), jobs = Math.round(tileJobs(st, i));
+  st.level[i] = 0;
+  st.levelVer = (st.levelVer ?? 0) + 1;
+  emit(st, { type: "demolish", i, homes, jobs });
+}
+const totalsCache = new WeakMap();
+/**
+ * How built-up each district is now against how it started: homes and jobs on its lots, as a
+ * share of the first time we looked. The trip model scales each district by it.
+ */
+export function districtBuilt(st) {
+  const c = totalsCache.get(st);
+  if (c && c.ver === (st.levelVer ?? 0)) return c.built;
+  const now = {};
+  for (let i = 0; i < W * H; i++) {
+    const g = st.grid[i];
+    if (!DISTRICTS[g] || st.zone[i] !== ZONE.LOT) continue;
+    const d = DISTRICTS[g], t = (now[g] ??= { res: 0, jobs: 0 });
+    t.res += d.res * st.level[i] * (d.kind === "park" ? 1 : resMul(d, useOf(st, i)));
+    t.jobs += d.jobs * st.level[i] * (d.kind === "park" ? 1 : jobsMul(d, useOf(st, i)));
+  }
+  st.baseTotals ??= now;
+  const built = {};
+  for (const g of Object.keys(now)) {
+    const b = st.baseTotals[g] ?? now[g];
+    built[g] = { res: b.res ? Math.min(3, Math.max(0.15, now[g].res / b.res)) : 1, jobs: b.jobs ? Math.min(3, Math.max(0.15, now[g].jobs / b.jobs)) : 1 };
+  }
+  totalsCache.set(st, { ver: st.levelVer ?? 0, built });
+  return built;
 }
 
 /** Things people go to on a day out: landmarks, parks, the old town. */
@@ -816,8 +872,17 @@ function grow(st, s, n) {
     const i = tiles[Math.floor(r() * tiles.length)];
     const d = DISTRICTS[st.grid[i]];
     if (!d || d.kind === "park" || !isOpenDistrict(st, st.grid[i]) || st.landmark[i] >= 0 || st.zone[i] !== ZONE.LOT || hasSurfaceTrack(st, i) || stationAt(st, i % W, (i / W) | 0) || st.level[i] >= 3) continue;
+    const homes0 = tileRes(st, i), jobs0 = tileJobs(st, i);
+    // a new building (or now and then a rebuild) decides what it is: shops right by the station,
+    // otherwise whatever the neighbourhood is short of
+    if (st.use && (!st.level[i] || r() < 0.2)) {
+      const byStation = Math.abs((i % W) - s.x) + Math.abs(((i / W) | 0) - s.y) <= 1;
+      const short = (s.jobs ?? 0) / Math.max(1, (s.res ?? 0) + (s.jobs ?? 0)) < shopShare(d) * 0.9;
+      st.use[i] = (byStation ? r() < 0.75 : short) ? 1 : 0;
+    }
     st.level[i]++;
-    emit(st, { type: "grow", i, level: st.level[i] });
+    st.levelVer = (st.levelVer ?? 0) + 1;
+    emit(st, { type: "grow", i, level: st.level[i], use: useOf(st, i), homes: Math.round(tileRes(st, i) - homes0), jobs: Math.round(tileJobs(st, i) - jobs0) });
   }
 }
 
@@ -1422,7 +1487,7 @@ export function rating(st) {
 // ---------------------------------------------------------------- save / load
 export function serialize(st) {
   const o = { ...st, events: [] };
-  for (const k of ["level", "variant", "landmark", "track", "zone", "road", "streetRule", "streetSign"]) if (st[k]) o[k] = Array.from(st[k]);
+  for (const k of ["level", "variant", "use", "landmark", "track", "zone", "road", "streetRule", "streetSign"]) if (st[k]) o[k] = Array.from(st[k]);
   return JSON.stringify(o);
 }
 
@@ -1431,6 +1496,7 @@ export function deserialize(json) {
   if (o.version !== VERSION) throw new Error("Save from an older version");
   o.level = Uint8Array.from(o.level);
   o.variant = Uint8Array.from(o.variant);
+  o.use = o.use ? Uint8Array.from(o.use) : startUses(o.grid, o.variant); // older saves: the starting mix
   o.landmark = Int8Array.from(o.landmark);
   o.track = Uint8Array.from(o.track);
   for (const s of o.stations) { s.group ??= s.id; s.platform ??= 1; s.fun ??= 0; }
@@ -2390,7 +2456,7 @@ function roadBfs(st, a, b) {
 // Draw streets for buses: on land a road buys out whatever stands there, over water it's a road
 // bridge. Existing streets are free. Trams can share them (draw track on top as usual).
 export function planRoad(st, tiles) {
-  let cost = 0, bridges = 0, fresh = 0, demolish = 0;
+  let cost = 0, bridges = 0, fresh = 0, demolish = 0, homes = 0, jobs = 0;
   for (const [x, y] of tiles) {
     if (!inBounds(x, y)) return { ok: false, cost, reason: "That's off the edge of the map." };
     const i = idx(x, y);
@@ -2403,11 +2469,12 @@ export function planRoad(st, tiles) {
     if (isWater(st, i)) { cost += PRICES.roadBridge; bridges++; }
     else {
       cost += PRICES.road;
-      if (st.level[i] && DISTRICTS[st.grid[i]]?.kind !== "park") { cost += PRICES.demolish; demolish++; }
+      if (st.level[i] && DISTRICTS[st.grid[i]]?.kind !== "park") { cost += PRICES.demolish; demolish++; homes += tileRes(st, i); jobs += tileJobs(st, i); }
     }
   }
-  if (cost > st.money) return { ok: false, cost, bridges, fresh, demolish, reason: "Not enough money." };
-  return { ok: true, cost, bridges, fresh, demolish, reason: null };
+  homes = Math.round(homes); jobs = Math.round(jobs);
+  if (cost > st.money) return { ok: false, cost, bridges, fresh, demolish, homes, jobs, reason: "Not enough money." };
+  return { ok: true, cost, bridges, fresh, demolish, homes, jobs, reason: null };
 }
 export function buildRoad(st, tiles) {
   const plan = planRoad(st, tiles);
@@ -2416,7 +2483,7 @@ export function buildRoad(st, tiles) {
   for (const [x, y] of tiles) {
     const i = idx(x, y);
     if (st.zone[i] === ZONE.STREET) continue;
-    if (st.level[i]) { emit(st, { type: "demolish", i }); st.level[i] = 0; }
+    if (st.level[i]) clearLot(st, i);
     st.zone[i] = ZONE.STREET;
     st.road[i] = 1;
   }
@@ -2492,7 +2559,8 @@ export function tripMatrix(st) {
   const ds = (st.open ?? Object.keys(DISTRICTS)).filter((d) => DISTRICTS[d] && DISTRICT_CENTERS[d]);
   const cov = coverage(st), serving = stationsServing(st), routes = routesNow(st);
   const own = Math.min(0.95, (st.mode === "career" ? CAR_OWNERSHIP[(st.era ?? 1) - 1] : 0.7) * (oilCrisis(st) ? 0.5 : 1) * (st.history?.carMult ?? 1));
-  const pull = (d) => DISTRICTS[d].jobs + (DISTRICTS[d].kind === "park" ? 2 : 0) + 0.5;
+  const built = districtBuilt(st), bRes = (d) => built[d]?.res ?? 1, bJobs = (d) => built[d]?.jobs ?? 1;
+  const pull = (d) => DISTRICTS[d].jobs * bJobs(d) + (DISTRICTS[d].kind === "park" ? 2 : 0) + 0.5;
   const allPull = ds.reduce((a, d) => a + pull(d), 0) || 1;
   const reach = (c) => Math.min(1, (c ?? 0) / 0.35);
   const era = st.mode === "career" ? st.era ?? 1 : 4;
@@ -2506,7 +2574,7 @@ export function tripMatrix(st) {
     if (a === b) continue;
     const A = DISTRICT_CENTERS[a], B = DISTRICT_CENTERS[b];
     const dist = Math.abs(A.x - B.x) + Math.abs(A.y - B.y);
-    const trips = (TRIPS_PER_HOME * eraDemand(st) * DISTRICTS[a].res * pull(b)) / allPull / (1 + dist / 25);
+    const trips = (TRIPS_PER_HOME * eraDemand(st) * DISTRICTS[a].res * bRes(a) * pull(b)) / allPull / (1 + dist / 25);
     if (trips < 1) continue;
     // the best connection between any stop serving A and any serving B (0 = no change needed)
     let changes = null;
@@ -2521,12 +2589,12 @@ export function tripMatrix(st) {
     // and a district of 30 zones puts some people off driving there
     const calmed = 1 - Math.min(0.12, ((calm[a] ?? 0) + (calm[b] ?? 0)) / 160);
     const rest = trips * (1 - walk) * (1 - bikeP) * (1 - transit) * calmed;
-    const goods = (GOODS_PER_JOB * eraDemand(st) * DISTRICTS[a].jobs * pull(b)) / allPull / (1 + dist / 25);
+    const goods = (GOODS_PER_JOB * eraDemand(st) * DISTRICTS[a].jobs * bJobs(a) * pull(b)) / allPull / (1 + dist / 25);
     pairs.push({ a, b, trips, goods, dist, changes, walk: trips * walk, bike: trips * (1 - walk) * bikeP, transit: trips * (1 - walk) * (1 - bikeP) * transit, car: rest * own, stranded: rest * (1 - own) });
   }
   return pairs;
 }
-const trafficKey = (st) => `${st.lines.length}|${st.stations.length}|${st.vehicles.length}|${st.open?.length}|${st.era}|${st.roadCount ?? 0}|${oilCrisis(st) ? 1 : 0}|${st.weather === "rain" ? 1 : 0}`;
+const trafficKey = (st) => `${st.lines.length}|${st.stations.length}|${st.vehicles.length}|${st.open?.length}|${st.era}|${st.roadCount ?? 0}|${oilCrisis(st) ? 1 : 0}|${st.weather === "rain" ? 1 : 0}|${(st.levelVer ?? 0) >> 4}`;
 /** Work out trips and where the cars go. Cheap enough to redo every couple of game hours. */
 export function updateTraffic(st) {
   const pairs = tripMatrix(st);
@@ -2933,7 +3001,7 @@ export function placePier(st, x, y) {
   const used = new Set(st.stations.map((q) => q.name));
   const base = (STATION_NAMES[d] || []).find((n) => !used.has(n + " brygga") && !used.has(n)) ?? DISTRICTS[d].name;
   const name = used.has(base + " brygga") ? `${base} brygga ${st.stations.filter((q) => q.ferry).length + 1}` : base + " brygga";
-  if (st.level[i] && st.zone[i] === ZONE.LOT) { emit(st, { type: "demolish", i }); st.level[i] = 0; }
+  if (st.level[i] && st.zone[i] === ZONE.LOT) clearLot(st, i);
   const s = { id: st.nextId++, x, y, name, d, waiting: [], acc: 0, res: 0, jobs: 0, fun: 0, served: 0, under: false, group: null, platform: 1, ferry: true, berth: c.berth };
   s.group = s.id;
   st.stations.push(s);

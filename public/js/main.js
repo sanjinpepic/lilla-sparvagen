@@ -414,7 +414,7 @@ function trackTip(plan, mode) {
   const bits = [kr(plan.cost)];
   if (mode === "tunnel") bits.push(`${plan.fresh} tiles underground`);
   if (plan.bridges) bits.push(`${plan.bridges} bridge${plan.bridges > 1 ? "s" : ""}`);
-  if (plan.demolish) bits.push(`${plan.demolish} house${plan.demolish > 1 ? "s" : ""} bought out`);
+  if (plan.demolish) bits.push(`${plan.demolish} house${plan.demolish > 1 ? "s" : ""} bought out${lostText(plan)}`);
   return bits.join(" · ");
 }
 
@@ -448,7 +448,7 @@ function previewFor(e, tile) {
     const tiles = drag?.tiles?.length ? drawnTiles(e) : [[x, y]];
     const plan = G.planRoad(st, tiles);
     R.setPreview(tiles, plan.ok, false, "#7d8790");
-    tipAt(e, !plan.ok ? `${plan.reason} (${kr(plan.cost)})` : !plan.cost ? "Already a street" : [kr(plan.cost), plan.bridges ? `${plan.bridges} road bridge${plan.bridges > 1 ? "s" : ""}` : "", plan.demolish ? `${plan.demolish} house${plan.demolish > 1 ? "s" : ""} bought out` : ""].filter(Boolean).join(" · "), !plan.ok);
+    tipAt(e, !plan.ok ? `${plan.reason} (${kr(plan.cost)})` : !plan.cost ? "Already a street" : [kr(plan.cost), plan.bridges ? `${plan.bridges} road bridge${plan.bridges > 1 ? "s" : ""}` : "", plan.demolish ? `${plan.demolish} house${plan.demolish > 1 ? "s" : ""} bought out${lostText(plan)}` : ""].filter(Boolean).join(" · "), !plan.ok);
   } else if (tool === "track" || tool === "tunnel") {
     const tiles = drag?.tiles?.length ? drawnTiles(e) : [[x, y]];
     const plan = G.planTrack(st, tiles, tool === "tunnel" ? "tunnel" : "surface");
@@ -1067,6 +1067,11 @@ function finishWeek(r) {
 
 // ---------------------------------------------------------------- floating labels
 const labelEls = new Map();
+/** " (−12 homes, −4 jobs)" for a plan that knocks buildings down. */
+function lostText(p) {
+  const bits = [p.homes ? `−${p.homes} homes` : "", p.jobs ? `−${p.jobs} jobs` : ""].filter(Boolean);
+  return bits.length ? ` (${bits.join(", ")})` : "";
+}
 function syncLabels(force = false) {
   const box = $("labels");
   if (force) {
@@ -1106,8 +1111,9 @@ function syncLabels(force = false) {
 // speech bubbles and coins stay pinned to their station in the world: placed again every frame,
 // so they move with the map when you pan, zoom or turn instead of hanging still on the screen
 const floaters = new Set();
-function floatAt(stationId, cls, text) {
-  const s = G.headOf(st, stationId);
+/** A bubble or coin over a station, or (with at = [x, y]) over any tile. */
+function floatAt(stationId, cls, text, at = null) {
+  const s = at ? { x: at[0], y: at[1] } : G.headOf(st, stationId);
   if (!s) return;
   const p = R.project(s.x, s.y, 1.25);
   if (!p.visible) return;
@@ -1557,6 +1563,7 @@ const { openCat, closeCat, showSub, homeOf, syncToolButtons, revealTutTarget } =
 });
 
 // ---------------------------------------------------------------- boot (last, once every piece above exists)
+R.setWorksSound((name) => play(name, 120)); // boings, poofs and toots from the building sites
 // read-only handle for poking at the game from the browser console
 window.__lilla = { get st() { return st; }, G, get R() { return R; } };
 

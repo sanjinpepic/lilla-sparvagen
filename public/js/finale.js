@@ -1,6 +1,6 @@
 // the finale and the city portrait
 import * as G from "./world.js";
-import { DISTRICTS } from "./map.js";
+import { DISTRICTS, W } from "./map.js";
 import { play, announce } from "./audio.js";
 import { MODEL, KIND_LABEL, MODELS, isLocal } from "./fleet.js";
 
@@ -99,6 +99,7 @@ function markBuildings(now = false) {
 }
 
 function drainEvents() {
+  const cleared = [];
   for (const ev of ctx.st.events.splice(0)) {
     if (ev.type === "coin") {
       ctx.floatAt(ev.station, "coin", `+${ctx.kr(ev.amount)}`);
@@ -126,7 +127,12 @@ function drainEvents() {
       if (Math.random() < 0.15) ctx.news(`${G.headOf(ctx.st, ev.station)?.name ?? "A station"} passengers getting grumpy. "Where are the trams?"`);
     } else if (ev.type === "grow") {
       markBuildings();
-      ctx.pendingPops.push(ev.i);
+      // up it goes: scaffolding, a crane, workers (or just a pop when the city's very busy)
+      if (!ctx.R.construct(ev.i, ev.level)) ctx.pendingPops.push(ev.i);
+      const at = [ev.i % W, Math.floor(ev.i / W)], d = ctx.R.viewDistance(at[0], at[1]);
+      if ((ev.homes || ev.jobs) && d.tiles < 10 && d.cam < 30) ctx.floatAt(null, ev.use ? "coin jobs" : "coin homes", ev.use ? `+${ev.jobs} jobs` : `+${ev.homes} homes`, at);
+    } else if (ev.type === "demolish") {
+      cleared.push(ev);
     } else if (ev.type === "news") {
       ctx.news(ev.text);
     } else if (ev.type === "hour") {
@@ -238,6 +244,15 @@ function drainEvents() {
     } else if (ev.type === "win") {
       setTimeout(ctx.winCard, 1500);
     }
+  }
+  // whatever was knocked down this frame: a bulldozer comes along the line, and the city counts the cost
+  if (cleared.length) {
+    ctx.R.bulldoze(cleared.map((e) => e.i));
+    const homes = cleared.reduce((a, e) => a + (e.homes ?? 0), 0), jobs = cleared.reduce((a, e) => a + (e.jobs ?? 0), 0);
+    const mid = cleared[Math.floor(cleared.length / 2)].i;
+    const bits = [homes ? `−${homes} homes` : "", jobs ? `−${jobs} jobs` : ""].filter(Boolean).join(" · ");
+    if (bits) ctx.floatAt(null, "coin lost", bits, [mid % W, Math.floor(mid / W)]);
+    markBuildings();
   }
 }
 

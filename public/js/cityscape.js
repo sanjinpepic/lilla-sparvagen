@@ -1,7 +1,7 @@
 // buildings
 import * as THREE from "three";
 import { W, H, DISTRICTS, ZONE } from "./map.js";
-import { stationAt, TUNNEL, isWater, N, E, S, WEST, idx, isOpenDistrict, HAS, monthOf } from "./world.js";
+import { stationAt, TUNNEL, isWater, N, E, S, WEST, idx, isOpenDistrict, HAS, monthOf, useOf } from "./world.js";
 import { hash, choose, FACADES, ROOFS, toWorld, LAND_TOP, WATER_Y, GLASS, LIT } from "./geo.js";
 
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
@@ -24,6 +24,8 @@ export function createCityscape(ctx) {
     const d = DISTRICTS[ctx.st.grid[j]];
     return !!d && (d.kind === "city" || d.kind === "old" || d.kind === "modern") && ctx.isLot(j) && ctx.st.level[j] > 0 && !ctx.surface(j) && ctx.st.landmark[j] < 0 && !stationAt(ctx.st, j % W, (j / W) | 0);
   }
+  const AWNINGS = ["#c8352b", "#2f7d5b", "#1f4e8c", "#e0892f", "#7a3d8c", "#d9a21b"];
+  const SHOP_FACADES = ["#ece6d8", "#d8dee2", "#e9d7b0", "#c9d6df", "#f2e6cf", "#d7c3a8"];
   function streetSide(i) {
     const x = i % W, y = (i / W) | 0;
     const out = [];
@@ -86,6 +88,43 @@ export function createCityscape(ctx) {
     if (!lv) { trees(1 + Math.floor(r(2) * 2)); return out; }
     const sides = streetSide(i);
     const facesNS = sides.includes("N") || sides.includes("S");
+    // shops and offices: a glazed shopfront and a striped awning on every street side
+    const shop = useOf(ctx.st, i) === 1;
+    const awnings = (y0 = 0.19, span = 0.82) => {
+      const col = choose(AWNINGS, r(60));
+      for (const sd of sides) {
+        const ns = sd === "N" || sd === "S", sg = sd === "N" || sd === "W" ? -1 : 1;
+        out.push({ t: "flat", w: ns ? span : 0.1, d: ns ? 0.1 : span, h: 0.014, y: y0, dx: ns ? 0 : sg * 0.53, dz: ns ? sg * 0.53 : 0, color: col });
+        out.push({ t: "flat", w: ns ? span : 0.104, d: ns ? 0.104 : span, h: 0.004, y: y0 + 0.014, dx: ns ? 0 : sg * 0.53, dz: ns ? sg * 0.53 : 0, color: "#f4f1ea" });
+      }
+    };
+    const roofSign = (h) => { if (r(61) < 0.45) out.push({ t: "body", style: "none", w: facesNS ? 0.34 : 0.04, d: facesNS ? 0.04 : 0.34, h: 0.09, y: h + 0.04, color: choose(AWNINGS, r(62)) }); };
+    if (shop && (d.kind === "city" || d.kind === "modern")) {
+      const floors = 2 + lv + (r(3) < 0.4 ? 1 : 0);
+      const h = 0.2 + (floors - 1) * 0.24 + 0.02;
+      out.push({ t: "body", style: "shop", w: 0.98, d: 0.98, h, color: choose(SHOP_FACADES, r(4)), full: true, floors });
+      out.push({ t: "flat", w: 1.0, d: 1.0, h: 0.05, y: h, color: "#6d767a" });
+      awnings();
+      roofSign(h);
+      return out;
+    }
+    if (shop && d.kind === "villa") {
+      // the corner shop
+      out.push({ t: "body", style: "shop", w: 0.5, d: 0.42, h: 0.24, color: choose(FACADES.villa, r(4)), floors: 1 });
+      out.push({ t: "flat", w: 0.54, d: 0.46, h: 0.04, y: 0.24, color: "#5c6569" });
+      awnings(0.17, 0.4);
+      trees(1, 0.38);
+      return out;
+    }
+    if (shop && d.kind !== "old" && d.kind !== "tech") {
+      // a low shopping centre with a sign on the roof
+      const h = 0.22 + lv * 0.12;
+      out.push({ t: "body", style: "shop", w: 0.92, d: 0.84, h, color: choose(SHOP_FACADES, r(4)), floors: 1 + Math.floor(lv / 2) });
+      out.push({ t: "flat", w: 0.96, d: 0.88, h: 0.04, y: h, color: "#7d878b" });
+      awnings(0.19, 0.7);
+      roofSign(h);
+      return out;
+    }
     if (d.kind === "city" || d.kind === "modern") {
       const floors = 2 + lv + (r(3) < 0.4 ? 1 : 0);
       const h = 0.18 + floors * 0.24;
@@ -112,6 +151,7 @@ export function createCityscape(ctx) {
         // ridge runs away from the street so the gable faces it
         out.push({ t: "pitch", w: 0.49, d: 1.0, h: 0.32, y: h, dx, dz, color: choose(ROOFS.old, r(42 + half)), rot: facesNS ? 0 : Math.PI / 2 });
       }
+      if (shop) awnings(0.2, 0.86);
     } else if (d.kind === "tech") {
       const floors = 4 + lv * 3 + Math.floor(r(3) * 3);
       const h = floors * 0.2;
@@ -465,6 +505,16 @@ transformed.z += cos(windT * 0.9 + tph * 0.8) * tk * 0.5;`;
           const [lx, , lz] = nx === 0 ? [0, 0, nz * out] : [nx * out, 0, 0];
           place(lx, yy, lz, f.ry, f.fw * 0.9, 0.09, "glass", "#4a6c8a", r(fi * 50 + fl), "#cfe6ff");
         }
+        return;
+      }
+      if (style === "shop") {
+        const [lx, , lz] = nx === 0 ? [0, 0, nz * out] : [nx * out, 0, 0];
+        for (let fl = 1; fl < floors; fl++) {
+          const yy = 0.2 + (fl - 0.5) * 0.24;
+          if (yy + 0.06 > s.h - 0.02) break;
+          place(lx, yy, lz, f.ry, f.fw * 0.86, 0.1, "glass", "#5d7f9a", r(fi * 50 + fl) * 0.7, "#e8f1ff"); // offices light up early
+        }
+        if (streetFace) place(lx + nx * 0.001, 0.09, lz + nz * 0.001, f.ry, f.fw * 0.84, 0.13, "glass", "#9fb4c2", r(fi + 7) * 0.2, "#ffe6b0"); // the shop window
         return;
       }
       const ww = style === "modern" ? 0.13 : style === "old" ? 0.06 : style === "villa" ? 0.07 : 0.085;

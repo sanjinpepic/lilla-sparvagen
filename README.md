@@ -330,6 +330,16 @@ The speaker button has separate **Sounds** and **Music** sliders. If a browser c
 
 Every track is double track, and vehicles keep right, so trains in opposite directions pass each other. Vehicles going the same way queue behind each other. New vehicles wait in the depot until their first stop is clear.
 
+## Homes, shops and the city at work
+
+Every lot is **homes** or **shops and offices**. A homes lot has lots of homes and a corner shop's worth of jobs; a shops lot the other way round. Each district starts with its own mix (Norrmalm mostly shops and offices, Södermalm mostly homes). Shops get striped awnings over glazed shopfronts, office windows in ribbons, flat roofs and now and then a sign on top; out in the suburbs they're a low shopping centre, among the villas a little corner shop.
+
+**The city grows round your stations.** Busy stations make the lots around them build up a storey at a time, or build anew on a cleared lot. Right by a station it's usually shops; further off, whatever the neighbourhood is short of, homes or jobs. Every new storey shows its **+homes** or **+jobs**.
+
+**Building sites:** up goes candy-coloured scaffolding with a stripy net, a cement mixer and a pile of bricks; taller buildings get a chunky striped crane swinging a stack of toy blocks on its rope, and little hard-hat workers hop about. The building boings up a storey at a time, overshooting and wobbling into place, then the scaffolding comes down with a pop of confetti.
+
+**Knocking things down:** track, roads, stations or piers over houses cost those homes and jobs (the price tooltip says how many first). A little bulldozer toots, pops into view and trundles along the line, swinging round corners and leaning into the bends like a tram. Each house in the way jiggles nervously as it comes close, then flops flat in a big cartoon POOF, and toy blocks in its colours tumble out. **−homes · −jobs** float up, and the district's car and tram trips shrink with it.
+
 ## A growing Stockholm
 
 The map is shaped like the real city:

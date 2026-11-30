@@ -9,6 +9,7 @@ import { MODEL, noseProfile, noseReach, colorOf } from "./fleet.js";
 import { hash, choose, colored, parts, LAND_TOP, RAIL_Y, WATER_Y, LANE, UNDER, MOUTH, DROP, PITCH, toWorld, FACADES, ROOFS, GLASS, LIT } from "./geo.js";
 export { toWorld };
 import { sectionGeo, boatGeo, jointGeo } from "./vehicleGeo.js";
+import { createConstruction } from "./construction.js";
 import { createEvents } from "./events.js";
 import { createGrowth } from "./growth.js";
 import { createOverlays } from "./overlays.js";
@@ -219,6 +220,11 @@ export function createRenderer(canvas) {
     get st() { return st; }, get surface() { return surface; }, get windowMat() { return windowMat; },
     get world() { return world; }
   });
+  // the city at work: construction sites and bulldozers: see construction.js
+  const worksKit = createConstruction({
+    get scene() { return scene; }, get st() { return st; }, get buildingIndex() { return buildingIndex; }, get pops() { return pops; },
+    get vcMat() { return vcMat; }, get plainMat() { return plainMat; }, get camera() { return camera; }, get controls() { return controls; },
+  });
   const { buildingIndex, pops, DAYLIGHT, daylightNow, setSeason, buildGrass, setNature, skyU, SKY_TOP, SKY_HZ, hzTmp, updateAir, buildBuildings } = cityscapeKit;
   // landmarks: see landmarks.js
   const landmarksKit = createLandmarks({
@@ -404,6 +410,7 @@ export function createRenderer(canvas) {
 
   function setState(newSt) {
     st = newSt;
+    worksKit.resetWorks();
     trafficKit.carKey = "";
     trafficKit.peopleKey = "";
     trafficKit.cars = []; trafficKit.bikes = []; crossing.clear(); trafficKit.lastCarT = trafficKit.lastBikeT = null; // a new city starts its traffic afresh
@@ -631,7 +638,7 @@ export function createRenderer(canvas) {
       }
     }
     updateAir(t);
-    if (st) { updateVehicles(t); updateWindowPeople(); updatePeople(t); updatePickMarker(t); updateFests(t); updateSnow(t); updateRain(t); animateStationPops(now); updateClouds(t, now); updateRises(now); updateOverlay(t); updateSmoke(t); updateSignals(); updateGuide(t); updatePlanes(t); updateCars(); updateBikesAndPeople(); updateTrafficView(t); }
+    if (st) { worksKit.updateWorks(t, now); updateVehicles(t); updateWindowPeople(); updatePeople(t); updatePickMarker(t); updateFests(t); updateSnow(t); updateRain(t); animateStationPops(now); updateClouds(t, now); updateRises(now); updateOverlay(t); updateSmoke(t); updateSignals(); updateGuide(t); updatePlanes(t); updateCars(); updateBikesAndPeople(); updateTrafficView(t); }
     stepFly(now);
     if (followKit.follow) updateFollow(dt);
     if (!followKit.follow?.cab) {
@@ -681,6 +688,12 @@ export function createRenderer(canvas) {
     setTiltShift,
     /** How far tile (x, y) is from the middle of the view, in tiles, and how far the camera is. */
     viewDistance(x, y) { const [wx, wz] = toWorld(x, y); return { tiles: Math.hypot(wx - controls.target.x, wz - controls.target.z), cam: camera.position.distanceTo(controls.target) }; },
+    /** A building on tile i goes up (scaffolding, a crane, workers). */
+    construct: (i, level) => worksKit.construct(i, level),
+    /** Tiles were cleared, in the order dragged: a bulldozer comes along. */
+    bulldoze: (tiles) => worksKit.bulldoze(tiles),
+    setWorksSound: (fn) => worksKit.setSound(fn),
+    get works() { return { sites: worksKit.siteCount, dozers: worksKit.dozerCount }; },
     scene, controls, trafficHum, soundscape, pickUnit, selectUnit, setNature, rebuildTrafficControls: () => buildTrafficControls(), get pickedUnit() { return trafficKit.picked; }, setTrafficView, showTrip, setStreetLife, setGraphics, setGuide, addPlace, setOverlay, openDistrict, popStation, pickVehicle, followVehicle, setCab, cabLook, get following() { return followKit.follow ? { id: followKit.follow.id, cab: followKit.follow.cab, mode: followKit.follow.mode ?? null, deep: followKit.follow.deep ?? 0 } : null; },
     festVenues: () => eventsKit.fests.map((f) => ({ uid: f.e.uid, x: f.tile[0] + 0.5, y: f.tile[1] + 0.5 })),
   };

@@ -72,6 +72,11 @@ const SOUNDS = {
   goal: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.1, 0.3, { type: "triangle", vol: 0.07 })); },
   error: () => { tone(200, 0, 0.12, { type: "square", vol: 0.03 }); tone(150, 0.1, 0.15, { type: "square", vol: 0.03 }); },
   click: () => tone(700, 0, 0.05, { type: "triangle", vol: 0.04 }),
+  // the building sites: a springy boing when a building is done, a soft poof as a house flops, and
+  // the bulldozer's cheerful toot-toot
+  boing: () => { tone(330, 0, 0.18, { type: "triangle", vol: 0.05, to: 660 }); tone(660, 0.12, 0.25, { type: "triangle", vol: 0.04, to: 520 }); },
+  poof: () => { noise(0, 0.3, 0.07, 700); tone(140, 0, 0.18, { type: "triangle", vol: 0.05, to: 70 }); },
+  toot: () => { tone(523, 0, 0.11, { type: "square", vol: 0.022 }); tone(523, 0.16, 0.16, { type: "square", vol: 0.022 }); },
   // vehicles at a stop: a tram's bell, the metro's door chime, a train's two-tone, a bus's polite horn
   bell: () => { for (const at of [0, 0.16]) { tone(1760, at, 0.28, { type: "triangle", vol: 0.045 }); tone(2637, at, 0.18, { vol: 0.018 }); } },
   chime: () => { [880, 740, 587].forEach((f, i) => tone(f, i * 0.18, 0.4, { vol: 0.04 })); },
