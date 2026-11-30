@@ -160,7 +160,10 @@ function drainEvents() {
       const se = G.SEASONS[ev.season];
       const lines = { 11: "December: snow on the rooftops, glögg in every café.", 0: "January: dark, cold and quiet. Trams are the warmest place in town.", 2: "March: the ice on the water starts to creak.", 4: "May: the city wakes up, everyone outdoors.", 5: "June: midsummer is coming, the nights are white.", 6: `July: half of ${G.CITY.name} is in the archipelago.`, 8: "September: back to work, back to the trams.", 9: "October: autumn leaves on every track." };
       ctx.news(lines[ev.month] ?? `${G.MONTHS[ev.month]} in ${G.CITY.name}. ${se.emoji}`);
+    } else if (ev.type === "repaired") {
+      ctx.R.repairDone(ev.vehicle);
     } else if (ev.type === "breakdown") {
+      ctx.R.sendRepair(ev.vehicle); // here comes the repair truck
       const l = G.lineById(ctx.st, ev.line);
       play("grumpy", 2000);
       ctx.news(`Breakdown on line ${l?.number ?? "?"}! A worn-out vehicle blocks the track. Passengers sigh in unison.`);

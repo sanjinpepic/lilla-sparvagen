@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { parts, toWorld, LAND_TOP, hash } from "./geo.js";
 import { W, H, ZONE } from "./map.js";
-import { idx, isHead, timeOf, demandAt, useOf, drivable, stationAt } from "./world.js";
+import { idx, isHead, timeOf, demandAt, useOf, drivable, stationAt, vehiclePosition } from "./world.js";
 
 const MAX_WALKERS = 360, WALK_SPEED = 0.32, VAN_SPEED = 0.9, MAX_VANS = 5;
 const COATS = ["#e0453a", "#3a7fd0", "#f2c23a", "#4caf6a", "#9a5bc4", "#f4f0e4", "#f28ac0"];
@@ -321,6 +321,145 @@ export function createStreetLife(ctx) {
     }
   }
 
+  // ---------------------------------------------------------------- the repair truck
+  // A breakdown brings a little orange truck with a flashing light. The mechanic hops out and bangs
+  // on the vehicle with a wrench (stars fly) until it's fixed, then they drive off.
+  const truckGeo = (() => {
+    const p = parts();
+    p.add(rbox(0.12, 0.07, 0.09, 0.02), "#f26b1d", { x: -0.03, y: 0.06 });
+    p.add(rbox(0.07, 0.065, 0.088, 0.02), "#f26b1d", { x: 0.065, y: 0.055 });
+    p.add(new THREE.BoxGeometry(0.03, 0.03, 0.09), "#bfe3f0", { x: 0.09, y: 0.065 });
+    p.add(new THREE.BoxGeometry(0.11, 0.012, 0.092), "#ffffff", { x: -0.03, y: 0.07 }); // a white stripe
+    for (const x of [-0.055, 0.065]) for (const sg of [-1, 1]) p.add(new THREE.CylinderGeometry(0.018, 0.018, 0.016, 10).rotateX(Math.PI / 2), "#22262a", { x, y: 0.018, z: sg * 0.042 });
+    p.add(new THREE.BoxGeometry(0.05, 0.008, 0.07), "#9aa0a6", { x: -0.04, y: 0.1 }); // a ladder on the roof
+    return p.merge();
+  })();
+  const beaconOn = new THREE.MeshBasicMaterial({ color: "#ffb02e" }), beaconOff = new THREE.MeshBasicMaterial({ color: "#7a5a20" });
+  const beaconGeo = new THREE.SphereGeometry(0.016, 8, 6);
+  const mechanicGeo = (() => {
+    const p = parts();
+    p.add(new THREE.CapsuleGeometry(0.016, 0.03, 2, 6), "#1f4e8c", { y: 0.032 });
+    p.add(new THREE.SphereGeometry(0.014, 8, 6), "#f1c9a5", { y: 0.072 });
+    p.add(new THREE.SphereGeometry(0.016, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), "#f26b1d", { y: 0.077 });
+    p.add(new THREE.BoxGeometry(0.008, 0.04, 0.008), "#9aa0a6", { x: 0.02, y: 0.06, rz: 0.6 }); // the wrench
+    return p.merge();
+  })();
+  const canvasTex = (draw) => { const cv = document.createElement("canvas"); cv.width = cv.height = 32; draw(cv.getContext("2d")); return new THREE.CanvasTexture(cv); };
+  const starTex = canvasTex((g) => {
+    g.fillStyle = "#ffd24a"; g.beginPath();
+    for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2 - Math.PI / 2, r = k % 2 ? 6 : 15; g.lineTo(16 + Math.cos(a) * r, 16 + Math.sin(a) * r); }
+    g.fill();
+  });
+  const bubbleTex = canvasTex((g) => {
+    g.strokeStyle = "rgba(190,230,255,0.95)"; g.lineWidth = 2.5; g.beginPath(); g.arc(16, 16, 12, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = "rgba(220,240,255,0.25)"; g.fill();
+    g.fillStyle = "#ffffff"; g.beginPath(); g.arc(11, 11, 3, 0, Math.PI * 2); g.fill();
+  });
+  const sparkles = [];
+  function sparkle(tex, x, y, z, o = {}) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    sp.position.set(x, y, z);
+    sp.userData = { t0: performance.now(), life: o.life ?? 600, vx: o.vx ?? (Math.random() - 0.5) * 0.4, vy: o.vy ?? 0.5, vz: o.vz ?? (Math.random() - 0.5) * 0.4, s: o.s ?? 0.05, wobble: o.wobble ?? 0, pop: o.pop ?? false };
+    sp.scale.setScalar(sp.userData.s);
+    group.add(sp);
+    sparkles.push(sp);
+  }
+  function updateSparkles(dt, now) {
+    for (let k = sparkles.length - 1; k >= 0; k--) {
+      const sp = sparkles[k], u = sp.userData, a = (now - u.t0) / u.life;
+      if (a >= 1) { group.remove(sp); sp.material.dispose(); sparkles.splice(k, 1); continue; }
+      sp.position.x += (u.vx + Math.sin(now / 200 + u.t0) * u.wobble) * dt;
+      sp.position.y += u.vy * dt;
+      sp.position.z += u.vz * dt;
+      sp.material.rotation += dt * 4;
+      // bubbles swell and pop at the end; stars just fade
+      sp.scale.setScalar(u.pop ? u.s * (a > 0.9 ? 1 + (a - 0.9) * 8 : 1) : u.s * (1 - a * 0.5));
+      sp.material.opacity = u.pop ? (a > 0.94 ? 0 : 1) : 1 - a;
+    }
+  }
+  const repairs = new Map(); // vehicle id -> truck
+  /** A vehicle broke down: send the truck. */
+  function sendRepair(vehicleId) {
+    const st = ctx.st, v = st?.vehicles.find((q) => q.id === vehicleId);
+    if (!v || repairs.has(vehicleId) || repairs.size >= 6) return;
+    const p = vehiclePosition(st, v);
+    if (!p) return;
+    const tx = Math.round(p.x), ty = Math.round(p.y);
+    // park on the street right by it
+    let park = null;
+    for (const [dx, dy] of [[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+      const x = tx + dx, y = ty + dy;
+      if (x >= 0 && y >= 0 && x < W && y < H && drivable(st, idx(x, y))) { park = idx(x, y); break; }
+    }
+    if (park == null) return;
+    for (let k = 0; k < 30; k++) {
+      const x = tx + Math.round((Math.random() - 0.5) * 16), y = ty + Math.round((Math.random() - 0.5) * 16);
+      if (x < 0 || y < 0 || x >= W || y >= H || !drivable(st, idx(x, y))) continue;
+      const there = route(st, idx(x, y), park, drivable, 18);
+      if (!there || there.length < 4) continue;
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(truckGeo, ctx.vcMat);
+      body.castShadow = true;
+      body.rotation.order = "YXZ";
+      const beacon = new THREE.Mesh(beaconGeo, beaconOn);
+      beacon.position.set(0.06, 0.1, 0);
+      body.add(beacon);
+      const mech = new THREE.Mesh(mechanicGeo, ctx.vcMat);
+      mech.visible = false;
+      g.add(body, mech);
+      group.add(g);
+      repairs.set(vehicleId, { v, path: lanePoints(there, 0.2), back: lanePoints([...there].reverse(), 0.2), leg: 0, d: 0, speed: 0, g, body, beacon, mech, yaw: null, lean: 0, at: [p.x, p.y], done: false });
+      return;
+    }
+  }
+  /** It's fixed: off they go. */
+  function repairDone(vehicleId) { const r = repairs.get(vehicleId); if (r) r.done = true; }
+  const yAxis = new THREE.Vector3(0, 1, 0);
+  function updateRepairs(dtGame, dt, now) {
+    const t = now / 1000;
+    for (const [id, r] of repairs) {
+      r.beacon.material = Math.sin(t * 12) > 0 ? beaconOn : beaconOff; // the light flashes
+      const path = r.leg === 0 ? r.path : r.back;
+      if (r.leg === 0 && r.d >= path.total) {
+        // parked: the mechanic hops over and bangs on the vehicle, stars fly
+        if (r.done || !(r.v.broken > 0)) { r.leg = 1; r.d = 0; r.speed = 0; r.yaw = null; r.mech.visible = false; continue; }
+        const [wx, wz] = toWorld(r.at[0], r.at[1]);
+        r.mech.visible = true;
+        const bang = Math.abs(Math.sin(t * 9));
+        r.mech.position.set((wx - r.g.position.x) * 0.55, bang * 0.03, (wz - r.g.position.z) * 0.55).divideScalar(r.g.scale.x || 1).applyAxisAngle(yAxis, -r.g.rotation.y);
+        r.mech.scale.set(1 + (1 - bang) * 0.12, 1 - (1 - bang) * 0.12, 1);
+        if (Math.random() < dt * 6) sparkle(starTex, wx, LAND_TOP + 0.12, wz, { s: 0.05, vy: 0.6, life: 500 });
+        continue;
+      }
+      const s0 = r.speed;
+      r.speed = Math.min(VAN_SPEED * 1.1, r.speed + dtGame * 1.6);
+      if (r.leg === 0 && path.total - r.d < 0.5) r.speed = Math.max(0.15, Math.min(r.speed, (path.total - r.d) * 2));
+      r.d = Math.min(path.total, r.d + r.speed * dtGame);
+      const p = along(path, r.d);
+      const yaw0 = r.yaw ?? p.yaw;
+      let turn = p.yaw - yaw0; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+      r.yaw = yaw0 + turn * Math.min(1, dtGame * 10);
+      r.lean += (Math.max(-0.3, Math.min(0.3, (turn / Math.max(1e-3, dtGame)) * r.speed * 0.1)) - r.lean) * Math.min(1, dtGame * 8);
+      r.g.position.set(p.x, LAND_TOP + Math.abs(Math.sin(t * 16)) * 0.004, p.z);
+      r.g.rotation.y = r.yaw;
+      r.body.rotation.x = r.lean;
+      r.body.rotation.z = ((r.speed - s0) / Math.max(1e-3, dtGame)) * 0.03;
+      const grow = r.leg === 0 ? Math.min(1, r.d / 0.3) : Math.min(1, (path.total - r.d) / 0.3);
+      r.g.scale.setScalar(1.3 * Math.max(0.01, grow));
+      if (r.leg === 1 && r.d >= path.total) { group.remove(r.g); repairs.delete(id); }
+    }
+  }
+
+  // ---- the night wash: soap bubbles drift up from a depot while the trams get their clean
+  function updateDepots(st, hour, near, dtGame) {
+    if (!(hour >= 23 || hour < 5) || dtGame <= 0) return;
+    for (const d of st.depots ?? []) {
+      if (!near(d.x, d.y) || Math.random() > dtGame * 3) continue;
+      const [wx, wz] = toWorld(d.x, d.y);
+      sparkle(bubbleTex, wx + (Math.random() - 0.5) * 0.4, LAND_TOP + 0.15, wz + (Math.random() - 0.5) * 0.4, { s: 0.04 + Math.random() * 0.05, vy: 0.18, vx: 0, vz: 0, wobble: 0.15, life: 2200 + Math.random() * 1200, pop: true });
+    }
+  }
+
   // ---------------------------------------------------------------- every frame
   function updateStreetLife() {
     const st = ctx.st;
@@ -336,7 +475,13 @@ export function createStreetLife(ctx) {
     updateWalkers(st, dtGame, near, hour, weekend, rain);
     updateCafes(st, hour, ctx.cityscapeKit.season, rain, near);
     if (camDist < 40) updateVans(st, dtGame, near, hour, target);
+    const now = performance.now(), dt = Math.min(0.1, (now - (lastNow || now)) / 1000);
+    lastNow = now;
+    updateRepairs(dtGame, dt, now);
+    updateDepots(st, hour, near, dtGame);
+    updateSparkles(dt, now);
   }
+  let lastNow = 0;
   /** A new city: everyone goes home. */
   function resetStreetLife() {
     walkers = [];
@@ -344,8 +489,12 @@ export function createStreetLife(ctx) {
     cafeVer = -1;
     for (const v of vans) group.remove(v.g);
     vans.length = 0;
+    for (const [, r] of repairs) group.remove(r.g);
+    repairs.clear();
+    for (const sp of sparkles) group.remove(sp);
+    sparkles.length = 0;
     lastT = null;
   }
 
-  return { updateStreetLife, resetStreetLife, get walkerCount() { return walkers.length; }, get vanCount() { return vans.length; }, get cafeCount() { return cafes.count; } };
+  return { updateStreetLife, resetStreetLife, sendRepair, repairDone, get repairCount() { return repairs.size; }, get walkerCount() { return walkers.length; }, get vanCount() { return vans.length; }, get cafeCount() { return cafes.count; } };
 }

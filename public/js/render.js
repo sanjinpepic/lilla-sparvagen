@@ -720,10 +720,13 @@ export function createRenderer(canvas) {
     /** Tiles were cleared, in the order dragged: a bulldozer comes along. */
     bulldoze: (tiles) => worksKit.bulldoze(tiles),
     setWorksSound: (fn) => worksKit.setSound(fn),
+    /** A breakdown: the repair truck comes; and goes when it's fixed. */
+    sendRepair: (id) => lifeKit.sendRepair(id),
+    repairDone: (id) => lifeKit.repairDone(id),
     /** The land-use view: homes, shops and parks tinted. */
     setLandUse: (on) => landKit.setLandUse(on),
     get landUseOn() { return landKit.landUseOn; },
-    get works() { return { sites: worksKit.siteCount, dozers: worksKit.dozerCount, walkers: lifeKit.walkerCount, vans: lifeKit.vanCount, cafes: lifeKit.cafeCount }; },
+    get works() { return { sites: worksKit.siteCount, dozers: worksKit.dozerCount, walkers: lifeKit.walkerCount, vans: lifeKit.vanCount, cafes: lifeKit.cafeCount, repairs: lifeKit.repairCount }; },
     scene, controls, trafficHum, soundscape, pickUnit, selectUnit, setNature, rebuildTrafficControls: () => buildTrafficControls(), get pickedUnit() { return trafficKit.picked; }, setTrafficView, showTrip, setStreetLife, setGraphics, setGuide, addPlace, setOverlay, openDistrict, popStation, pickVehicle, followVehicle, setCab, cabLook, get following() { return followKit.follow ? { id: followKit.follow.id, cab: followKit.follow.cab, mode: followKit.follow.mode ?? null, deep: followKit.follow.deep ?? 0 } : null; },
     festVenues: () => eventsKit.fests.map((f) => ({ uid: f.e.uid, x: f.tile[0] + 0.5, y: f.tile[1] + 0.5 })),
   };
