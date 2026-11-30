@@ -161,9 +161,14 @@ export function createWaterLife(ctx) {
   function planFerries(st) {
     for (const f of ferries) group.remove(f.g);
     ferries.length = 0;
-    const spots = quaySpots(st).filter((q, k) => hash(q.i, 520) < 0.5 || k % 3 === 0);
+    // your own piers and ferry lines come first: no shuttle quay near a pier, and one shuttle
+    // fewer for each ferry line you run
+    const piers = st.stations.filter((q) => q.ferry);
+    const nearPier = (q) => piers.some((p) => Math.abs(p.x - (q.i % W)) + Math.abs(p.y - ((q.i / W) | 0)) <= 3);
+    const want = Math.max(0, 3 - st.lines.filter((l) => l.ferry).length);
+    const spots = quaySpots(st).filter((q, k) => (hash(q.i, 520) < 0.5 || k % 3 === 0) && !nearPier(q));
     const used = new Set();
-    for (let k = 0; k < spots.length && ferries.length < 3; k++) {
+    for (let k = 0; k < spots.length && ferries.length < want; k++) {
       const a = spots[Math.floor(hash(k, 521) * spots.length)];
       if (used.has(a.i)) continue;
       // the far quay: 6–22 tiles off, straight across open water
@@ -266,7 +271,7 @@ export function createWaterLife(ctx) {
     planFerries(st);
     cityKey = keyOf(st);
   }
-  const keyOf = (st) => { let h = 0; for (let i = 0; i < W * H; i += 1) if (isWater(st, i)) h = (h * 31 + i + (st.track[i] ? 7 : 0) + (st.zone[i] === ZONE.STREET ? 13 : 0)) >>> 0; return String(h); };
+  const keyOf = (st) => { let h = st.stations.filter((q) => q.ferry).length * 7 + st.lines.filter((l) => l.ferry).length * 131; for (let i = 0; i < W * H; i += 1) if (isWater(st, i)) h = (h * 31 + i + (st.track[i] ? 7 : 0) + (st.zone[i] === ZONE.STREET ? 13 : 0)) >>> 0; return String(h); };
   let checkedAt = 0;
   const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler(), tmpP = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
 

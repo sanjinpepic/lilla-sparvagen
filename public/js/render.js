@@ -495,7 +495,7 @@ export function createRenderer(canvas) {
     buildStations();
     waterKit.build();
     if (landmarksKit.landmarkKey !== landmarksKit.keyOf()) buildLandmarks();
-    if (ambientKit.boatCity !== CITY.id) buildBoats();
+    // (the old circling boats are retired: waterlife.js sails the water now, and keeps off land)
     buildClouds();
     computeBounds();
     rises.clear();
