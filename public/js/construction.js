@@ -210,6 +210,7 @@ export function createConstruction(ctx) {
       const base = site.from + (1 - site.from) * (step / steps), next = site.from + (1 - site.from) * (Math.min(steps, step + 1) / steps);
       const rise = k >= 0.85 ? 1 : base + (next - base) * spring(Math.min(1, p * 1.6));
       setRise(i, Math.max(0.02, rise), 1 + (1 - Math.min(1, p * 1.6)) * 0.06 * (k < 0.85 ? 1 : 0));
+      if (k < 0.85 && near(site.center) && Math.random() < 0.012) sound("clink"); // tap tap
       if (site.crane) {
         const c = site.crane, a = t * 0.6 + hash(i, 5) * 6;
         c.jib.rotation.y = Math.sin(a) * 1.4 + hash(i, 6) * 3;
@@ -343,6 +344,7 @@ export function createConstruction(ctx) {
         d.m.position.y = LAND_TOP + Math.abs(Math.sin(t * 14)) * 0.012;
         d.m.rotation.x = d.lean + Math.sin(t * 9) * 0.03;
         d.m.rotation.z = Math.sin(t * 14) * 0.04 + pull * 0.04;
+        if (near([d.m.position.x, d.m.position.z]) && Math.random() < dt * 2.5) sound("chug");
         if (Math.random() < dt * 5) poof(d.m.position.x - Math.cos(d.m.rotation.y) * 0.05, LAND_TOP + 0.3, d.m.position.z + Math.sin(d.m.rotation.y) * 0.05, 0.1, 1); // puffs from the exhaust
         // a house it reaches has had it
         for (const h of d.houses) {

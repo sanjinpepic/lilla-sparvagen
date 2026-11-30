@@ -76,6 +76,12 @@ const SOUNDS = {
   // the bulldozer's cheerful toot-toot
   boing: () => { tone(330, 0, 0.18, { type: "triangle", vol: 0.05, to: 660 }); tone(660, 0.12, 0.25, { type: "triangle", vol: 0.04, to: 520 }); },
   poof: () => { noise(0, 0.3, 0.07, 700); tone(140, 0, 0.18, { type: "triangle", vol: 0.05, to: 70 }); },
+  // the city at work: a hammer on a building site, the bulldozer chugging, a shop door's bell,
+  // and the old town's church bell on the hour
+  clink: () => { tone(2093, 0, 0.09, { type: "triangle", vol: 0.018 }); tone(2637, 0.11, 0.07, { type: "triangle", vol: 0.012 }); },
+  chug: () => { noise(0, 0.12, 0.025, 260); tone(70, 0, 0.12, { type: "square", vol: 0.012, to: 55 }); },
+  shopbell: () => { tone(1568, 0, 0.5, { vol: 0.02 }); tone(1319, 0.18, 0.6, { vol: 0.018 }); },
+  churchbell: () => { for (const at of [0, 1.1, 2.2]) { tone(392, at, 1.6, { vol: 0.03 }); tone(784, at, 1.0, { vol: 0.012 }); tone(588, at, 1.2, { vol: 0.008 }); } },
   toot: () => { tone(523, 0, 0.11, { type: "square", vol: 0.022 }); tone(523, 0.16, 0.16, { type: "square", vol: 0.022 }); },
   // vehicles at a stop: a tram's bell, the metro's door chime, a train's two-tone, a bus's polite horn
   bell: () => { for (const at of [0, 0.16]) { tone(1760, at, 0.28, { type: "triangle", vol: 0.045 }); tone(2637, at, 0.18, { vol: 0.018 }); } },

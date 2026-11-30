@@ -70,7 +70,7 @@ function savePhoto() {
 
 // ---------------------------------------------------------------- what's new
 // Shown once after an update, the first time you enter a city (and any time from the main menu).
-const NEWS_ID = "2026-12-rain";
+const NEWS_ID = "2026-12-alive";
 function whatsNew(force, back = () => {}) {
   let seen = null;
   try { seen = localStorage.getItem("lilla.news"); } catch {}
@@ -80,6 +80,10 @@ function whatsNew(force, back = () => {}) {
   try { localStorage.setItem("lilla.news", NEWS_ID); } catch {}
   const item = (t, d) => `<li><b>${t}</b> ${d}</li>`;
   ctx.showCard(`<h2>What's new</h2><ul class="newsList">
+    ${item("A living city.", "Lots are homes or shops and grow round your stations: buildings boing up inside toy scaffolding with a crane, and a bulldozer toots along whatever you knock down. People walk to the stop, cafés put tables out, vans deliver, repair trucks fix breakdowns.")}
+    ${item("See your network.", "Hold Track or Tunnel and the whole network shows over the map, tunnels in purple. Hold Line and every route floats in its colour, with its vehicles ringed. Press <kbd>U</kbd> for homes and shops.")}
+    ${item("Lights after dark.", "Headlights, tail lights and a pool of light ahead of every tram, train and bus; cars light up too.")}
+    ${item("Stations at junctions.", "Underground, right in the junction hall; on the street, just beside it.")}
     ${item("Rain.", "Grey skies, wet shiny streets and umbrellas. Cyclists take the tram instead, and whoever doesn't fit under a stop's roof gives up sooner: a good day for station upgrades.")}
     ${item("Ride as a passenger.", "Follow a tram and press <kbd>V</kbd> for a window seat, among the other riders. <kbd>C</kbd> is still the driver's cab.")}
     ${item("People at the windows.", "Zoom in: the riders sit at the windows, as many as are aboard, and show up against the lit windows at night.")}

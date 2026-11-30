@@ -21,6 +21,14 @@ The start screen offers four modes, from a ten-minute puzzle to a long campaign:
 | 📅 **City of the day** | One game week (about 28 minutes at 1×) | A different starting city every day, the same for everyone. Play one week and beat your best score: happy riders count most, profit helps. |
 | 🧪 **Free build** | As long as you like | All of Stockholm, five million kronor, no council. |
 
+## Seeing your network
+
+- **Track view:** with Track, Tunnel, Station or Depot in hand, the whole network is drawn over the map: street track in yellow, tunnels in a glowing purple that shows through the ground and the houses, stations as dots. You can see where to join on, underground too.
+- **Line view:** with the Line tool (or editing a line), every line's route floats over the city in its own colour, outlined like a transit map, with lines that share a stretch running side by side; every vehicle wears a pulsing ring in its line's colour.
+- **Homes and shops (U):** every building painted by what it is, homes orange, shops and offices blue, parks green (see *Homes, shops and the city at work*).
+
+**Stations at junctions:** in a tunnel a station can go right on a junction, in its hall, and every branch stops there. On the street there's no room for platforms on a junction, so clicking one puts the station on the track just beside it (the tooltip says so).
+
 ## Seeing what's wrong
 
 Press **P** (or the ⚠ button, which shows how many serious problems there are) for the problems view:
@@ -339,6 +347,12 @@ Every lot is **homes** or **shops and offices**. A homes lot has lots of homes a
 **Building sites:** up goes candy-coloured scaffolding with a stripy net, a cement mixer and a pile of bricks; taller buildings get a chunky striped crane swinging a stack of toy blocks on its rope, and little hard-hat workers hop about. The building boings up a storey at a time, overshooting and wobbling into place, then the scaffolding comes down with a pop of confetti.
 
 **Knocking things down:** track, roads, stations or piers over houses cost those homes and jobs (the price tooltip says how many first). A little bulldozer toots, pops into view and trundles along the line, swinging round corners and leaning into the bends like a tram. Each house in the way jiggles nervously as it comes close, then flops flat in a big cartoon POOF, and toy blocks in its colours tumble out. **−homes · −jobs** float up, and the district's car and tram trips shrink with it.
+
+**Streets full of life:** people bob along the pavement between their front doors and the nearest stop (out of the homes in the morning, home again in the evening, more of them at a busy stop), with umbrellas in the rain. On fine days in spring and summer the shops put café tables out, with people having a fika. Little delivery vans trundle up to the shops in the morning, park, and a courier hops a parcel to the door. A breakdown brings an orange repair truck with a flashing light; the mechanic bangs on the vehicle with a wrench (stars fly) until it's fixed. At night, soap bubbles drift up from the depots while the trams get washed. You can hear it all: hammers on the building sites, the bulldozer chugging, shop-door bells, and the old town's church bell on the hour.
+
+**Lights after dark:** trams, trains and buses have headlights and red tail lights and throw a pool of light on the road ahead (in the tunnels too); cars have headlights and tail lights.
+
+**When a line is full up:** if a line's vehicles spend much of their time queueing nose to tail, the problems list stops offering to buy more and says so (sell one or two, set a timetable, or give part of the route its own track). A junction that keeps vehicles waiting names the lines squeezing through it and the station it's by.
 
 ## A growing Stockholm
 

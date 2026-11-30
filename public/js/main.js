@@ -302,6 +302,7 @@ function setTool(t) {
   syncToolButtons();
   // with a building tool in hand, show the whole network (tunnels too) so you can see where to join on
   R.setTrackView(["track", "tunnel", "station", "depot"].includes(t));
+  R.setLineView(t === "line" || t === "edit"); // and with the Line tool, every line's route in its colour
   const look = t === "look";
   R.controls.mouseButtons.LEFT = look ? 2 /* PAN */ : null;
   R.controls.touches.ONE = look ? 1 /* PAN */ : null;

@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { parts, toWorld, LAND_TOP, hash } from "./geo.js";
-import { W, H, ZONE } from "./map.js";
+import { W, H, ZONE, DISTRICTS } from "./map.js";
 import { idx, isHead, timeOf, demandAt, useOf, drivable, stationAt, vehiclePosition } from "./world.js";
 
 const MAX_WALKERS = 360, WALK_SPEED = 0.32, VAN_SPEED = 0.9, MAX_VANS = 5;
@@ -103,7 +103,8 @@ export function createStreetLife(ctx) {
       const r = route(st, from, i, walkable, 8);
       if (!r || r.length < 3) continue;
       const path = lanePoints(r, (hash(i, 78) < 0.5 ? 1 : -1) * 0.36);
-      (useOf(st, i) ? out.shops : out.homes).push(path);
+      path.shop = !!useOf(st, i);
+      (path.shop ? out.shops : out.homes).push(path);
     }
     routeCache.set(s.id, out);
     return out;
@@ -133,7 +134,10 @@ export function createStreetLife(ctx) {
     const dummy = new THREE.Object3D(), c = new THREE.Color();
     walkers = walkers.filter((w) => {
       w.d += w.dir * w.sp * dtGame;
-      if (w.d < 0 || w.d > w.path.total) return false;
+      if (w.d < 0 || w.d > w.path.total) {
+        if (w.dir > 0 && w.path.shop && Math.random() < 0.35) sound("shopbell"); // ding-a-ling, in through the shop door
+        return false;
+      }
       const p = along(w.path, w.d);
       const t = performance.now() / 1000;
       const hop = Math.abs(Math.sin(t * 9 + w.ph)) * 0.012 * (dtGame > 0 ? 1 : 0);
@@ -460,6 +464,21 @@ export function createStreetLife(ctx) {
     }
   }
 
+  // ---------------------------------------------------------------- the old town's church bell
+  let sound = () => {}, lastBellHour = null;
+  function churchBell(st, hour, target, camDist) {
+    const h = Math.floor(hour);
+    if (lastBellHour === null) { lastBellHour = h; return; }
+    if (h === lastBellHour) return;
+    lastBellHour = h;
+    if (h < 7 || h > 21 || camDist > 30) return;
+    // only near the old town
+    for (let dy = -6; dy <= 6; dy += 2) for (let dx = -6; dx <= 6; dx += 2) {
+      const x = Math.round(target[0]) + dx, y = Math.round(target[1]) + dy;
+      if (x >= 0 && y >= 0 && x < W && y < H && DISTRICTS[st.grid[idx(x, y)]]?.kind === "old") { sound("churchbell"); return; }
+    }
+  }
+
   // ---------------------------------------------------------------- every frame
   function updateStreetLife() {
     const st = ctx.st;
@@ -473,6 +492,7 @@ export function createStreetLife(ctx) {
     const { hour, weekend } = timeOf(st);
     const rain = ctx.eventsKit.rainAmt ?? 0;
     updateWalkers(st, dtGame, near, hour, weekend, rain);
+    churchBell(st, hour, target, camDist);
     updateCafes(st, hour, ctx.cityscapeKit.season, rain, near);
     if (camDist < 40) updateVans(st, dtGame, near, hour, target);
     const now = performance.now(), dt = Math.min(0.1, (now - (lastNow || now)) / 1000);
@@ -496,5 +516,5 @@ export function createStreetLife(ctx) {
     lastT = null;
   }
 
-  return { updateStreetLife, resetStreetLife, sendRepair, repairDone, get repairCount() { return repairs.size; }, get walkerCount() { return walkers.length; }, get vanCount() { return vans.length; }, get cafeCount() { return cafes.count; } };
+  return { setSound(fn) { sound = fn; }, updateStreetLife, resetStreetLife, sendRepair, repairDone, get repairCount() { return repairs.size; }, get walkerCount() { return walkers.length; }, get vanCount() { return vans.length; }, get cafeCount() { return cafes.count; } };
 }

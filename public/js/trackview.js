@@ -67,5 +67,102 @@ export function createTrackView(ctx) {
     const k = keyOf(ctx.st);
     if (k !== key) { key = k; build(); }
   }
-  return { setTrackView, updateTrackView, get trackViewOn() { return on; } };
+  // ---- the line view: with the Line tool in hand, every line's route in its own colour, like a
+  // transit map; lines sharing a stretch run side by side
+  let lineMesh = null, lineOn = false, lineKey = "";
+  const lineMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.92, depthTest: false, depthWrite: false });
+  const linesKeyOf = (st) => st.lines.map((l) => `${l.id}:${l.color}:${l.path?.length ?? 0}:${l.stations.join(",")}`).join("|");
+  function buildLines() {
+    if (lineMesh) { ctx.scene.remove(lineMesh); lineMesh.geometry.dispose(); lineMesh = null; }
+    const st = ctx.st;
+    if (!st?.lines.length) return;
+    // which lines use each stretch between two tiles, so they can share it side by side
+    const segKey = (a, b) => (a[0] * 1000 + a[1] < b[0] * 1000 + b[1] ? `${a}|${b}` : `${b}|${a}`);
+    const users = new Map();
+    for (const l of st.lines) {
+      const seen = new Set();
+      for (let k = 1; k < (l.path?.length ?? 0); k++) {
+        const key = segKey(l.path[k - 1], l.path[k]);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (!users.has(key)) users.set(key, []);
+        users.get(key).push(l.id);
+      }
+    }
+    const p = parts();
+    const W2 = 0.13, Y = LAND_TOP + 0.3, CASE = "#1d2329";
+    for (const l of st.lines) {
+      const path = l.path ?? [];
+      for (let k = 1; k < path.length; k++) {
+        const a = path[k - 1], b = path[k];
+        const list = users.get(segKey(a, b)) ?? [l.id];
+        const slot = list.indexOf(l.id) - (list.length - 1) / 2;
+        const [ax, az] = toWorld(a[0], a[1]), [bx, bz] = toWorld(b[0], b[1]);
+        const len = Math.hypot(bx - ax, bz - az);
+        if (len < 1e-6) continue;
+        const nx = -(bz - az) / len, nz = (bx - ax) / len, off = slot * (W2 + 0.05);
+        const mx = (ax + bx) / 2 + nx * off, mz = (az + bz) / 2 + nz * off, ry = Math.atan2(-(bz - az), bx - ax);
+        p.add(new THREE.BoxGeometry(len, 0.02, W2 + 0.05), CASE, { x: mx, y: Y - 0.012, z: mz, ry }); // the dark outline
+        p.add(new THREE.BoxGeometry(len, 0.03, W2), l.color, { x: mx, y: Y, z: mz, ry });
+        // round joints, so bends don't show gaps
+        for (const [jx, jz] of [[ax, az], [bx, bz]]) {
+          p.add(new THREE.CylinderGeometry((W2 + 0.05) / 2, (W2 + 0.05) / 2, 0.02, 12), CASE, { x: jx + nx * off, y: Y - 0.012, z: jz + nz * off });
+          p.add(new THREE.CylinderGeometry(W2 / 2, W2 / 2, 0.03, 12), l.color, { x: jx + nx * off, y: Y, z: jz + nz * off });
+        }
+      }
+      // its stops: a white dot ringed in the line's colour
+      for (const id of l.stations) {
+        const s = st.stations.find((q) => q.id === id);
+        if (!s) continue;
+        const [wx, wz] = toWorld(s.x, s.y);
+        p.add(new THREE.CylinderGeometry(0.22, 0.22, 0.03, 18), CASE, { x: wx, y: Y + 0.01, z: wz });
+        p.add(new THREE.CylinderGeometry(0.17, 0.17, 0.036, 18), "#ffffff", { x: wx, y: Y + 0.014, z: wz });
+        p.add(new THREE.CylinderGeometry(0.09, 0.09, 0.04, 18), l.color, { x: wx, y: Y + 0.016, z: wz });
+      }
+    }
+    lineMesh = new THREE.Mesh(p.merge(), lineMat);
+    lineMesh.renderOrder = 21;
+    lineMesh.frustumCulled = false;
+    ctx.scene.add(lineMesh);
+  }
+  /** Show or hide every line's route. */
+  function setLineView(v) {
+    if (v === lineOn) return;
+    lineOn = v;
+    if (lineOn) { lineKey = linesKeyOf(ctx.st ?? { lines: [] }); buildLines(); }
+    else if (lineMesh) { ctx.scene.remove(lineMesh); lineMesh.geometry.dispose(); lineMesh = null; }
+  }
+  const MAX_RINGS = 400;
+  const rings = new THREE.InstancedMesh(new THREE.TorusGeometry(0.26, 0.035, 6, 24).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.95, depthTest: false, depthWrite: false }), MAX_RINGS);
+  rings.count = 0; rings.renderOrder = 22; rings.frustumCulled = false; rings.visible = false;
+  ctx.scene.add(rings);
+  const ringM = new THREE.Matrix4(), ringC = new THREE.Color();
+  function updateRings() {
+    rings.visible = lineOn;
+    if (!lineOn) return;
+    const pulse = 1 + Math.sin(performance.now() / 180) * 0.12;
+    let n = 0;
+    for (const v of ctx.st.vehicles) {
+      const g = ctx.vehicleMeshes.get(v.id), l = ctx.st.lines.find((q) => q.id === v.line);
+      if (!g?.visible || !l || n >= MAX_RINGS) continue;
+      const secs = g.userData.secs, mid = secs[Math.floor(secs.length / 2)];
+      if (!mid) continue;
+      ringM.makeScale(pulse * (0.8 + secs.length * 0.25), 1, pulse * (0.8 + secs.length * 0.25)).setPosition(mid.position.x, LAND_TOP + 0.32, mid.position.z);
+      rings.setMatrixAt(n, ringM);
+      rings.setColorAt(n++, ringC.set(l.color));
+    }
+    rings.count = n;
+    rings.instanceMatrix.needsUpdate = true;
+    if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
+  }
+  let lineCheckedAt = 0;
+  function updateLineView() {
+    updateRings();
+    if (!lineOn || !ctx.st || performance.now() - lineCheckedAt < 250) return;
+    lineCheckedAt = performance.now();
+    const k = linesKeyOf(ctx.st);
+    if (k !== lineKey) { lineKey = k; buildLines(); }
+  }
+
+  return { setTrackView, updateTrackView, setLineView, updateLineView, get trackViewOn() { return on; } };
 }

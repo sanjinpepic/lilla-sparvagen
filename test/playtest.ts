@@ -100,6 +100,10 @@ function tend() {
     const room = Math.max(4, Math.floor((l.path?.length ?? 12) / 2.5));
     const best = l.stations.length > 6 ? bestFast() : bestTram();
     if (vs.length > room) { G.sellVehicle(st, vs[vs.length - 1].id); continue; }
+    // vehicles queueing nose to tail: the track is full, more only makes it worse
+    const queued = vs.reduce((q: number, v: any) => q + (v.qSm ?? 0), 0) / Math.max(1, vs.length);
+    if (vs.length > 4 && queued > 0.45) { G.sellVehicle(st, vs[vs.length - 1].id); continue; }
+    if (queued > G.QUEUE_FULL) continue;
     if (load > 0.6 || vs.length < 4) {
       if (vs.length < room && st.money > 5000) G.buyVehicle(st, l.id, best);
       else if (st.money > G.VEHICLES[best].cost + 20000) {
