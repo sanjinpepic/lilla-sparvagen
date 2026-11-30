@@ -356,6 +356,10 @@ const SV = {
 };
 // phrases with numbers or names in them
 const SV_PATTERNS = [
+  [/^No coupled sets on this line\.$/, "Inga kopplade par på den här linjen."],
+  [/^Arrives in (\d+) \((.+)\)\.$/, (m, y, t) => `Kommer ${y} (${{ "Electric trams": "Elektriska spårvagnar" }[t] ?? t}).`],
+  [/^A new (.+) joins the (.+) route: (\d+) seats, and the crew already know the way\.$/, "Ett nytt $1 börjar flyga $2-linjen: $3 platser, och besättningen hittar redan."],
+  [/^Couple (\d+) (.+) in pairs: (\d+) sets? of (\d+), one driver each, one slot on the track\.$/, (m, n, name, p, cap) => `Koppla ihop ${n} ${name} i par: ${p} par med ${cap} platser, en förare per par, en plats på spåret.`],
   [/^(.+) kr\/tile$/, "$1 kr/ruta"],
   [/^(.+) · (.+) kr\/tile$/, "$1 · $2 kr/ruta"],
   [/^Forecast: rain (.+)\. Bring an umbrella, and maybe leave the bike at home\.$/, "Väderprognos: regn $1. Ta med paraply, och låt kanske cykeln stå hemma."],

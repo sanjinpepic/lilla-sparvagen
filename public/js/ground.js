@@ -311,7 +311,7 @@ export function createGround(ctx) {
       if (!d || ctx.st.zone[i] !== ZONE.STREET || (x * 3 + y) % 2 || !isOpenDistrict(ctx.st, ctx.st.grid[i])) continue;
       if (d.kind === "park") continue;
       const [wx, wz] = toWorld(x, y);
-      spots.push([wx + 0.43, wz + 0.43]);
+      spots.push([wx + 0.43, wz + 0.43, ctx.st.roadType?.[i] === 3 ? 0 : CURB]); // up on the sidewalk
     }
     // a lamp down the middle of every promenade tile
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -321,14 +321,14 @@ export function createGround(ctx) {
       const ew = st2(x - 1, y) && st2(x + 1, y), ns = st2(x, y - 1) && st2(x, y + 1);
       if (ew === ns) continue;
       const [wx, wz] = toWorld(x, y);
-      spots.push([wx + (ew ? 0.02 : 0.035), wz + (ew ? 0.035 : 0.02)]);
+      spots.push([wx + (ew ? 0.02 : 0.035), wz + (ew ? 0.035 : 0.02), 0.018]); // on the promenade's walk
     }
     const post = new THREE.InstancedMesh(
       (() => { const p = parts(); p.add(new THREE.CylinderGeometry(0.012, 0.018, 0.5, 5), "#3d454c", { y: 0.25 }); p.add(new THREE.BoxGeometry(0.09, 0.02, 0.03), "#3d454c", { x: -0.035, y: 0.5 }); p.add(new THREE.BoxGeometry(0.05, 0.02, 0.05), "#fff3cf", { x: -0.07, y: 0.49 }); return p.merge(); })(),
       ctx.vcMat, Math.max(1, spots.length));
     const m = new THREE.Matrix4();
     const glowPos = [];
-    spots.forEach(([x, z], k) => { m.makeTranslation(x, LAND_TOP, z); post.setMatrixAt(k, m); glowPos.push(x - 0.07, LAND_TOP + 0.48, z); });
+    spots.forEach(([x, z, y = 0], k) => { m.makeTranslation(x, LAND_TOP + y, z); post.setMatrixAt(k, m); glowPos.push(x - 0.07, LAND_TOP + y + 0.48, z); });
     post.count = spots.length;
     post.castShadow = true;
     const g = new THREE.BufferGeometry();

@@ -3,7 +3,7 @@ import { maypoleSpots, isMidsummer } from "./seasonal.js";
 import * as THREE from "three";
 import { W, H, DISTRICTS, ZONE } from "./map.js";
 import { stationAt, TUNNEL, isWater, N, E, S, WEST, idx, isOpenDistrict, HAS, monthOf, useOf, bitsAt, linkOf } from "./world.js";
-import { hash, choose, FACADES, ROOFS, toWorld, LAND_TOP, WATER_Y, GLASS, LIT, ELEV } from "./geo.js";
+import { hash, choose, FACADES, ROOFS, toWorld, LAND_TOP, WATER_Y, GLASS, LIT, ELEV, CURB } from "./geo.js";
 
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
 export function createCityscape(ctx) {
@@ -105,7 +105,7 @@ export function createCityscape(ctx) {
     if (squareAt(i)) return out; // the district's square: paved and open
     const lv = ctx.st.level[i];
     const r = (k) => hash(i * 7 + ctx.st.variant[i], k);
-    const tree = (dx, dz, s = 1) => out.push({ t: "tree", dx, dz, s });
+    const tree = (dx, dz, s = 1, y = 0) => out.push({ t: "tree", dx, dz, s, y });
     const trees = (n, spread = 0.32) => { for (let k = 0; k < n; k++) tree((r(10 + k) - 0.5) * 2 * spread, (r(20 + k) - 0.5) * 2 * spread, 0.8 + r(30 + k) * 0.6); };
     const z = ctx.st.zone[i];
     // a lawn round a landmark in a park, so the trees don't hide it
@@ -120,13 +120,13 @@ export function createCityscape(ctx) {
       const st = (xx, yy) => xx >= 0 && yy >= 0 && xx < W && yy < H && ctx.st.zone[idx(xx, yy)] === ZONE.STREET;
       const ew = st(x - 1, y) && st(x + 1, y), ns = st(x, y - 1) && st(x, y + 1);
       // a boulevard: a tree on every straight tile down its middle strip
-      if (ctx.st.roadType?.[i] === 2) { if (ew !== ns && !(ctx.st.track[i] & HAS)) tree(0, 0, 0.62); return out; }
+      if (ctx.st.roadType?.[i] === 2) { if (ew !== ns && !(ctx.st.track[i] & HAS)) tree(0, 0, 0.62, 0.018); return out; } // on the boulevard's grass strip
       if (ctx.st.roadType?.[i] === 3 || ctx.st.roadType?.[i] === 4) return out; // nothing beside a highway; a promenade has its walk
       if ((d.kind === "city" || d.kind === "modern") && !(ctx.st.track[i] & HAS) && ew !== ns && (x + y) % 4 === 0 && r(2) < 0.7) {
         for (const side of [-1, 1]) {
           const lx = ew ? x : x + side, ly = ew ? y + side : y; // the tile beside the pavement
           if (lx < 0 || ly < 0 || lx >= W || ly >= H || ctx.st.zone[idx(lx, ly)] === ZONE.STREET || isWater(ctx.st, idx(lx, ly))) continue;
-          tree(ew ? 0 : side * 0.46, ew ? side * 0.46 : 0, 0.7);
+          tree(ew ? 0 : side * 0.46, ew ? side * 0.46 : 0, 0.7, CURB); // on the sidewalk
         }
       }
       return out;
@@ -543,7 +543,7 @@ transformed.z += cos(windT * 0.9 + tph * 0.8) * tk * 0.5;`;
         } else if (s.t === "flat") push("flat", i, p, rot, new THREE.Vector3(s.w, s.h, s.d), roofColor(s.color));
         else if (s.t === "pitch") push("pitch", i, p, rot, new THREE.Vector3(s.w, s.h * 2, s.d), roofColor(s.color));
         else if (s.t === "tree") {
-          const tp = new THREE.Vector3(wx + s.dx, LAND_TOP, wz + s.dz);
+          const tp = new THREE.Vector3(wx + s.dx, LAND_TOP + (s.y ?? 0), wz + s.dz);
           push("trunk", i, tp, 0, new THREE.Vector3(s.s, s.s, s.s), null);
           push("crown", i, tp, hash(i, 40) * 3, new THREE.Vector3(s.s, s.s * (0.9 + hash(i, 41) * 0.5), s.s), choose(CROWNS[season], hash(i + s.dx * 100, 42)));
         }
