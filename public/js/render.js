@@ -1,4 +1,5 @@
 // Lilla Spårvägen: the 3D toy diorama (three.js).
+import { createWaterLife } from "./waterlife.js";
 import { createFurniture } from "./furniture.js";
 import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
@@ -351,6 +352,10 @@ export function createRenderer(canvas) {
     get plainMat() { return plainMat; }, get scene() { return scene; }
   });
   const { gulls, boats, buildBoats } = ambientKit;
+  // sailboats, quay ferries, bollards and moored boats: see waterlife.js
+  const waterKit = createWaterLife({
+    get st() { return st; }, get scene() { return scene; }, get world() { return world; }, get vcMat() { return vcMat; }, get cabinMat() { return cabinMat; }
+  });
   // ---------------------------------------------------------------- cursor + preview
   const ghostMat = new THREE.MeshBasicMaterial({ color: "#3fb35a", transparent: true, opacity: 0.45, depthWrite: false });
   const ghost = new THREE.InstancedMesh(new THREE.BoxGeometry(0.92, 0.1, 0.92), ghostMat, 300);
@@ -481,6 +486,7 @@ export function createRenderer(canvas) {
     buildBuildings();
     buildTrack();
     buildStations();
+    waterKit.build();
     if (landmarksKit.landmarkKey !== landmarksKit.keyOf()) buildLandmarks();
     if (ambientKit.boatCity !== CITY.id) buildBoats();
     buildClouds();
@@ -666,6 +672,7 @@ export function createRenderer(canvas) {
       landmarksKit.wheel.children.forEach((c) => { if (c.userData.gondola) c.rotation.z = -landmarksKit.wheel.rotation.z; });
     }
     landmarksKit.updateSkyline(t); // trains and cars on the skyline's bridges
+    if (lastTime.hour != null) waterKit.update(t, dt, lastTime.hour, cityscapeKit.season);
     for (const g of gulls) {
       const u = g.userData, a = t * u.sp + u.ph;
       g.position.set(u.cx + Math.cos(a) * u.rad, u.h + Math.sin(t * 0.7 + u.ph) * 0.3, u.cz + Math.sin(a) * u.rad);
@@ -738,6 +745,7 @@ export function createRenderer(canvas) {
   }
 
   return {
+    waterInfo: () => ({ sailing: waterKit.sailing, ferries: waterKit.ferryCount, ferry: waterKit.where(0), sail: waterKit.sailAt(0) }),
     furnitureCounts: () => furnitureKit.counts(), furnitureAt: (kind, n) => furnitureKit.where(kind, n),
     renderer, scene, camera, controls, setState, rebuildTrack, rebuildStations: buildStations, rebuildBuildings: buildBuildings,
     update, pick: pickTile, project, setPreview, resize, focus, pop,
