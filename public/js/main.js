@@ -386,7 +386,9 @@ function tabHint(h) {
   const tip = (cur.dataset.tip ?? "").replace(/^[^:]+:\s*/, ""); // the tooltip without its leading name
   const key = KEY_OF[tool], more = document.querySelectorAll(`.catPanel .tool.tile[data-tool="${tool}"]`).length > 1;
   const help = tileHelp(tool, cur.dataset.mode);
-  h.innerHTML = `<b>${esc(name)}</b>${price ? ` · ${esc(price)}` : ""}<br><small>${esc(tip.charAt(0).toUpperCase() + tip.slice(1))}.${help ? ` ${tr(help)}` : ""}${key && more ? ` ${tr(`Press <kbd>${key}</kbd> to switch.`)}` : ""}</small>`;
+  // on a touch screen there are no keys to press: no Shift, no number keys
+  const helpText = TOUCH ? tr(help).replace(/\s*(Hold|Håll) <kbd>Shift<\/kbd>[^.]*\./, "") : tr(help);
+  h.innerHTML = `<b>${esc(name)}</b>${price ? ` · ${esc(price)}` : ""}<br><small>${esc(tip.charAt(0).toUpperCase() + tip.slice(1))}.${help ? ` ${helpText}` : ""}${key && more && !TOUCH ? ` ${tr(`Press <kbd>${key}</kbd> to switch.`)}` : ""}</small>`;
   return true;
 }
 
