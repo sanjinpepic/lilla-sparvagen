@@ -1665,7 +1665,13 @@ function arrive(st, v, line, sid) {
     });
   }
   v.dwell = lvl.dwell;
-  if (s.portal) { v.dwell = awayHours(st, st.links?.find((q) => q.id === line.intercity) ?? {}, v.type) * GAME_HOUR; v.away = true; } // off the map and back
+  if (s.portal) {
+    // off the map and back: away for the trip, and paying for it
+    const link = st.links?.find((q) => q.id === line.intercity);
+    v.dwell = awayHours(st, link ?? {}, v.type) * GAME_HOUR;
+    v.away = true;
+    if (link) { const c = railTripCost(link.to); st.money -= c; st.runCost = (st.runCost ?? 0) + c; link.costs = (link.costs ?? 0) + c; }
+  }
   else v.away = false;
   v.trips++;
   emit(st, { type: "arrive", vehicle: v.id, station: sid, off: n, on: boarded });
@@ -3389,6 +3395,11 @@ export const RAIL_DEST = {
   },
 };
 export const RAIL_DEMAND = 1200; // travellers a day each way on the busiest route
+// Of those, the share who come into town by your network (the rest are met by car, or walk from
+// the station): it keeps intercity income a good earner next to the city's own lines, not the lot
+export const RAIL_SCALE = 0.12;
+/** What a round trip beyond the edge costs: crew, power and track charges, by the km. */
+export const railTripCost = (to) => Math.round(((railDest(to)?.km ?? 200) * 2 * 4) / 10) * 10;
 const railDest = (to) => RAIL_DEST[CITY.id]?.[to];
 export const railFare = (to) => Math.round((60 + (railDest(to)?.km ?? 200) * 0.45) / 5) * 5;
 export const railRouteFee = (to) => Math.round((15000 + (railDest(to)?.km ?? 200) * 60) / 1000) * 1000;
@@ -3514,7 +3525,8 @@ export const AIRCRAFT = {
   a320: { name: "Airbus A320", short: "A320", kind: "jet", seats: 180, range: 6100, speed: 830, cost: 200000, era: 4, size: 1.12, engines: 2 },
   a350: { name: "Airbus A350", short: "A350", kind: "jet", seats: 325, range: 15000, speed: 900, cost: 400000, era: 4, size: 1.5, engines: 2 },
 };
-export const PLANE_RUN = 40; // kr an hour for each seat, flying or waiting
+export const PLANE_RUN = 10; // kr an hour for each seat, flying or waiting
+export const AIR_SCALE = 0.25; // of the seats sold, the share who travel on into town by your network
 export const AIR_DEMAND = 600; // travellers a day each way on the most popular routes
 export const TRAVELLERS_PER_UNIT = 150; // a day each way: one old-style "service"
 /** Where you can fly: km from Stockholm, Göteborg and Malmö, how popular it is, and which way it lies (degrees, east = 0, south = 90). */
@@ -3568,9 +3580,9 @@ export function routeLoad(st, l) {
 }
 /** A link's strength in old-style services: rail by its trains, air by the travellers its planes carry. */
 export function linkUnits(st, l) {
-  if (l.mode === "rail" && l.line != null) return railLoad(st, l).carried / TRAVELLERS_PER_UNIT;
+  if (l.mode === "rail" && l.line != null) return (railLoad(st, l).carried * RAIL_SCALE) / TRAVELLERS_PER_UNIT;
   if (l.mode !== "air") return l.services ?? 0;
-  return routeLoad(st, l).carried / TRAVELLERS_PER_UNIT;
+  return (routeLoad(st, l).carried * AIR_SCALE) / TRAVELLERS_PER_UNIT;
 }
 /** Running cost an hour: per train on rail, per seat on the planes. */
 export function linkRunCost(l) {
