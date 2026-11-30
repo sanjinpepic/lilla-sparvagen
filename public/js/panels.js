@@ -358,9 +358,9 @@ function peopleHtml() {
   const free = list.filter((p) => ["walk", "ride", "bike"].includes(p.mode)).length;
   const helpable = (p) => (p.mode === "car" || p.mode === "stuck" ? 2 - (p.near ?? 0) : 3);
   const rows = [...list].sort((a, b) => helpable(a) - helpable(b) || (order[a.mode] ?? 5) - (order[b.mode] ?? 5) || (b.switched ?? 0) - (a.switched ?? 0)).slice(0, peopleOpen ? list.length : 6).map((p) => {
-    const icon = p.mode === "car" && era === 1 ? "🐴" : MODE_ICON[p.mode] ?? "🙂";
+    const glyph = p.mode === "car" && era === 1 ? "🐴" : MODE_ICON[p.mode] ?? "🙂";
     const mins = p.minutes ? ` · ${p.minutes} min` : "";
-    return `<div class="personRow ${p.mode}"><span class="pIcon" aria-hidden="true">${icon}</span><div><b>${ctx.esc(p.name)} <small>from ${ctx.esc(DISTRICTS[p.a]?.name ?? "")}</small></b><small>${ctx.esc(p.text)}${mins}${p.why && (p.mode === "car" || p.mode === "stuck") ? ` · ${ctx.esc(p.why)}` : ""}</small></div><button class="btn ghost" data-act="showPerson" data-person="${p.id}" type="button" aria-label="Show ${ctx.esc(p.name)}'s trip">Show</button></div>`;
+    return `<div class="personRow ${p.mode}"><span class="pIcon" aria-hidden="true">${glyph}</span><div><b>${ctx.esc(p.name)} <small>from ${ctx.esc(DISTRICTS[p.a]?.name ?? "")}</small></b><small>${ctx.esc(p.text)}${mins}${p.why && (p.mode === "car" || p.mode === "stuck") ? ` · ${ctx.esc(p.why)}` : ""}</small></div><button class="btn ghost" data-act="showPerson" data-person="${p.id}" type="button" aria-label="Show ${ctx.esc(p.name)}'s trip">Show</button></div>`;
   }).join("");
   return `<div class="tripsBox">
       <div class="chartTitle">The people <span>${free} of ${list.length} get there without a car</span></div>

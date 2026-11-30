@@ -1130,9 +1130,9 @@ function updateHud(force = false) {
   moneyTrail.push([st.t, st.money]);
   while (moneyTrail.length > 2 && moneyTrail[0][0] < st.t - GAME_HOUR) moneyTrail.shift();
   const delta = moneyTrail.length > 1 ? st.money - moneyTrail[0][1] : 0;
-  const tr = $("trend");
-  tr.textContent = moneyTrail.length > 1 ? (Math.abs(delta) >= 1e5 ? `${delta >= 0 ? "+" : ""}${krShort(delta)}/h` : `${signedKr(delta)}/h`) : "";
-  tr.className = delta >= 0 ? "up" : "down";
+  const trendEl = $("trend");
+  trendEl.textContent = moneyTrail.length > 1 ? (Math.abs(delta) >= 1e5 ? `${delta >= 0 ? "+" : ""}${krShort(delta)}/h` : `${signedKr(delta)}/h`) : "";
+  trendEl.className = delta >= 0 ? "up" : "down";
 
   const c = G.clock(st);
   const mon = G.MONTHS[G.monthOf(st)].slice(0, 3);
@@ -1197,11 +1197,11 @@ function news(text) {
 
 // ---------------------------------------------------------------- the chronicle: your city's newspaper archive
 /** Keep a headline in the city's chronicle, dated in game time. */
-function chron(icon, text) {
+function chron(glyph, text) {
   if (!st || st.backdrop) return;
   const c = G.timeOf(st);
   const date = st.mode === "career" ? `${G.MONTHS[G.monthOf(st)]} ${G.yearOf(st)}` : `Day ${c.day}`;
-  st.chronicle = [...(st.chronicle ?? []), { t: st.t, date, icon, text }].slice(-300);
+  st.chronicle = [...(st.chronicle ?? []), { t: st.t, date, icon: glyph, text }].slice(-300);
 }
 function chronicleCard(back = () => {}) {
   const list = [...(st.chronicle ?? [])].reverse();

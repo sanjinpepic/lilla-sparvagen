@@ -461,8 +461,12 @@ Open `http://localhost:3458/?sandbox` to play in a separate save slot without to
 - `public/js/modes.js`: the ways to play: challenges and their stars, the city of the day, free build
 - `public/js/tutorial.js`: the tutorial steps
 - `test/playtest.ts`: a bot that plays the career for a few weeks and reports on pacing (`bun test/playtest.ts 5`)
-- `public/js/render.js`: the three.js diorama (blocks with windows, double track with real curves, bridges, tunnel portals, articulated trams)
-- `public/js/main.js`: tools, panels, news ticker and the game loop
+- `public/js/render.js`: the three.js diorama's core: scene, camera, lights, water, day and night, and the update loop. Each part of the city is its own module, built once by the renderer with a small `ctx` object that reads the renderer's live state:
+  - `ground.js` (street surfaces, land, lamps), `cityscape.js` (buildings, seasons, grass, sky and air), `landmarks.js`, `tracks.js`, `tunnels.js` (road bridges and tunnel insides), `stations.js` (stations, bus stops, piers, the airport)
+  - `traffic.js` (cars, bikes, people, vehicles, city sound), `streetControl.js` (signals, roundabouts, signs, zebra crossings), `follow.js` (following and the cab view), `passengers.js`, `events.js`, `growth.js`, `overlays.js` (junction boxes, tutorial glow, smoke, the problems view), `ambient.js` (boats and gulls)
+  - `vehicleGeo.js` (tram, bus, train and boat bodies) and `geo.js` (shared constants and geometry helpers)
+- `public/js/main.js`: tools, pointer and keyboard input, the HUD and the game loop. Its interface pieces live beside it: `panels.js`, `cards.js`, `buildMenus.js`, `shop.js`, `minimap.js`, `finale.js`, `achievements.js`, `cityFiles.js` (files and share links) and `extras.js` (photo mode, what's new, the unit card). The boot lines sit at the very end of `main.js`, once every piece above exists.
+- `test/lint.test.ts`: catches the mistakes that have broken the game before: a function declared twice in one scope, a local name hiding an import, a name that refers to nothing, and startup code that reaches a `let`/`const` before its line has run. It uses `test/scope.ts`, a small scope resolver over the [acorn](https://github.com/acornjs/acorn) parser (`bun install` once).
 - `public/js/audio.js`: synthesized bells and coin sounds, and the music player
 - `public/js/icons.js`: the interface's icon set (inline SVG)
 - `public/music/`: the soundtrack (CC0)
