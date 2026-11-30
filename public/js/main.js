@@ -953,7 +953,7 @@ function refreshProblems(force = false) {
     const wet = problems.desire.find((d) => d.water);
     if (wet) {
       st.tips = { ...(st.tips ?? {}), ferry: true };
-      toast("⛴️", `Water between ${DISTRICTS[wet.from].name} and ${DISTRICTS[wet.to].name}?`, "A ferry needs no bridge: press 8 twice for a pier on each shore, then link them with the Line tool.");
+      toast("⛴️", `Water between ${DISTRICTS[wet.from].name} and ${DISTRICTS[wet.to].name}?`, "A ferry needs no bridge: put a pier on each shore (Transport ▸ Ferry), then link them with the Line tool.");
     }
   }
   const serious = problems.list.filter((q) => q.sev >= 1.5).length;
@@ -1098,6 +1098,9 @@ function syncLabels(force = false) {
   }
 }
 
+// speech bubbles and coins stay pinned to their station in the world: placed again every frame,
+// so they move with the map when you pan, zoom or turn instead of hanging still on the screen
+const floaters = new Set();
 function floatAt(stationId, cls, text) {
   const s = G.headOf(st, stationId);
   if (!s) return;
@@ -1109,7 +1112,18 @@ function floatAt(stationId, cls, text) {
   el.style.left = p.x + "px";
   el.style.top = p.y + "px";
   $("labels").appendChild(el);
-  setTimeout(() => el.remove(), cls.startsWith("coin") ? 1500 : 2700);
+  const f = { el, x: s.x, y: s.y };
+  floaters.add(f);
+  setTimeout(() => { el.remove(); floaters.delete(f); }, cls.startsWith("coin") ? 1500 : 2700);
+}
+function syncFloaters() {
+  for (const f of floaters) {
+    const p = R.project(f.x, f.y, 1.25);
+    f.el.style.display = p.visible ? "" : "none";
+    if (!p.visible) continue;
+    f.el.style.left = p.x + "px";
+    f.el.style.top = p.y + "px";
+  }
 }
 
 // ---------------------------------------------------------------- HUD
@@ -1397,7 +1411,10 @@ function showTutorial() {
   document.querySelectorAll(".tutHi").forEach((el) => el.classList.remove("tutHi"));
   if (step.target) { document.querySelectorAll(step.target).forEach((el) => el.classList.add("tutHi")); revealTutTarget(); }
   R.setGuide(step.guide ? step.guide(st) : null);
-  if (step.fly) R.flyTo(...val(step.fly));
+  // a step that lights tiles on the map closes the problems list, so the tiles can be seen
+  if (step.guide && showProblems) toggleProblems(false);
+  const flyTo = step.fly && val(step.fly);
+  if (flyTo) R.flyTo(...flyTo);
   if (step.tab && tab !== step.tab) setTab(step.tab);
   play("ding");
 }
@@ -1505,6 +1522,7 @@ function frame(ts) {
     if (ts - lastSave > 15000) save();
   }
   R.update(dt, ts);
+  syncFloaters();
   requestAnimationFrame(frame);
 }
 

@@ -43,7 +43,8 @@ export const TUTORIAL = [
   {
     title: () => `Välkommen to ${CITY.name}, 1904`,
     text: (st) => `You run the city's trams. Let's build your first line here in ${DISTRICTS[st.grid[idx(...bestStreet(st)[0])]]?.name ?? "the centre"}. Drag the map to move it, scroll to zoom, and right-drag to turn.`,
-    fly: (st) => { const s = bestStreet(st), m = s[Math.floor(s.length / 2)]; return [m[0], m[1], 22]; }, next: true,
+    // far enough out that the whole glowing street fits above the build menu
+    fly: (st) => { const s = bestStreet(st), m = s[Math.floor(s.length / 2)]; return [m[0], m[1], Math.max(22, s.length * 1.6), 900, [-0.3, 0.02]]; }, next: true,
   },
   {
     title: "Lay some track",
@@ -91,6 +92,7 @@ export const TUTORIAL = [
     title: "A depot for the night",
     text: "Trams wear out. Draw two tiles of track off the end of your line (the glowing tiles), then pick <b>Depot</b> (<kbd>7</kbd>) and click the end. Lines connected to a depot get fixed every night.",
     target: '.tool[data-tool="depot"]', guide: sidingGuide,
+    fly: (st) => { const g = sidingGuide(st); return g.length ? [g[1][0], g[1][1], null, 800, [-0.3, 0.05]] : null; },
     done: ({ st, G }) => (st.depots ?? []).some(() => own(st).lines.some((l) => G.depotsFor(st, l).length)),
   },
   {

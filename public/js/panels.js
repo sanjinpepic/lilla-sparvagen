@@ -112,7 +112,8 @@ function linesHtml() {
   if (!ctx.st.lines.length && ctx.tool !== "line") {
     parts.push(`<div class="empty">No lines yet. Build track, add two stations, then use the <b>Line</b> tool (5).</div>`);
   }
-  for (const l of ctx.st.lines) {
+  // your own lines first; the heritage ferry the city came with goes last
+  for (const l of [...ctx.st.lines].sort((a, b) => (a.heritage ? 1 : 0) - (b.heritage ? 1 : 0))) {
     const vs = ctx.st.vehicles.filter((v) => v.line === l.id);
     const isEditing = ctx.tool === "edit" && ctx.editing === l.id;
     const stops = l.stations.map((id) => G.stationById(ctx.st, id));

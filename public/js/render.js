@@ -219,7 +219,7 @@ export function createRenderer(canvas) {
     get st() { return st; }, get surface() { return surface; }, get windowMat() { return windowMat; },
     get world() { return world; }
   });
-  const { buildingIndex, pops, DAYLIGHT, setSeason, buildGrass, setNature, skyU, SKY_TOP, SKY_HZ, hzTmp, updateAir, buildBuildings } = cityscapeKit;
+  const { buildingIndex, pops, DAYLIGHT, daylightNow, setSeason, buildGrass, setNature, skyU, SKY_TOP, SKY_HZ, hzTmp, updateAir, buildBuildings } = cityscapeKit;
   // landmarks: see landmarks.js
   const landmarksKit = createLandmarks({
     get plainMat() { return plainMat; }, get world() { return world; }
@@ -449,7 +449,7 @@ export function createRenderer(canvas) {
   }
   let lastTime = { night: -1 };
   function setTime(hour) {
-    const [rise, set] = DAYLIGHT[cityscapeKit.season];
+    const [rise, set] = daylightNow();
     const span = set - rise;
     const el = Math.sin((Math.PI * (hour - rise)) / span); // sun height: up between sunrise and sunset
     const up = hour >= rise && hour <= set ? el : -Math.abs(Math.sin((Math.PI * (((hour - set) + 24) % 24)) / (24 - span))) * 0.6;
@@ -537,13 +537,27 @@ export function createRenderer(canvas) {
     }
   }
   /** Smoothly glide the view to a tile, optionally changing the zoom. */
-  function flyTo(x, y, dist = null, ms = 650) {
+  /**
+   * Glide the view to tile (x, y). aim: where on screen the tile should end up, in -1..1 from the
+   * middle ([-0.3, 0.1] = a little left of and above centre), to keep it clear of the panels.
+   */
+  function flyTo(x, y, dist = null, ms = 650, aim = null) {
     const [wx, wz] = toWorld(x, y);
     const off = new THREE.Vector3().subVectors(camera.position, controls.target);
+    const d1 = dist ?? off.length();
+    const to = new THREE.Vector3(wx, 0, wz);
+    if (aim) {
+      const fwd = off.clone().normalize().negate(); // where the camera looks
+      const right = new THREE.Vector3().crossVectors(fwd, camera.up).normalize();
+      const ahead = new THREE.Vector3(fwd.x, 0, fwd.z).normalize();
+      const halfH = d1 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), halfW = halfH * camera.aspect;
+      const dip = Math.max(0.3, -fwd.y); // the steeper the view, the less ground per screen height
+      to.addScaledVector(right, -aim[0] * halfW).addScaledVector(ahead, -(aim[1] * halfH) / dip);
+    }
     fly = {
       t0: performance.now(), ms,
-      from: controls.target.clone(), to: new THREE.Vector3(wx, 0, wz),
-      d0: off.length(), d1: dist ?? off.length(), dir: off.clone().normalize(),
+      from: controls.target.clone(), to,
+      d0: off.length(), d1, dir: off.clone().normalize(),
     };
   }
   function stepFly(now) {

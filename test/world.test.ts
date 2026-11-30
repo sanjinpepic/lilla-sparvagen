@@ -1607,6 +1607,10 @@ describe("the Strömmen ferry", () => {
     run(st, 60);
     expect(st.goals.filter((g: any) => g.done).length).toBe(0);
     expect(st.delivered).toBeGreaterThan(0); // people do ride it
+    // it keeps its own route number, so your first line is line 1
+    expect(ferry.number).toBe(82);
+    const [a, b] = starter(st, 24, 46);
+    expect(createLine(st, [a.id, b.id]).line.number).toBe(1);
   });
 });
 

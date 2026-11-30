@@ -726,6 +726,11 @@ body[data-era="3"] #scene { filter: saturate(0.95) contrast(1.02); }
 @keyframes tutGlow { 50% { outline-color: rgb(241 199 91 / 0.25); } }
 @media (max-width: 1300px) { .coach { bottom: 112px; } }
 @media (max-width: 720px) { .coach { left: 8px; right: 8px; width: auto; bottom: 74px; } }
+/* with the problems list open, the coach moves over beside it */
+.problemBox:not([hidden]) ~ .coach { left: 364px; }
+@media (max-width: 720px) { .problemBox:not([hidden]) ~ .coach { left: 8px; } }
+/* with a build menu open, the coach sits above it, so it never hides the tile it points at */
+.catPanel:not([hidden]) ~ .coach { bottom: calc(262px + env(safe-area-inset-bottom, 0px)); }
 @media (prefers-reduced-motion: reduce) { .tutHi { animation: none; } }
 
 /* ---------------------------------------------------------------- choosing a city */
@@ -1006,4 +1011,6 @@ body.photo > *:not(#scene):not(#photoBar):not(.photoFlash):not(#overlay):not(scr
 .catPanel { width: 588px; box-sizing: border-box; }
 .catTiles { justify-content: flex-start; height: 84px; align-items: flex-start; padding-top: 2px; overflow-x: auto; overflow-y: hidden; }
 .catTiles .tool.tile { flex: none; }
+/* menu tiles always say what they are (the hotbar may hide its labels to fit) */
+.catTiles .tool.tile .lbl { display: block; font-size: 11px; letter-spacing: 0.03em; }
 @media (max-width: 620px) { .catPanel { width: calc(100vw - 24px); } }

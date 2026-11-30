@@ -1,7 +1,7 @@
 // buildings
 import * as THREE from "three";
 import { W, H, DISTRICTS, ZONE } from "./map.js";
-import { stationAt, TUNNEL, isWater, N, E, S, WEST, idx, isOpenDistrict, HAS } from "./world.js";
+import { stationAt, TUNNEL, isWater, N, E, S, WEST, idx, isOpenDistrict, HAS, monthOf } from "./world.js";
 import { hash, choose, FACADES, ROOFS, toWorld, LAND_TOP, WATER_Y, GLASS, LIT } from "./geo.js";
 
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
@@ -144,6 +144,11 @@ export function createCityscape(ctx) {
     winter: ["#e6ecf0", "#d4dde2", "#eef3f6", "#9aa39a"],
   };
   const DAYLIGHT = { winter: [8.7, 15.2], spring: [5.8, 19.6], summer: [3.8, 21.8], autumn: [7.2, 17.6] };
+  // sunrise and sunset month by month (Stockholm-ish, summer time included): a May morning at six
+  // is already light, a December one still dark
+  const DAYLIGHT_MONTH = [[8.7, 15.0], [7.7, 16.4], [6.4, 17.8], [5.9, 20.0], [4.4, 21.1], [3.7, 22.0], [4.1, 21.8], [5.2, 20.6], [6.5, 19.0], [7.6, 17.4], [7.8, 15.3], [8.7, 14.8]];
+  /** [sunrise, sunset] for the city's month right now (the season's, before a game is loaded). */
+  const daylightNow = () => (ctx.st ? DAYLIGHT_MONTH[monthOf(ctx.st)] : null) ?? DAYLIGHT[season] ?? [6, 20];
   const roofTmp = new THREE.Color(), WHITE = new THREE.Color("#f4f7f9");
   const roofColor = (c) => (season === "winter" && c ? "#" + roofTmp.set(c).lerp(WHITE, 0.62).getHexString() : c);
   function setSeason(sz) {
@@ -336,7 +341,7 @@ transformed.z += cos(windT * 0.9 + tph * 0.8) * tk * 0.5;`;
     }
     pts.geometry.setDrawRange(0, n);
     // mist on the water in the first hours of the day
-    const rise = (DAYLIGHT[season] ?? [6, 20])[0]; // mist lies on the water round sunrise, the season's own
+    const rise = daylightNow()[0]; // mist lies on the water round sunrise
     const dawn = nature ? Math.max(0, 1 - Math.abs(hour - (rise + 0.8)) / 2) : 0;
     mist.material.color.set("#8f9bb0").lerp(moteC.set("#ffffff"), day);
     mist.material.opacity = dawn * 0.34 * (season === "summer" ? 0.75 : 1);
@@ -497,6 +502,7 @@ transformed.z += cos(windT * 0.9 + tph * 0.8) * tk * 0.5;`;
     buildingIndex,
     pops,
     DAYLIGHT,
+    daylightNow,
     setSeason,
     buildGrass,
     setNature,

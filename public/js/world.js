@@ -616,7 +616,7 @@ export function createLine(st, stationIds, loop = false) {
   if (ids.length < 2) return { ok: false, reason: "A line needs at least two stations." };
   const usedColors = new Set(st.lines.map((l) => l.color));
   const color = linePalette.find((c) => !usedColors.has(c)) ?? linePalette[st.lines.length % linePalette.length];
-  const number = Math.max(0, ...st.lines.map((l) => l.number)) + 1;
+  const number = Math.max(0, ...st.lines.filter((l) => !l.heritage).map((l) => l.number)) + 1; // the heritage ferry keeps its own number
   const kinds = new Set(ids.map((id) => stopMode(stationById(st, id))));
   if (kinds.size > 1) return { ok: false, reason: "A line runs between bus stops, between ferry piers or between tram stations, not a mix." };
   const bus = kinds.has("bus"), ferry = kinds.has("ferry");
@@ -1589,7 +1589,7 @@ export function problemReport(st) {
     let wet = 0;
     for (let k = 1; k < 24; k++) { const x = Math.round(d.fx + ((d.tx - d.fx) * k) / 24), y = Math.round(d.fy + ((d.ty - d.fy) * k) / 24); if (inBounds(x, y) && isWater(st, idx(x, y))) wet++; }
     d.water = wet >= 2;
-    out.list.push({ kind: "desire", sev: 0.8 + d.strength, x: Math.round((d.fx + d.tx) / 2), y: Math.round((d.fy + d.ty) / 2), text: `${DISTRICTS[d.from].name} ↔ ${DISTRICTS[d.to].name}: no line connects them`, fix: d.water ? "Water in between: a ferry needs no bridge. Put piers on both shores (press 8 twice)" : "Lots of people want this trip" });
+    out.list.push({ kind: "desire", sev: 0.8 + d.strength, x: Math.round((d.fx + d.tx) / 2), y: Math.round((d.fy + d.ty) / 2), text: `${DISTRICTS[d.from].name} ↔ ${DISTRICTS[d.to].name}: no line connects them`, fix: d.water ? "Water in between: a ferry needs no bridge. Put a pier on each shore (Transport ▸ Ferry)" : "Lots of people want this trip" });
   }
   out.list.sort((a, b) => b.sev - a.sev);
   return out;
@@ -3168,7 +3168,8 @@ export function oldFerryRoute(st, a = "N", b = "S") {
     const pa = placePier(st, best.p.x, best.p.y), pb = placePier(st, best.q.x, best.q.y);
     if (pa.ok && pb.ok) {
       const r = createLine(st, [pa.station.id, pb.station.id]);
-      if (r.ok) { line = r.line; line.name = "Strömmen ferry"; line.heritage = true; buyVehicle(st, line.id, "ferry_steam"); }
+      // it keeps the Djurgården ferry's own route number, so your first line is line 1
+      if (r.ok) { line = r.line; line.name = "Strömmen ferry"; line.heritage = true; line.number = 82; buyVehicle(st, line.id, "ferry_steam"); }
     }
   }
   st.money = money;
