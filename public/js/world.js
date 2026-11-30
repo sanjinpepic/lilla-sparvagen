@@ -1820,6 +1820,7 @@ function moveVehicle(st, v, dt) {
     limit = Math.min(limit, Math.sqrt(curveSpeed * curveSpeed + 2 * brake * toCurve));
   }
   limit *= st.weatherSlow ?? 1; // snow slows everything down
+  if (line.ferry && iceOn(st)) limit *= ICE_SLOW; // ferries break their way through the ice
   let boosted = false;
   if (!line.ferry) {
     const at = pathAt(line, v.pos, v.dir), ti = idx(Math.round(at.x), Math.round(at.y));
@@ -3178,6 +3179,9 @@ export const SEASONS = {
   autumn: { name: "Autumn", emoji: "🍂", demand: 1.02, wear: 1.1, rise: 7.2, set: 17.6 },
 };
 export const monthOf = (st) => ((st.startMonth ?? 4) + Math.floor(Math.max(0, st.t) / WEEK)) % 12;
+/** January and February: the water is frozen, and ferries go at icebreaking pace. */
+export const iceOn = (st) => { const m = monthOf(st); return m === 0 || m === 1; };
+const ICE_SLOW = 0.5;
 export function seasonOf(st) {
   const m = monthOf(st);
   return m === 11 || m <= 1 ? "winter" : m <= 4 ? "spring" : m <= 7 ? "summer" : "autumn";

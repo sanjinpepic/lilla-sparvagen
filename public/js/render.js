@@ -193,7 +193,8 @@ export function createRenderer(canvas) {
       .replace("void main() {", "void main() {\n  vec2 muv = (vMaskPos.xz + mapSize * 0.5) / mapSize;\n  if (muv.x > 0.0 && muv.x < 1.0 && muv.y > 0.0 && muv.y < 1.0 && texture2D(landMask, muv).r > 0.5) discard;");
   };
   function updateLandMask() {
-    for (let i = 0; i < W * H; i++) maskData[i * 4] = st.grid[i] === "~" ? 0 : 255;
+    // red: land; green: streets (where the snow is ploughed to slush)
+    for (let i = 0; i < W * H; i++) { maskData[i * 4] = st.grid[i] === "~" ? 0 : 255; maskData[i * 4 + 1] = st.zone[i] === ZONE.STREET && st.grid[i] !== "~" ? 255 : 0; }
     landMask.needsUpdate = true;
   }
   const water = new THREE.Mesh(waterGeo, waterMat);
@@ -743,6 +744,7 @@ export function createRenderer(canvas) {
     get vcMat() { return vcMat; }, get vehicleMeshes() { return vehicleMeshes; }, get world() { return world; }
   });
   function rebuildTrack() {
+    updateLandMask(); // new streets: the snow on them is ploughed
     computeRamps();
     buildLand();
     buildTrack();

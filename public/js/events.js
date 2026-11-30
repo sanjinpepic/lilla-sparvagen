@@ -1,6 +1,6 @@
 // city events: decorations, crowds, snow and rain
 import * as THREE from "three";
-import { EVENT_TYPES, idx, HAS, stationAt, drivable, GAME_HOUR, weatherOf } from "./world.js";
+import { EVENT_TYPES, idx, HAS, stationAt, drivable, GAME_HOUR, weatherOf, iceOn, isWater } from "./world.js";
 import { W, H, ZONE } from "./map.js";
 import { toWorld, LAND_TOP, parts, hash } from "./geo.js";
 
@@ -428,7 +428,8 @@ export function createEvents(ctx) {
   snow.frustumCulled = false;
   ctx.scene.add(snow);
   const snowCoverMat = new THREE.MeshStandardMaterial({ color: "#ffffff", emissive: "#3a4450", roughness: 1, transparent: true, opacity: 0, depthWrite: false });
-  snowCoverMat.onBeforeCompile = (shader) => {
+  // land only (never over the water); with slush, the ploughed streets stay grey and thin
+  const landOnly = (slush) => (shader) => {
     shader.uniforms.landMask = { value: ctx.landMask };
     shader.uniforms.mapSize = { value: new THREE.Vector2(W, H) };
     shader.vertexShader = shader.vertexShader
@@ -437,18 +438,74 @@ export function createEvents(ctx) {
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vMaskPos;\nuniform sampler2D landMask;\nuniform vec2 mapSize;")
       .replace("void main() {", "void main() {\n  vec2 muv = (vMaskPos.xz + mapSize * 0.5) / mapSize;\n  if (muv.x < 0.0 || muv.x > 1.0 || muv.y < 0.0 || muv.y > 1.0 || texture2D(landMask, muv).r < 0.5) discard;");
+    // on the streets the ploughs have been: thin grey slush instead of a white blanket
+    if (slush) shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", "float slush = texture2D(landMask, (vMaskPos.xz + mapSize * 0.5) / mapSize).g;\n  diffuseColor.a *= mix(1.0, 0.38, slush);\n  outgoingLight *= mix(1.0, 0.72, slush);\n#include <opaque_fragment>");
   };
+  snowCoverMat.onBeforeCompile = landOnly(true);
   const snowCover = new THREE.Mesh(new THREE.PlaneGeometry(W, H).rotateX(-Math.PI / 2), snowCoverMat);
   snowCover.position.y = LAND_TOP + 0.016;
   snowCover.receiveShadow = true;
   snowCover.renderOrder = 1;
   ctx.scene.add(snowCover);
+  // ---- ice on the water in January and February: a pale sheet with cracks, only over the water
+  const iceTex = (() => {
+    const cv = document.createElement("canvas"); cv.width = cv.height = 256;
+    const g = cv.getContext("2d");
+    g.fillStyle = "#ffffff"; g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = "rgba(120,150,175,0.55)"; g.lineWidth = 1.2;
+    for (let k = 0; k < 26; k++) { g.beginPath(); let x = hash(k, 1) * 256, y = hash(k, 2) * 256; g.moveTo(x, y); for (let j = 0; j < 5; j++) { x += (hash(k * 7 + j, 3) - 0.5) * 70; y += (hash(k * 7 + j, 4) - 0.5) * 70; g.lineTo(x, y); } g.stroke(); }
+    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(W / 6, H / 6); return t;
+  })();
+  const iceMat = new THREE.MeshStandardMaterial({ color: "#e4eef4", map: iceTex, roughness: 0.35, metalness: 0.05, transparent: true, opacity: 0, depthWrite: false });
+  iceMat.onBeforeCompile = (shader) => {
+    shader.uniforms.landMask = { value: ctx.landMask };
+    shader.uniforms.mapSize = { value: new THREE.Vector2(W, H) };
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vMaskPos;").replace("#include <project_vertex>", "#include <project_vertex>\nvMaskPos = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vMaskPos;\nuniform sampler2D landMask;\nuniform vec2 mapSize;")
+      .replace("void main() {", "void main() {\n  vec2 muv = (vMaskPos.xz + mapSize * 0.5) / mapSize;\n  if (muv.x >= 0.0 && muv.x <= 1.0 && muv.y >= 0.0 && muv.y <= 1.0 && texture2D(landMask, muv).r > 0.5) discard;");
+  };
+  const ice = new THREE.Mesh(new THREE.PlaneGeometry(W + 30, H + 30).rotateX(-Math.PI / 2), iceMat);
+  ice.position.y = 0.075; // just over the water
+  ice.receiveShadow = true;
+  ice.visible = false;
+  ctx.scene.add(ice);
+  let iceAmt = 0;
+  function updateIce(dt) {
+    iceAmt += ((ctx.st && iceOn(ctx.st) ? 1 : 0) - iceAmt) * Math.min(1, dt * 0.3);
+    if (iceAmt < 0.005) iceAmt = 0;
+    ice.visible = iceAmt > 0;
+    iceMat.opacity = 0.88 * iceAmt;
+  }
+  // ---- puddles on the streets while it's wet: dark glossy pools in the carriageway
+  const PUDDLES = 420;
+  const puddleMat = new THREE.MeshStandardMaterial({ color: "#2a3640", roughness: 0.05, metalness: 0.7, transparent: true, opacity: 0, depthWrite: false });
+  const puddles = new THREE.InstancedMesh(new THREE.CircleGeometry(0.06, 10).rotateX(-Math.PI / 2), puddleMat, PUDDLES);
+  puddles.count = 0; puddles.frustumCulled = false; puddles.renderOrder = 2;
+  ctx.scene.add(puddles);
+  let puddleKey = "";
+  function placePuddles() {
+    const st = ctx.st, key = `${st.roadCount ?? 0}|${st.open?.length ?? 0}`;
+    if (key === puddleKey) return;
+    puddleKey = key;
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3();
+    let n = 0;
+    for (let i = 0; i < W * H && n < PUDDLES; i++) {
+      if (st.zone[i] !== ZONE.STREET || isWater(st, i) || hash(i, 700) > 0.22) continue;
+      const [wx, wz] = toWorld(i % W, (i / W) | 0);
+      const a = hash(i, 701) * Math.PI, s = 0.7 + hash(i, 702) * 1.3;
+      m.compose(p.set(wx + (hash(i, 703) - 0.5) * 0.55, LAND_TOP + 0.021, wz + (hash(i, 704) - 0.5) * 0.55), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), a), sc.set(s * 1.6, 1, s));
+      puddles.setMatrixAt(n++, m);
+    }
+    puddles.count = n;
+    puddles.instanceMatrix.needsUpdate = true;
+  }
   let snowAmt = 0, lastSnowT = 0;
   function updateSnow(t) {
     const storm = (ctx.st.happenings ?? []).find((e) => weatherOf(e) === "snow" && e.started && !e.done);
     const target = storm ? 1 : ctx.season === "winter" ? 0.62 : 0;
     const dt = Math.min(0.1, Math.max(0, t - lastSnowT));
     lastSnowT = t;
+    updateIce(dt);
     snowAmt += (target - snowAmt) * Math.min(1, dt * 0.4);
     snow.visible = snowAmt > 0.01;
     snowCover.visible = snowAmt > 0.01;
@@ -482,7 +539,7 @@ export function createEvents(ctx) {
   rain.visible = false;
   ctx.scene.add(rain);
   const wetMat = new THREE.MeshStandardMaterial({ color: "#1e2933", roughness: 0.14, metalness: 0.6, transparent: true, opacity: 0, depthWrite: false });
-  wetMat.onBeforeCompile = snowCoverMat.onBeforeCompile; // only on land, never over the water
+  wetMat.onBeforeCompile = landOnly(false); // only on land, never over the water
   const wet = new THREE.Mesh(new THREE.PlaneGeometry(W, H).rotateX(-Math.PI / 2), wetMat);
   wet.position.y = LAND_TOP + 0.019; // just over the cobbles and asphalt
   wet.receiveShadow = true;
@@ -501,6 +558,10 @@ export function createEvents(ctx) {
     if (wetAmt < 0.005) wetAmt = 0;
     wet.visible = wetAmt > 0;
     wetMat.opacity = 0.42 * wetAmt;
+    // puddles linger a little longer than the wet sheen
+    if (wetAmt > 0.05) placePuddles();
+    puddles.visible = wetAmt > 0.05;
+    puddleMat.opacity = Math.min(0.85, wetAmt * 1.2);
     rain.visible = rainAmt > 0;
     if (!rain.visible) return;
     rain.material.opacity = 0.75 * rainAmt;
@@ -527,6 +588,7 @@ export function createEvents(ctx) {
     updateSnow,
     updateRain,
     get rainAmt() { return rainAmt; },
+    get iceAmt() { return iceAmt; },
     get wetAmt() { return wetAmt; },
     get festKey() { return festKey; }, set festKey(v) { festKey = v; },
     get fests() { return fests; }, set fests(v) { fests = v; },
