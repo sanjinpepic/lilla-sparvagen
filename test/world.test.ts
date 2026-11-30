@@ -200,7 +200,7 @@ describe("building", () => {
     expect(s.station.under).toBe(true);
   });
 
-  test("stations go on straight track, curves and bridges, but not junctions", () => {
+  test("stations go on straight track, curves and bridges; a street junction moves them beside it", () => {
     const st = newGame();
     buildTrack(st, lPath(24, STREET_Y, 30, STREET_Y));
     buildTrack(st, lPath(30, STREET_Y, 30, 48));
@@ -209,7 +209,9 @@ describe("building", () => {
     expect(curve.ok).toBe(true);
     expect(curve.dir).toBe("c");
     buildTrack(st, lPath(30, STREET_Y, 32, STREET_Y)); // now a T junction
-    expect(canPlaceStation(st, 30, STREET_Y).reason).toMatch(/junction/);
+    const j = canPlaceStation(st, 30, STREET_Y);
+    expect(j.moved === true || /junction/.test(j.reason ?? "")).toBe(true);
+    if (j.moved) expect(j.at).not.toEqual([30, STREET_Y]);
     expect(canPlaceStation(st, 40, 47).ok).toBe(false); // no track
     buildTrack(st, lPath(SLUSSEN_X, 37, SLUSSEN_X, 41));
     const bridge = placeStation(st, SLUSSEN_X, 39); // on the bridge between Gamla stan and Södermalm
@@ -1594,6 +1596,31 @@ describe("traffic control", () => {
       expect(st.streetSign[busy]).toBe(0);
     }
     expect(dropped).toBeGreaterThan(0);
+  });
+});
+
+describe("stations at junctions", () => {
+  test("on a street junction the station goes beside it; in a tunnel it goes right in the hall", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    // a T on the street
+    expect(buildTrack(st, lPath(30, 44, 40, 44)).ok).toBe(true);
+    expect(buildTrack(st, lPath(35, 44, 35, 40)).ok).toBe(true);
+    const c = canPlaceStation(st, 35, 44);
+    expect(c.ok).toBe(true);
+    expect(c.moved).toBe(true);
+    const s = placeStation(st, 35, 44).station;
+    expect([s.x, s.y]).not.toEqual([35, 44]);
+    expect(Math.abs(s.x - 35) + Math.abs(s.y - 44)).toBeLessThanOrEqual(2);
+    // a T in a tunnel: the station sits in the junction hall
+    expect(buildTrack(st, lPath(32, 46, 39, 46), "tunnel").ok).toBe(true);
+    expect(buildTrack(st, lPath(36, 46, 36, 49), "tunnel").ok).toBe(true);
+    const u = placeStation(st, 36, 46);
+    expect(u.ok).toBe(true);
+    expect([u.station.x, u.station.y, u.station.under, u.station.dir]).toEqual([36, 46, true, "x"]);
+    // and lines through either branch stop there
+    const a = placeStation(st, 32, 46).station, b = placeStation(st, 36, 49).station;
+    expect(createLine(st, [a.id, u.station.id, b.id]).ok).toBe(true);
   });
 });
 

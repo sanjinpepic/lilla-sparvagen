@@ -371,17 +371,38 @@ export function canPlaceStation(st, x, y) {
   if (rampDir(st, i)) return { ok: false, reason: "That's the tunnel ramp. Put the station one tile further out, or in the tunnel." };
   const m = st.track[i] & 15;
   const conns = [N, E, S, WEST].filter((b) => m & b).length;
-  if (conns > 2) return { ok: false, reason: "Stations can't go on a junction. Try the next tile along." };
+  if (conns > 2 && !under) {
+    // a street junction has no room for platforms: the station goes on the track just beside it
+    const alt = besideJunction(st, x, y);
+    if (alt) return { ...canPlaceStation(st, alt[0], alt[1]), at: alt, moved: true };
+    return { ok: false, reason: "No room for platforms on a street junction, nor beside it. Put the junction in a tunnel and the station can go right on it." };
+  }
+  // underground, a junction is a hall: the station goes right in it, and every branch stops there
   const ew = (m & (E | WEST)) !== 0, ns = (m & (N | S)) !== 0;
   const demolish = under && st.level[i] && DISTRICTS[st.grid[i]].kind !== "park";
   const cost = PRICES.station + (demolish ? PRICES.demolish : 0);
   if (cost > st.money) return { ok: false, reason: "Not enough money." };
-  return { ok: true, reason: null, dir: ew && ns ? "c" : ns ? "v" : "h", under, bridge: isWater(st, i), cost, demolish: !!demolish };
+  return { ok: true, reason: null, dir: conns > 2 ? "x" : ew && ns ? "c" : ns ? "v" : "h", under, bridge: isWater(st, i), cost, demolish: !!demolish };
+}
+/** The nearest tile of track beside a street junction where a station fits (one tile out, then two). */
+function besideJunction(st, x, y) {
+  const m = st.track[idx(x, y)] & 15;
+  for (const far of [1, 2]) for (const [bit, dx, dy] of [[N, 0, -1], [E, 1, 0], [S, 0, 1], [WEST, -1, 0]]) {
+    if (!(m & bit)) continue;
+    const nx = x + dx * far, ny = y + dy * far;
+    if (!inBounds(nx, ny)) continue;
+    const j = idx(nx, ny), mj = st.track[j] & 15;
+    if (!(st.track[j] & HAS) || [N, E, S, WEST].filter((b) => mj & b).length > 2) continue;
+    const c = canPlaceStation(st, nx, ny);
+    if (c.ok) return [nx, ny];
+  }
+  return null;
 }
 
 export function placeStation(st, x, y) {
   const c = canPlaceStation(st, x, y);
   if (!c.ok) return c;
+  if (c.at) [x, y] = c.at; // clicked a street junction: it goes beside it
   const i = idx(x, y);
   const d = districtNear(st, x, y);
   // right next to an existing station? then this is another platform of it

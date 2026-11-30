@@ -456,11 +456,12 @@ function previewFor(e, tile) {
     tipAt(e, trackTip(plan, tool), !plan.ok);
   } else if (tool === "station") {
     const c = G.canPlaceStation(st, x, y);
-    R.setPreview([[x, y]], c.ok, true);
+    const [px, py] = c.at ?? [x, y]; // beside a street junction
+    R.setPreview([[px, py]], c.ok, true);
     const d = DISTRICTS[st.grid[G.idx(x, y)]];
-    const next = c.ok ? G.stationNextTo(st, x, y) : null;
+    const next = c.ok ? G.stationNextTo(st, px, py) : null;
     const kind = next ? `Platform ${G.platformsOf(st, G.groupOf(st, next.id)).length + 1} of ${next.name}` : c.under ? "Underground station" : c.bridge ? "Bridge station" : c.dir === "c" ? "Station on the bend" : "Station";
-    tipAt(e, c.ok ? `${kind}${d && !next ? ` in ${d.name}` : ""} · ${kr(c.cost)}${c.demolish ? " (buys out a house)" : ""}` : c.reason, !c.ok);
+    tipAt(e, c.ok ? `${kind}${d && !next ? ` in ${d.name}` : ""} · ${kr(c.cost)}${c.demolish ? " (buys out a house)" : ""}${c.moved ? " · goes beside the junction" : c.dir === "x" ? " · in the junction hall: every branch stops" : ""}` : c.reason, !c.ok);
   } else if (tool === "line" || tool === "edit") {
     const s = G.stationAt(st, x, y);
     R.setPreview([[x, y]], !!s);
