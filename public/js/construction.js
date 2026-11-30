@@ -151,7 +151,7 @@ export function createConstruction(ctx) {
   function construct(i, level) {
     if (sites.has(i)) { sites.get(i).t0 = ctx.st.t; return true; }
     if (sites.size >= MAX_SITES) return false;
-    sites.set(i, { i, t0: ctx.st.t, from: level <= 1 ? 0.04 : (level - 1) / level, level, group: null });
+    sites.set(i, { i, t0: ctx.st.t, born: performance.now(), from: level <= 1 ? 0.04 : (level - 1) / level, level, group: null });
     return true;
   }
   function dressSite(site) {
@@ -200,8 +200,9 @@ export function createConstruction(ctx) {
   }
   function updateSites(t, now) {
     for (const [i, site] of sites) {
-      if (!ctx.buildingIndex.get(i)?.length) { if (ctx.st.t - site.t0 > 3) { if (site.group) group.remove(site.group); sites.delete(i); } continue; } // not drawn yet: wait for the rebuild
-      if (!site.group) { dressSite(site); site.scaffold.scale.y = 0.01; }
+      // not drawn yet: the city redraws its buildings every few seconds, so wait (in real time) for that
+      if (!ctx.buildingIndex.get(i)?.length) { if (now - site.born > 10000) { if (site.group) group.remove(site.group); sites.delete(i); } continue; }
+      if (!site.group) { dressSite(site); site.scaffold.scale.y = 0.01; site.t0 = ctx.st.t; } // the work starts once there is something to see
       const k = Math.min(1, Math.max(0, (ctx.st.t - site.t0) / BUILD_TIME));
       // the scaffolding springs up first
       site.scaffold.scale.y = Math.min(1, spring(Math.min(1, k * 8)));

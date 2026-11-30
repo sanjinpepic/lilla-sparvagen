@@ -278,6 +278,8 @@ const SIGN_MODES = new Set(["zone30", "nothrough", "nosign"]);
 const TRAFFIC_COLORS = { zone30: "#f2a516", nothrough: "#d0021b", nosign: "#8a9aab" };
 const SUB_OF = { traffic: ["roads", "traffic"], track: ["transport", "tram"], station: ["transport", "tram"], depot: ["transport", "tram"], tunnel: ["transport", "metro"], road: ["roads", "roads"], streets: ["roads", "rules"] };
 const STREET_COLORS = { lane: "#c2372b", carfree: "#d2a447", bike: "#3fa66b", normal: "#7d8790" };
+const TOUCH = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
+const TOUCH_HINTS = { look: "Drag to move · two fingers to zoom and turn · tap a tram to ride along." };
 const TOOL_HINTS = {
   look: "Drag to move · right-drag to turn · scroll to zoom · click a tram to ride along. Press <kbd>?</kbd> for all controls.",
   track: "Draw track: it follows your mouse tile by tile. Hold <kbd>Shift</kbd> for a straight line, drag back to undo, right-click to cancel.",
@@ -341,7 +343,8 @@ function showHint() {
     } Press <kbd>0</kbd> to switch.</small>`;
     h.querySelectorAll("[data-smode]").forEach((b) => b.addEventListener("click", () => { streetMode = b.dataset.smode; play("click"); showHint(); syncToolButtons(); }));
   } else {
-    h.innerHTML = tr(TOOL_HINTS[tool]);
+    // on a touch screen, say it in fingers
+    h.innerHTML = tr(TOUCH && TOUCH_HINTS[tool] ? TOUCH_HINTS[tool] : TOOL_HINTS[tool]);
   }
   h.hidden = false;
   clearTimeout(showHint.t);
@@ -1522,7 +1525,8 @@ function frame(ts) {
     pickMusic(nowT);
     keyboardCamera(dt);
     drainEvents();
-    if (buildingsDirty && ts - lastBuildingRebuild > 1500) {
+    // redrawing every building costs ~35 ms in a big city: batch the changes (the building sites show them meanwhile)
+    if (buildingsDirty && ts - lastBuildingRebuild > 4000) {
       R.rebuildBuildings();
       buildingsDirty = false;
       lastBuildingRebuild = ts;
