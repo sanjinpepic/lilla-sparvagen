@@ -1,4 +1,5 @@
 // buildings
+import { maypoleSpots, isMidsummer } from "./seasonal.js";
 import * as THREE from "three";
 import { W, H, DISTRICTS, ZONE } from "./map.js";
 import { stationAt, TUNNEL, isWater, N, E, S, WEST, idx, isOpenDistrict, HAS, monthOf, useOf, bitsAt, linkOf } from "./world.js";
@@ -110,6 +111,7 @@ export function createCityscape(ctx) {
     // a lawn round a landmark in a park, so the trees don't hide it
     if ((z === ZONE.PARK || d.kind === "park") && [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => ctx.st.landmark[i + dy * W + dx] >= 0 && Math.abs(((i + dx) % W) - x) <= 1))) return out;
     if (z === ZONE.YARD) { trees(2 + Math.floor(r(1) * 2), 0.28); return out; }
+    if (isMidsummer(ctx.st) && maypoleSpots(ctx.st).has(i)) return out; // a lawn for the maypole and the dancing
     if (z === ZONE.PARK) { trees(1 + Math.floor(r(1) * 3), 0.36); return out; }
     if (z === ZONE.STREET) {
       // boulevards get street trees, but never on track

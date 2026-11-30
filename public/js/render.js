@@ -1,4 +1,5 @@
 // Lilla Spårvägen: the 3D toy diorama (three.js).
+import { createSeasonal } from "./seasonal.js";
 import { createWaterLife } from "./waterlife.js";
 import { createFurniture } from "./furniture.js";
 import * as THREE from "three";
@@ -240,11 +241,17 @@ export function createRenderer(canvas) {
     get festTiles() { return festTiles; }, get glowTex() { return glowTex; }, get isLot() { return isLot; },
     get lastTime() { return lastTime; }, get plainMat() { return plainMat; }, get scene() { return scene; },
     get st() { return st; }, get surface() { return surface; }, get windowMat() { return windowMat; },
-    get world() { return world; }, get afterBuildings() { return furnitureKit.build; }
+    get world() { return world; }, get afterBuildings() { return () => { furnitureKit.build(); seasonalKit.build(); }; }
   });
   // street furniture (bikes, benches, kiosks, signs): see furniture.js
   const furnitureKit = createFurniture({
     get st() { return st; }, get vcMat() { return vcMat; }, get world() { return world; }, get facadeAt() { return cityscapeKit.facadeAt; }, get roofSignsAt() { return cityscapeKit.roofSignsAt; }, get squares() { return cityscapeKit.squares; }, get glowTex() { return glowTex; }
+  });
+  // December lights and midsummer maypoles: see seasonal.js
+  const seasonalKit = createSeasonal({
+    get st() { return st; }, get world() { return world; }, get vcMat() { return vcMat; }, get glowTex() { return glowTex; },
+    get facadeAt() { return cityscapeKit.facadeAt; }, get squares() { return cityscapeKit.squares; },
+    get rebuildBuildings() { return buildBuildings; }
   });
   // the city at work: construction sites and bulldozers: see construction.js
   const worksKit = createConstruction({
@@ -556,6 +563,7 @@ export function createRenderer(canvas) {
     windowMat.uniforms.uLit.value = litShare(hour);
     lampGlowMat.opacity = glow;
     furnitureKit.setGlow(glow);
+    seasonalKit.setGlow(glow);
     stationGlowMat.opacity = glow * 0.9;
     headGlowMat.opacity = 0.15 + glow * 0.85;
     tailGlowMat.opacity = 0.12 + glow * 0.88;
@@ -672,7 +680,7 @@ export function createRenderer(canvas) {
       landmarksKit.wheel.children.forEach((c) => { if (c.userData.gondola) c.rotation.z = -landmarksKit.wheel.rotation.z; });
     }
     landmarksKit.updateSkyline(t); // trains and cars on the skyline's bridges
-    if (lastTime.hour != null) waterKit.update(t, dt, lastTime.hour, cityscapeKit.season);
+    if (lastTime.hour != null) { waterKit.update(t, dt, lastTime.hour, cityscapeKit.season); seasonalKit.update(t, lastTime.hour); }
     for (const g of gulls) {
       const u = g.userData, a = t * u.sp + u.ph;
       g.position.set(u.cx + Math.cos(a) * u.rad, u.h + Math.sin(t * 0.7 + u.ph) * 0.3, u.cz + Math.sin(a) * u.rad);
