@@ -146,15 +146,17 @@ function newCareer(city = null) {
   ]), 50);
 }
 
-/** Pick a challenge: what it asks, and the stars you've earned. */
+const CHAL_CITIES = [["stockholm", "Stockholm"], ["goteborg", "Göteborg"], ["malmo", "Malmö"]];
+/** Pick a challenge: what it asks, and the stars you've earned, city by city. */
 function challengesCard() {
   const sc = ctx.scores();
   const starRow = (n) => [0, 1, 2].map((k) => `<span class="${k < n ? "on" : ""}">★</span>`).join("");
   ctx.$("card").className = "card wide home";
   ctx.$("card").innerHTML = `<div class="homeHead"><h2>🎯 Challenges</h2><p class="muted">Short puzzles. You can pause any time to build: time only runs when you let it.</p></div>
-    <div class="chalGrid">${Modes.CHALLENGES.map((c) => `<div class="chal"><div class="chalHead"><span class="mtEmoji">${c.emoji}</span><b>${ctx.esc(c.title)}</b><span class="starRow">${starRow(sc.challenges?.[c.id] ?? 0)}</span></div>
+    <div class="chalList">${CHAL_CITIES.map(([city, name]) => `<h3 class="chalCity">${name}</h3>
+    <div class="chalGrid">${Modes.CHALLENGES.filter((c) => (c.city ?? "stockholm") === city).map((c) => `<div class="chal"><div class="chalHead"><span class="mtEmoji">${c.emoji}</span><b>${ctx.esc(c.title)}</b><span class="starRow">${starRow(sc.challenges?.[c.id] ?? 0)}</span></div>
       <p>${ctx.esc(c.text)}</p><ol class="starReq">${c.stars.map((s, k) => `<li>${"★".repeat(k + 1)} ${ctx.esc(s)}</li>`).join("")}</ol>
-      <button class="btn dark" data-c="${c.id}" type="button">Play</button></div>`).join("")}</div>
+      <button class="btn dark" data-c="${c.id}" type="button">Play</button></div>`).join("")}</div>`).join("")}</div>
     <div class="actions"><button class="btn ghost" data-back type="button">◂ Back</button></div>`;
   ctx.$("overlay").hidden = false;
   cardEscape = () => homeCard();

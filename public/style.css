@@ -598,7 +598,10 @@ body.in-cab .tools, body.in-cab .panel, body.in-cab .minimap, body.in-cab #label
 .mtEmoji { font-size: 26px; line-height: 1; }
 .mtSub { font-size: 12.5px; font-weight: 700; background: var(--solid); border-radius: 10px; padding: 6px 9px; }
 .mtBtns { display: flex; gap: 6px; margin-top: 4px; }
-.chalGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-height: 62vh; overflow: auto; }
+.chalGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.chalList { max-height: 62vh; overflow: auto; padding-right: 4px; }
+.chalCity { margin: 14px 2px 6px; font: 400 18px var(--font-display); color: var(--navy); }
+.chalCity:first-of-type { margin-top: 0; }
 .chal { background: var(--soft); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
 .chal p { margin: 0; font-size: 13px; color: var(--muted); font-weight: 600; flex: 1; }
 .chalHead { display: flex; align-items: center; gap: 6px; }

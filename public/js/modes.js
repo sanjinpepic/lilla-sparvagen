@@ -335,6 +335,79 @@ export const CHALLENGES = [
       return { value: b, label: `${(b * 100).toFixed(1)}% of trips cycled (need 7%)`, progress: Math.min(1, b / 0.105), stars: starsFor(b, [0.07, 0.09, 0.105]), ended: st.t >= this.ends, judgeAtEnd: true };
     },
   },
+  // ---------------------------------------------------------------- Göteborg
+  {
+    id: "gbg_rain", city: "goteborg", emoji: "🌧️", title: "A wet day in Göteborg", month: 9,
+    text: "It's raining in Göteborg (experts call this \"Thursday\"). Nobody cycles, everybody rides. Build in the old town and carry 600 people by tomorrow morning. Whoever doesn't fit under a stop's roof gives up sooner.",
+    stars: ["600 riders", "900 riders", "1 200 riders"],
+    money: 35000, ends: until(2),
+    setup(st) {
+      st.money = this.money;
+      const rain = EVENT_TYPES.find((t) => t.id === "rain");
+      st.happenings = [{ uid: 1, type: "rain", weather: "rain", title: rain.title, emoji: rain.emoji, district: null, start: 1, end: until(2), slow: rain.slow, demand: rain.demand, mult: 0, target: 0, reward: 0, served: 0, started: false, done: false, success: null }];
+    },
+    status(st) {
+      const v = st.delivered;
+      return { value: v, label: `${v} / 600 riders`, progress: Math.min(1, v / 600), stars: starsFor(v, [600, 900, 1200]), ended: st.t >= this.ends };
+    },
+  },
+  {
+    id: "gbg_ferry", city: "goteborg", emoji: "⛴️", title: "Over the älv", month: 5,
+    text: "Lindholmen's shipyards are across the Göta älv, and there's no bridge. Put a ferry pier on each bank (Transport ▸ Ferry) and carry 300 people across by Tuesday morning.",
+    stars: ["300 across", "450 across", "600 across"],
+    money: 20000, ends: until(2),
+    setup(st) { st.money = this.money; for (const d of ["L", "E"]) if (!st.open.includes(d)) st.open.push(d); },
+    status(st) {
+      const v = st.lines.filter((l) => l.ferry).reduce((a, l) => a + (l.alighted ?? 0), 0);
+      return { value: v, label: `${v} / 300 carried across`, progress: Math.min(1, v / 300), stars: starsFor(v, [300, 450, 600]), ended: st.t >= this.ends };
+    },
+  },
+  {
+    id: "gbg_wow", city: "goteborg", emoji: "🎸", title: "Way Out West", month: 7,
+    text: "The festival is on in Slottsskogen, out in Linné. Get the fans there by tram from the old town this afternoon and evening.",
+    stars: ["150 fans", "260 fans", "360 fans"],
+    money: 50000, ends: until(2, 3),
+    setup(st) {
+      st.money = this.money;
+      for (const d of ["M", "Z"]) if (!st.open.includes(d)) st.open.push(d);
+      const type = EVENT_TYPES.find((t) => t.id === "concert");
+      st.happenings = [{ uid: 1, type: "concert", title: type.title, emoji: type.emoji, district: "Z", start: timeAt(1, 15), end: timeAt(1, 23), mult: type.mult, target: 150, reward: 0, served: 0, started: false, done: false, success: null }];
+    },
+    status(st) {
+      const v = fansOf(st, "concert");
+      return { value: v, label: `${v} / 150 fans`, progress: Math.min(1, v / 150), stars: starsFor(v, [150, 260, 360]), ended: st.t >= this.ends };
+    },
+  },
+  // ---------------------------------------------------------------- Malmö
+  {
+    id: "mal_fest", city: "malmo", emoji: "🎪", title: "Malmöfestivalen", month: 7,
+    text: "A week of free concerts and food stalls round Gustav Adolfs torg, right in the old town. Bring the crowds in from Centrum and Davidshall.",
+    stars: ["350 fans", "550 fans", "750 fans"],
+    money: 40000, ends: until(2, 3),
+    setup(st) {
+      st.money = this.money;
+      const type = EVENT_TYPES.find((t) => t.id === "concert");
+      st.happenings = [{ uid: 1, type: "concert", title: type.title, emoji: type.emoji, district: "G", start: timeAt(1, 14), end: timeAt(1, 23), mult: type.mult, target: 350, reward: 0, served: 0, started: false, done: false, success: null }];
+    },
+    status(st) {
+      const v = fansOf(st, "concert");
+      return { value: v, label: `${v} / 350 fans`, progress: Math.min(1, v / 350), stars: starsFor(v, [350, 550, 750]), ended: st.t >= this.ends };
+    },
+  },
+  {
+    id: "mal_torso", city: "malmo", emoji: "🏙️", title: "Out to Turning Torso",
+    text: "Västra hamnen is the new Malmö: shipyards turned homes, with Turning Torso on top. Connect it to Centrum within three days, by tram or bus. The less you spend, the more stars.",
+    stars: ["Get there", "20 000 kr left", "30 000 kr left"],
+    money: 40000, ends: until(4),
+    setup(st) { st.money = this.money; if (!st.open.includes("V")) st.open.push("V"); },
+    status(st) {
+      const ok = lineTouching(st, ["C", "V"]);
+      if (ok && st.reachedAt == null) { st.reachedAt = st.t; st.moneyAtGoal = st.money; }
+      const left = st.moneyAtGoal ?? st.money;
+      const stars = st.reachedAt != null ? 1 + starsFor(left, [20000, 30000]) : 0;
+      return { value: left, label: st.reachedAt != null ? `Connected! ${Math.round(left).toLocaleString("sv-SE")} kr left` : "Nothing runs to Västra hamnen yet", progress: st.reachedAt != null ? 1 : 0, stars, ended: st.t >= this.ends || st.reachedAt != null, winNow: st.reachedAt != null };
+    },
+  },
 ];
 export const challengeById = (id) => CHALLENGES.find((c) => c.id === id);
 
@@ -380,8 +453,9 @@ export const weekScore = (report) => Math.round(report.riders * report.happy * r
 
 // ---------------------------------------------------------------- starting a game in any mode
 export function startMode(mode, opts = {}) {
-  // challenges and the city of the day are set in Stockholm; careers and free builds anywhere
-  useCity(mode === "challenge" || mode === "week" ? "stockholm" : opts.city ?? "stockholm");
+  // a challenge is set in its own city (Stockholm unless it says), the city of the day in Stockholm;
+  // careers and free builds anywhere
+  useCity(mode === "challenge" ? challengeById(opts.id)?.city ?? "stockholm" : mode === "week" ? "stockholm" : opts.city ?? "stockholm");
   if (mode === "challenge") {
     const c = challengeById(opts.id);
     const st = newGame(7);

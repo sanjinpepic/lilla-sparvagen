@@ -16,7 +16,7 @@ import {
 import { moreVehicles, TRUST_BROKEN, problemReport as problemsOf } from "../public/js/world.js";
 import { placePier, canPlacePier } from "../public/js/world.js";
 import { setLineHours, lineResting, timeOf as clockOf } from "../public/js/world.js";
-import { weatherOf, RAIN_BIKES, RAIN_PATIENCE, roofFits } from "../public/js/world.js";
+import { weatherOf, RAIN_BIKES, RAIN_PATIENCE, roofFits, useCity } from "../public/js/world.js";
 import { setJunction, planJunction, setSign, isStreetJunction, trafficLevels as levelsOf, congestionAt as jamAt, updateTraffic as recountTraffic } from "../public/js/world.js";
 
 const run = (st: any, seconds: number) => { for (let i = 0; i < seconds * 20; i++) step(st, 0.05); };
@@ -758,8 +758,37 @@ describe("ways to play", () => {
       const s = challengeStatus(st);
       expect(s.state).toBe("playing");
       expect(c.stars.length).toBe(3);
+      expect(st.city ?? "stockholm").toBe(c.city ?? "stockholm");
       run(st, 2);
     }
+    useCity("stockholm");
+  });
+
+  test("Göteborg and Malmö challenges: a ferry over the älv, a line out to Turning Torso", () => {
+    const st: any = startMode("challenge", { id: "gbg_ferry" });
+    expect(st.city).toBe("goteborg");
+    const a = placePier(st, 45, 23), b = placePier(st, 38, 19); // Nordstaden and Lindholmen, across the river
+    expect(a.ok && b.ok).toBe(true);
+    const l = createLine(st, [a.station.id, b.station.id]).line;
+    expect(l.ferry).toBeTruthy();
+    for (let k = 0; k < 2; k++) expect(buyVehicle(st, l.id, "ferry_steam").ok).toBe(true);
+    while (st.t < DAY) step(st, 0.05);
+    const r = challengeStatus(st);
+    expect(l.alighted).toBeGreaterThan(300);
+    expect(r.state).toBe("won");
+    const m: any = startMode("challenge", { id: "mal_torso" });
+    expect(m.city).toBe("malmo");
+    const c = (d: string) => [Math.round(DISTRICT_CENTERS[d].x), Math.round(DISTRICT_CENTERS[d].y)];
+    const path = lPath(...c("C"), ...c("V"));
+    expect(buildTrack(m, path).ok).toBe(true);
+    const s1 = placeStation(m, ...c("C")).station, s2 = placeStation(m, ...c("V")).station;
+    const t = createLine(m, [s1.id, s2.id]).line;
+    buyVehicle(m, t.id);
+    step(m, 0.05);
+    const q = challengeStatus(m);
+    expect(q.state).toBe("won");
+    expect(q.stars).toBeGreaterThanOrEqual(1);
+    useCity("stockholm");
   });
 
   test("a decent line wins Morning rush; leaving Slussen alone loses it", () => {

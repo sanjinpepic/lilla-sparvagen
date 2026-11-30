@@ -858,6 +858,7 @@ function arrive(st, v, line, sid) {
     }
     return true;
   });
+  line.alighted = (line.alighted ?? 0) + n + changing; // everyone this line carried to a stop
   if (n) {
     st.money += paid;
     st.earned += paid;
@@ -1252,7 +1253,7 @@ export const EVENT_TYPES = []; // the current city's events, plus snow (see useC
 const SNOW = { id: "snow", weather: "snow", months: [11, 0, 1, 2], title: "Snowstorm", emoji: "❄️", district: null, startH: 3, hours: 18, slow: 0.72, demand: 1.2, target: 0, reward: 0, weight: 0.5 };
 // rain: wet rails slow things a little, people leave the bike at home and take the tram, and
 // whoever doesn't fit under the stop's roof gives up sooner (see roofFits and RAIN_PATIENCE)
-const RAIN = { id: "rain", weather: "rain", months: [3, 4, 5, 6, 7, 8, 9, 10], title: "Rainy day", emoji: "🌧️", district: null, startH: 6, hours: 14, slow: 0.94, demand: 1.1, target: 0, reward: 0, weight: 0.55 };
+const RAIN = { id: "rain", weather: "rain", months: [3, 4, 5, 6, 7, 8, 9, 10], title: "Rainy day", emoji: "🌧️", district: null, startH: 6, hours: 14, slow: 0.94, demand: 1.1, target: 0, reward: 0, weight: 0.3, gapDays: 4 };
 export const RAIN_BIKES = 0.35; // share of the usual cyclists still cycling in the rain
 export const RAIN_WALK = 0.7; // and of the people who'd usually walk
 export const RAIN_PATIENCE = 0.8; // how long people put up with standing out in the rain
@@ -1277,7 +1278,9 @@ export function scheduleHappening(st, force = null) {
   if (!force && (upcoming.length >= 2 || r() > 0.6)) return null;
   const served = new Set(st.stations.map((s) => s.d));
   const month = monthOf(st);
-  const options = force ? EVENT_TYPES.filter((e) => e.id === force) : EVENT_TYPES.filter((e) => (!e.district || served.has(e.district)) && (!e.months || e.months.includes(month)));
+  // weather keeps a few days between spells (gapDays), so a city with few events isn't rained on daily
+  const recent = (e) => e.gapDays && st.happenings.some((h) => h.type === e.id && Math.abs(h.start - st.t) < e.gapDays * DAY);
+  const options = force ? EVENT_TYPES.filter((e) => e.id === force) : EVENT_TYPES.filter((e) => (!e.district || served.has(e.district)) && (!e.months || e.months.includes(month)) && !recent(e));
   if (!options.length) return null;
   const type = pickWeighted(r, options, (e) => e.weight);
   const now = timeOf(st);
@@ -1916,7 +1919,16 @@ export const ERA_OF = {
   ferry_steam: 1, ferry_waxholm: 2, ferry_alvsnabben: 4, gbg_m25: 2, sthlm_lidingo: 2,
 };
 export const eraOf = (st) => ERAS[(st.era ?? 4) - 1] ?? ERAS[3];
-const eraDemand = (st) => (st.mode === "career" ? eraOf(st).demand : 1);
+// A new era's extra riders don't all turn up the morning it starts: demand climbs to the new level
+// over ERA_RAMP, so a network that just earned the era has time to grow into it.
+export const ERA_RAMP = WEEK;
+function eraDemand(st) {
+  if (st.mode !== "career") return 1;
+  const now = eraOf(st).demand, before = ERAS[(st.era ?? 1) - 2]?.demand;
+  if (before == null || st.eraAt == null) return now;
+  const k = Math.min(1, Math.max(0, (st.t - st.eraAt) / ERA_RAMP));
+  return before + (now - before) * k;
+}
 
 /** Why this vehicle can't be bought yet (or null if it can). */
 export function vehicleLock(st, type) {

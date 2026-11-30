@@ -1,11 +1,16 @@
 // A bot that plays Grow Stockholm the way a sensible player might, to check pacing and balance.
-// Run: bun test/playtest.ts [weeks]   (not part of `bun test`)
+// Run: bun test/playtest.ts [weeks] [city]   (not part of `bun test`)
 import { startMode } from "../public/js/modes.js";
 import * as G from "../public/js/world.js";
 import { DISTRICTS } from "../public/js/map.js";
 
 const WEEKS = Number(process.argv[2] ?? 8);
-const st: any = startMode("career", { seed: 11 });
+const CITY_ID = process.argv[3] ?? "stockholm"; // stockholm, goteborg or malmo
+const st: any = startMode("career", { seed: 11, city: CITY_ID });
+if (process.argv.includes("norain")) { const k = G.EVENT_TYPES.findIndex((e: any) => e.id === "rain"); if (k >= 0) G.EVENT_TYPES.splice(k, 1); }
+const weatherLog: string[] = [];
+const DIAG = process.argv.includes("diag");
+let nextDiag = 0;
 const log = (...a: any[]) => console.log(...a);
 const HOUR = G.GAME_HOUR;
 
@@ -29,13 +34,36 @@ function placeAlong(tiles: number[][], every = 7) {
   return [...new Set(ids)];
 }
 
-// ---------------------------------------------------------------- opening: Hornsgatan line + depot
-G.buildTrack(st, G.lPath(24, 44, 66, 44));
-const first = placeAlong(G.lPath(24, 44, 66, 44), 7);
+// ---------------------------------------------------------------- opening: a long street line + depot
+// In Stockholm, Hornsgatan; elsewhere the longest straight street through the open districts.
+function longestStreet(): [number, number, number, number] {
+  let best: [number, number, number, number] = [0, 0, 0, 0], bestLen = 0;
+  const ok = (x: number, y: number) => st.zone[G.idx(x, y)] === 1 && st.open.includes(st.grid[G.idx(x, y)]);
+  for (let y = 1; y < 59; y++) for (let x = 0, run = 0; x <= 96; x++) {
+    if (x < 96 && ok(x, y)) { run++; continue; }
+    if (run > bestLen) { bestLen = run; best = [x - run, y, x - 1, y]; }
+    run = 0;
+  }
+  for (let x = 1; x < 95; x++) for (let y = 0, run = 0; y <= 60; y++) {
+    if (y < 60 && ok(x, y)) { run++; continue; }
+    if (run > bestLen) { bestLen = run; best = [x, y - run, x, y - 1]; }
+    run = 0;
+  }
+  return best;
+}
+const [ax, ay, bx, by] = CITY_ID === "stockholm" ? [24, 44, 66, 44] : longestStreet();
+G.buildTrack(st, G.lPath(ax, ay, bx, by));
+const first = placeAlong(G.lPath(ax, ay, bx, by), 7);
 const l1 = G.createLine(st, first).line;
 for (let k = 0; k < 7; k++) G.buyVehicle(st, l1.id, bestTram());
-G.buildTrack(st, G.lPath(24, 44, 22, 44));
-G.placeDepot(st, 22, 44);
+{
+  // a depot on a short siding off one end
+  const hz = ay === by;
+  for (const [sx, sy, dx, dy] of [[ax, ay, hz ? -1 : 0, hz ? 0 : -1], [bx, by, hz ? 1 : 0, hz ? 0 : 1]]) {
+    if (G.buildTrack(st, G.lPath(sx, sy, sx + dx * 2, sy + dy * 2)).ok && G.placeDepot(st, sx + dx * 2, sy + dy * 2).ok) break;
+  }
+}
+log(`${CITY_ID}: opening line ${ax},${ay} to ${bx},${by}`);
 log(`opening: ${first.length} stations, ${st.vehicles.length} trams, money left ${Math.round(st.money)}`);
 
 // ---------------------------------------------------------------- the bot's habits
@@ -140,6 +168,28 @@ while (week < WEEKS) {
   while (st.t < end) {
     G.step(st, 0.05);
     if (st.t >= nextHabit) { nextHabit = st.t + HOUR * 3; tend(); fixes(); expand(); streets(); }
+    if (DIAG && st.t >= nextDiag) {
+      nextDiag = st.t + HOUR * 6;
+      const c = G.timeOf(st);
+      const moving = st.vehicles.filter((v: any) => !v.depot && (v.speed ?? 0) > 0.05).length;
+      const stopped = st.vehicles.filter((v: any) => !v.depot && (v.speed ?? 0) <= 0.05);
+      const atStop = stopped.filter((v: any) => v.dwell > 0 || v.state === "boarding").length;
+      const top = st.stations.filter(G.isHead).sort((a: any, b: any) => b.waiting.length - a.waiting.length).slice(0, 3).map((q: any) => `${q.name}:${q.waiting.length}`).join(" ");
+      if (process.argv.includes("why")) {
+        const why: Record<string, number> = {};
+        const cong: number[] = [];
+        for (const v of stopped) {
+          const l = G.lineById(st, v.line);
+          const k = v.dwell > 0 ? "dwell" : v.broken > 0 ? "broken" : v.stalled ? "stalled" : v.resting ? "resting" : v.waitJ != null ? "junction" : v.queued ? "queued" : "other";
+          why[k] = (why[k] ?? 0) + 1;
+          if (k === "other" || k === "queued") { const p = G.vehiclePosition(st, v); const i = G.idx(Math.round(p.x), Math.round(p.y)); cong.push(+G.congestionAt(st, i).toFixed(2)); }
+        }
+        const jw = stopped.filter((v: any) => v.waitJ != null).map((v: any) => `#${v.id}/L${G.lineById(st, v.line)?.number}@${v.waitJ % 96},${Math.floor(v.waitJ / 96)} ${Math.round(st.t - (v.waitSince ?? st.t))}s`);
+        log(`      junction waits: ${jw.join("  ")}`);
+        log(`      why ${JSON.stringify(why)} congestion at the stuck ones: ${cong.join(" ")}`);
+      }
+      log(`    d${c.day} ${String(Math.floor(c.hour)).padStart(2)}h money ${Math.round(st.money)} moving ${moving} stopped ${stopped.length} (dwell ${atStop}) depot ${st.vehicles.filter((v: any) => v.depot).length} | ${top} | weather ${st.weather ?? "-"}`);
+    }
     for (const e of st.events) {
       if (e.type === "request-done") seen.requestsDone++;
       if (e.type === "request-failed") seen.requestsFailed++;
@@ -147,6 +197,7 @@ while (week < WEEKS) {
       if (e.type === "district-open") log(`  week ${week + 1}: ${e.name} opened`);
       if (e.type === "history") { seen.history.push(`${e.id} w${week + 1}`); if (e.id === "tramVote") G.decideTramVote(st, true); }
       if (e.type === "resident") seen.switched++;
+      if (e.type === "event-start" && G.weatherOf(e.event)) weatherLog.push(`${G.weatherOf(e.event)} w${week + 1}`);
     }
     st.events.length = 0;
   }
@@ -155,5 +206,6 @@ while (week < WEEKS) {
   st.lostWhy = {};
   week++;
 }
+log(`weather: ${weatherLog.join(", ") || "none"}`);
 log(`history: ${seen.history.join(", ") || "none"} · residents switched ${seen.switched}`);
 log(`eras: ${seen.eras.join("; ") || "still 1904"} · requests done ${seen.requestsDone}, missed ${seen.requestsFailed} · goals ${st.goals.filter((g: any) => g.done).map((g: any) => g.id).join(",")} · ${((Date.now() - t0) / 1000).toFixed(0)}s`);
