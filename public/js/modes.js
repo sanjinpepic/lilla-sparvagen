@@ -130,8 +130,8 @@ export const CHALLENGES = [
   },
   {
     id: "kista", emoji: "🚆", title: "Kista on a budget",
-    text: "Run a train from Gamla stan to Kista within three days. The less you spend, the more stars.",
-    stars: ["Get there", "22 000 kr left", "32 000 kr left"],
+    text: "Run a train or the metro from Gamla stan to Kista within three days. They need railway: off the street, in a tunnel or up on a viaduct, crossing streets at level crossings. The less you spend, the more stars.",
+    stars: ["Get there", "18 000 kr left", "25 000 kr left"],
     money: 60000, ends: until(4),
     setup(st) {
       st.money = this.money;
