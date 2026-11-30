@@ -1,6 +1,6 @@
 // panels
 import * as G from "./world.js";
-import { icon } from "./icons.js";
+import { icon, pic } from "./icons.js";
 import { DISTRICTS } from "./map.js";
 import * as Modes from "./modes.js";
 import { MODEL } from "./fleet.js";
@@ -41,7 +41,9 @@ function eraHtml() {
   const e = G.eraOf(ctx.st);
   const n = G.nextEra(ctx.st);
   return `<div class="growCard"><div class="chartTitle">${icon("calendar", 16)} ${e.year} · ${ctx.esc(e.title)} <span>era ${e.n} of 4</span></div>
-    ${n ? `<div class="evBar"><i style="width:${n.progress * 100}%"></i><span>${n.era.year}: ${ctx.esc(n.era.title)} · ${Math.min(n.open, n.era.need.open)}/${n.era.need.open} districts, ${Math.min(n.riders, n.era.need.riders).toLocaleString("sv-SE")}/${n.era.need.riders.toLocaleString("sv-SE")} riders</span></div>` : '<p class="tip-note">Modern times: every vehicle is yours to buy.</p>'}</div>`;
+    ${n ? `<div class="barLabel"><span>Next: <b>${n.era.year} · ${ctx.esc(n.era.title)}</b></span></div>
+      <span class="meter wide"><i style="width:${Math.round(n.progress * 100)}%"></i></span>
+      <div class="barLabel small"><span>${Math.min(n.open, n.era.need.open)} / ${n.era.need.open} districts</span><span>${Math.min(n.riders, n.era.need.riders).toLocaleString("sv-SE")} / ${n.era.need.riders.toLocaleString("sv-SE")} riders</span></div>` : '<p class="tip-note">Modern times: every vehicle is yours to buy.</p>'}</div>`;
 }
 
 function requestsHtml() {
@@ -52,10 +54,11 @@ function requestsHtml() {
   const rows = open.map((q) => {
     const left = q.deadline - ctx.st.t;
     const pr = G.requestProgress(ctx.st, q);
-    return `<div class="reqRow"><span class="evEmoji">${q.emoji}</span><div><b>${ctx.esc(q.title)}</b><small>${hoursText(left)} left · +${ctx.kr(q.reward)}</small>${pr ? `<div class="evBar req"><i style="width:${Math.round(pr.frac * 100)}%"></i><span>${ctx.esc(pr.text)}</span></div>` : ""}</div><button class="btn ghost" data-act="focusReq" data-req="${q.id}" title="Show on the map" aria-label="Show on the map">${icon("search", 16)}</button></div>`;
+    return `<div class="reqRow"><span class="evEmoji">${pic(q.emoji, 18)}</span><div><b>${ctx.esc(q.title)}</b><small>${hoursText(left)} left · +${ctx.kr(q.reward)}</small>${pr ? `<div class="evBar req"><i style="width:${Math.round(pr.frac * 100)}%"></i><span>${ctx.esc(pr.text)}</span></div>` : ""}</div><button class="btn ghost" data-act="focusReq" data-req="${q.id}" title="Show on the map" aria-label="Show on the map">${icon("search", 16)}</button></div>`;
   }).join("") + recent.map((q) => `<div class="reqRow past"><span class="evEmoji ${q.state}">${q.state === "done" ? icon("check", 18) : icon("close", 18)}</span><div><b>${ctx.esc(q.title)}</b><small>${q.state === "done" ? `+${ctx.kr(q.reward)}` : "missed"}</small></div></div>`).join("");
   return `<div class="growCard"><div class="chartTitle">${icon("bank", 16)} The council <span>trust ${Math.round(trust)}%</span></div>
-    <div class="evBar trust"><i style="width:${trust}%"></i><span>Weekly grant ×${(0.5 + trust / 100).toFixed(2)}</span></div>
+    <span class="meter wide trust"><i style="width:${trust}%"></i></span>
+    <div class="barLabel small"><span>Weekly grant ×${(0.5 + trust / 100).toFixed(2)}</span><span>${trust >= 60 ? "they like you" : trust >= 40 ? "they're watching" : "they're grumbling"}</span></div>
     ${rows || '<p class="tip-note">No requests right now. Once you have a line running, the council will start asking for things.</p>'}</div>`;
 }
 
@@ -65,7 +68,8 @@ function growthHtml() {
   const rows = g.next.slice(0, 4).map((n) => {
     const f = Math.min(1, n.have / G.OPEN_AT);
     return `<div class="growRow"><div class="growHead"><b>${ctx.esc(DISTRICTS[n.d].name)}</b><span>cover ${Math.round(G.OPEN_AT * 100)}% of ${ctx.esc(DISTRICTS[n.via].name)}</span></div>
-      <div class="evBar"><i style="width:${f * 100}%"></i><span>${Math.round(n.have * 100)}% / ${Math.round(G.OPEN_AT * 100)}%</span></div></div>`;
+      <span class="meter wide${f >= 1 ? " good" : ""}"><i style="width:${f * 100}%"></i></span>
+      <div class="barLabel small"><span>${f >= 1 ? `${icon("check", 12)} ` : ""}${Math.round(n.have * 100)}% covered</span><span>needs ${Math.round(G.OPEN_AT * 100)}%</span></div></div>`;
   }).join("");
   return `<div class="growCard"><div class="chartTitle">Your ${ctx.esc(G.CITY.name)} <span>${g.open} of ${g.total} districts</span></div>
     ${rows || '<p class="tip-note">The whole city is on the map. Lagom!</p>'}
@@ -75,7 +79,7 @@ function growthHtml() {
 function goalsHtml() {
   if (ctx.st.mode === "challenge") {
     const s = Modes.challengeStatus(ctx.st);
-    return `<div class="growCard"><div class="chartTitle">${s.challenge.emoji} ${ctx.esc(s.challenge.title)} <span>challenge</span></div><p class="tip-note">${ctx.esc(s.challenge.text)}</p>
+    return `<div class="growCard"><div class="chartTitle">${pic(s.challenge.emoji, 16)} ${ctx.esc(s.challenge.title)} <span>challenge</span></div><p class="tip-note">${ctx.esc(s.challenge.text)}</p>
       <ol class="starReq big">${s.challenge.stars.map((t, k) => `<li class="${k < s.stars ? "got" : ""}">${"★".repeat(k + 1)} ${ctx.esc(t)}</li>`).join("")}</ol>
       <div class="evBar"><i style="width:${s.progress * 100}%"></i><span>${ctx.esc(s.label)}</span></div></div>`;
   }
@@ -237,7 +241,7 @@ function infoHtml() {
       <span>People nearby</span><b>${s.res}</b>
       <span>Jobs and sights nearby</span><b>${s.jobs}</b>
       <span>Passengers dropped off</span><b>${s.served}</b>
-      ${s.grown?.storeys ? `<span>Grown round it</span><b>+${s.grown.homes} homes · +${s.grown.jobs} jobs<small class="muted"> (${s.grown.storeys} new storeys${s.grown.shops ? `, ${s.grown.shops} new shop${s.grown.shops > 1 ? "s" : ""}` : ""})</small></b>` : `<span>Grown round it</span><b class="muted">Nothing yet: busy stations grow the town round them</b>`}
+      ${s.grown?.storeys ? `<span>Grown round it</span><b>+${s.grown.homes} homes · +${s.grown.jobs} jobs<small class="muted"> (${s.grown.storeys} new storeys${s.grown.shops ? `, ${s.grown.shops} new shop${s.grown.shops > 1 ? "s" : ""}` : ""})</small></b>` : `<span>Grown round it</span><b class="muted" title="Busy stations grow the town round them">Nothing yet</b>`}
     </div>
     ${next ? `<div class="upgrade"><b>Upgrade to ${next.name}</b><ul>${next.perks.map((p) => `<li>${ctx.esc(p)}</li>`).join("")}</ul>
       <button class="btn dark" data-act="upgrade" data-station="${s.id}" ${ctx.st.money < next.cost ? "disabled" : ""}>Upgrade · ${ctx.kr(next.cost)}</button></div>`
@@ -265,19 +269,23 @@ function statsHtml() {
   const sum = (arr, k) => arr.reduce((a, h) => a + h[k], 0);
   const running = ctx.st.vehicles.reduce((a, v) => a + G.VEHICLES[v.type].run, 0) * ctx.GAME_HOUR;
   const lastHour = hours.length > 1 ? hours[hours.length - 2] : null;
-  return `<div class="kv">
-      <span>Riders today</span><b>${sum(today, "riders").toLocaleString("sv-SE")}</b>
-      <span>Fares today</span><b>${ctx.kr(sum(today, "earned"))}</b>
-      <span>Fares last hour</span><b>${lastHour ? ctx.kr(lastHour.earned) : "—"}</b>
-      <span>Running costs</span><b>${ctx.kr(running)}/hour</b>
-      <span>Changes between lines</span><b>${(ctx.st.transfers ?? 0).toLocaleString("sv-SE")}</b>
-      <span>Gave up waiting</span><b>${ctx.st.gaveUp.toLocaleString("sv-SE")}</b>
-      <span>Network</span><b>${ctx.st.lines.length} lines · ${ctx.st.vehicles.length} vehicles · ${new Set(ctx.st.stations.map((s) => s.group ?? s.id)).size} stations</b>
+  const tile = (k, v, cls = "") => `<div><small>${k}</small><b class="${cls}">${v}</b></div>`;
+  // hour marks under the charts: the first bar, the middle one and now
+  const hh = (h) => `${String(h.hour).padStart(2, "0")}:00`;
+  const axis = hours.length > 2 ? `<div class="barAxis"><span>${hh(hours[0])}</span><span>${hh(hours[Math.floor(hours.length / 2)])}</span><span>now</span></div>` : "";
+  return `<div class="statTiles">
+      ${tile("Riders today", sum(today, "riders").toLocaleString("sv-SE"))}
+      ${tile("Fares today", ctx.kr(sum(today, "earned")))}
+      ${tile("Fares last hour", lastHour ? ctx.kr(lastHour.earned) : "–")}
+      ${tile("Running costs", `${ctx.kr(running)}/h`, "bad")}
+      ${tile("Changes of line", (ctx.st.transfers ?? 0).toLocaleString("sv-SE"))}
+      ${tile("Gave up waiting", ctx.st.gaveUp.toLocaleString("sv-SE"), ctx.st.gaveUp ? "bad" : "")}
     </div>
+    <p class="statNet">${ctx.st.lines.length} lines · ${ctx.st.vehicles.length} vehicles · ${new Set(ctx.st.stations.map((s) => s.group ?? s.id)).size} stations</p>
     <div class="chartTitle">Riders per hour <span>last 24 h</span></div>
-    <div class="bars">${hours.map((h) => bar(h, h.riders, maxR)).join("") || '<span class="lineStops">Run a line for a while to see the pattern.</span>'}</div>
+    <div class="bars">${hours.map((h) => bar(h, h.riders, maxR)).join("") || '<span class="lineStops">Run a line for a while to see the pattern.</span>'}</div>${axis}
     <div class="chartTitle">Fares per hour <span>last 24 h</span></div>
-    <div class="bars">${hours.map((h) => bar(h, h.earned, maxE)).join("")}</div>
+    <div class="bars">${hours.map((h) => bar(h, h.earned, maxE)).join("")}</div>${axis}
     <div class="tip-note">Weekdays peak around 08:00 and 17:00. Weekends are calmer mornings and busy afternoons to the parks, the old town and the sights. Running costs keep ticking at night, so don't over-buy.</div>`;
 }
 
@@ -321,7 +329,7 @@ function eventCard(e) {
       ${!e.done && !servedDistrict(e.district) ? `<div class="broken">${icon("alert", 15)} No running line reaches ${ctx.esc(dname)} yet</div>` : ""}`;
   }
   return `<div class="evCard${going ? " live" : ""}${e.done ? " past" : ""}">
-    <div class="evHead"><span class="evEmoji">${e.emoji}</span><strong>${ctx.esc(e.title)}</strong>${type?.venue && !e.done ? `<button class="btn ghost" data-act="focusEvent" data-event="${e.uid}" title="Show on the map" aria-label="Show on the map">${icon("search", 16)}</button>` : ""}</div>
+    <div class="evHead"><span class="evEmoji">${pic(e.emoji, 18)}</span><strong>${ctx.esc(e.title)}</strong>${type?.venue && !e.done ? `<button class="btn ghost" data-act="focusEvent" data-event="${e.uid}" title="Show on the map" aria-label="Show on the map">${icon("search", 16)}</button>` : ""}</div>
     <div class="evWhen">${status}</div>${e.done ? "" : body}</div>`;
 }
 
@@ -522,7 +530,7 @@ function syncEventMarkers() {
     el.style.top = p.y + "px";
     const going = e.started && ctx.st.t < e.end;
     const text = going ? `${e.served}/${e.target}` : e.started ? "going home" : `in ${hoursText(e.start - ctx.st.t)}`;
-    const html = `<span class="em">${e.emoji}</span><span>${text}</span>`;
+    const html = `<span class="em">${pic(e.emoji, 16)}</span><span>${text}</span>`;
     el.classList.toggle("live", going);
     if (el._html !== html) { el.innerHTML = html; el._html = html; }
   }
@@ -543,7 +551,7 @@ function syncEventMarkers() {
     el.style.display = "";
     el.style.left = p.x + "px";
     el.style.top = p.y + "px";
-    const html = `<span class="em">${q.emoji}</span><span>${hoursText(q.deadline - ctx.st.t)}</span>`;
+    const html = `<span class="em">${pic(q.emoji, 16)}</span><span>${hoursText(q.deadline - ctx.st.t)}</span>`;
     if (el._html !== html) { el.innerHTML = html; el._html = html; }
   }
   for (const [uid, el] of eventMarks) if (!keep.has(uid)) { el.remove(); eventMarks.delete(uid); }

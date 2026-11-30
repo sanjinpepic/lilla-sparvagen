@@ -2,16 +2,24 @@
 import { unlock, play } from "./audio.js";
 import * as G from "./world.js";
 import * as Modes from "./modes.js";
-import { icon } from "./icons.js";
+import { icon, pic } from "./icons.js";
 import { DISTRICTS } from "./map.js";
 
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
 export function createCards(ctx) {
 // ---------------------------------------------------------------- cards
 let cardEscape = null;
+/**
+ * A card with a row of actions. Actions may carry an icon name, and a group: grouped ones go in
+ * labelled grids of equal buttons under the ungrouped ones (the pause menu).
+ */
 function showCard(html, actions, onEscape = null) {
   ctx.$("card").className = "card";
-  ctx.$("card").innerHTML = html + `<div class="actions">${actions.map((a, i) => `<button class="btn ${a.cls ?? ""}" data-i="${i}" type="button">${ctx.esc(a.label)}</button>`).join("")}</div>`;
+  const btn = (a, i) => `<button class="btn ${a.cls ?? ""}" data-i="${i}" type="button">${a.icon ? icon(a.icon, 18) : ""}<span>${ctx.esc(a.label)}</span></button>`;
+  const indexed = actions.map((a, i) => [a, i]);
+  const groups = [...new Set(actions.filter((a) => a.group).map((a) => a.group))];
+  ctx.$("card").innerHTML = html + `<div class="actions">${indexed.filter(([a]) => !a.group).map(([a, i]) => btn(a, i)).join("")}</div>`
+    + groups.map((g) => `<div class="menuGroup"><h4>${ctx.esc(g)}</h4><div class="menuGrid">${indexed.filter(([a]) => a.group === g).map(([a, i]) => btn(a, i)).join("")}</div></div>`).join("");
   ctx.$("overlay").hidden = false;
   cardEscape = onEscape;
   ctx.$("card").querySelectorAll(".btn[data-i]").forEach((b) => b.addEventListener("click", () => { unlock(); play("click"); const a = actions[Number(b.dataset.i)]; if (!a.keep) ctx.$("overlay").hidden = true; a.do(); }));
@@ -81,7 +89,7 @@ function homeCard() {
     <div class="modeGrid">
       ${tile("career", `<div class="slots">${[1, 2, 3].map((n) => { const c = n === ctx.slot ? career : ctx.peekSlot(n); return `<div class="slot${n === ctx.slot ? " cur" : ""}"><b>Slot ${n}</b><span>${c ? `${ctx.esc(G.CITIES[c.city ?? "stockholm"]?.name ?? "")} · ${G.eraOf(c).year} · ${ctx.kr(c.money)}` : "Empty"}</span>${c ? btn(`slot-play-${n}`, "Play", n === ctx.slot ? "dark" : "") + btn(`slot-over-${n}`, "New", "ghost") : btn(`slot-new-${n}`, "New", "ghost")}</div>`; }).join("")}</div>`, "")}
       ${tile("challenge", `<span class="withIcon">${icon("star", 15)} ${stars} of ${Modes.CHALLENGES.length * 3} stars</span>`, btn("challenges", "Choose a challenge", "dark"))}
-      ${tile("week", `Today: start in ${plan.start.map((d) => DISTRICTS[d].name).join(", ")} with ${ctx.kr(plan.money)}${plan.event ? `, ${G.EVENT_TYPES.find((t) => t.id === plan.event).emoji} on day ${plan.eventDay}` : ""}${plan.snow ? `, ❄️ on day ${plan.snowDay}` : ""}${best ? ` · your best: <b>${best.toLocaleString("sv-SE")}</b>` : ""}`, (weekRun?.daily === today ? btn("week-continue", "Continue", "dark") : "") + btn("week-new", weekRun?.daily === today ? "Restart" : "Play today's city", weekRun?.daily === today ? "ghost" : "dark"))}
+      ${tile("week", `Today: start in ${plan.start.map((d) => DISTRICTS[d].name).join(", ")} with ${ctx.kr(plan.money)}${plan.event ? `, ${G.EVENT_TYPES.find((t) => t.id === plan.event).title} on day ${plan.eventDay}` : ""}${plan.snow ? `, ❄️ on day ${plan.snowDay}` : ""}${best ? ` · your best: <b>${best.toLocaleString("sv-SE")}</b>` : ""}`, (weekRun?.daily === today ? btn("week-continue", "Continue", "dark") : "") + btn("week-new", weekRun?.daily === today ? "Restart" : "Play today's city", weekRun?.daily === today ? "ghost" : "dark"))}
       ${tile("free", "", (free ? btn("free-continue", "Continue", "dark") : "") + btn("free-new", free ? "New" : "Build", free ? "ghost" : "dark"))}
     </div>
     <div class="homeFoot">${btn("news", "What's new", "ghost")}${btn("import", "Load a city from a file", "ghost")}${btn("achievements", `${icon("trophy", 16)} Achievements ${ctx.ACHIEVEMENTS.filter((a) => ctx.achieved()[a.id]).length} / ${ctx.ACHIEVEMENTS.length}`, "ghost")}</div>`;
@@ -153,9 +161,9 @@ function challengesCard() {
   const sc = ctx.scores();
   const starRow = (n) => [0, 1, 2].map((k) => `<span class="${k < n ? "on" : ""}">★</span>`).join("");
   ctx.$("card").className = "card wide home";
-  ctx.$("card").innerHTML = `<div class="homeHead"><h2>${icon("target", 24)} Challenges</h2><p class="muted">Short puzzles. You can pause any time to build: time only runs when you let it.</p></div>
+  ctx.$("card").innerHTML = `<div class="homeHead"><h2 class="withIcon">${icon("target", 24)} Challenges</h2><p class="muted">Short puzzles. You can pause any time to build: time only runs when you let it.</p></div>
     <div class="chalList">${CHAL_CITIES.map(([city, name]) => `<h3 class="chalCity">${name}</h3>
-    <div class="chalGrid">${Modes.CHALLENGES.filter((c) => (c.city ?? "stockholm") === city).map((c) => `<div class="chal"><div class="chalHead"><span class="mtEmoji">${c.emoji}</span><b>${ctx.esc(c.title)}</b><span class="starRow">${starRow(sc.challenges?.[c.id] ?? 0)}</span></div>
+    <div class="chalGrid">${Modes.CHALLENGES.filter((c) => (c.city ?? "stockholm") === city).map((c) => `<div class="chal"><div class="chalHead"><span class="mtEmoji">${pic(c.emoji, 20)}</span><b>${ctx.esc(c.title)}</b><span class="starRow">${starRow(sc.challenges?.[c.id] ?? 0)}</span></div>
       <p>${ctx.esc(c.text)}</p><ol class="starReq">${c.stars.map((s, k) => `<li>${"★".repeat(k + 1)} ${ctx.esc(s)}</li>`).join("")}</ol>
       <button class="btn dark" data-c="${c.id}" type="button">Play</button></div>`).join("")}</div>`).join("")}</div>
     <div class="actions"><button class="btn ghost" data-back type="button">◂ Back</button></div>`;
@@ -172,13 +180,13 @@ function startChallenge(id) {
   const c = Modes.challengeById(id);
   ctx.startGame(Modes.startMode("challenge", { id }), true);
   ctx.setSpeed(0);
-  showCard(`<h2>${c.emoji} ${ctx.esc(c.title)}</h2><p>${ctx.esc(c.text)}</p><ol class="starReq big">${c.stars.map((s, k) => `<li>${"★".repeat(k + 1)} ${ctx.esc(s)}</li>`).join("")}</ol><p class="muted">You have <b>${ctx.kr(c.money)}</b>. The game is paused: build first, then press <kbd>Space</kbd> to start the clock.</p>`, [
+  showCard(`<h2 class="withIcon">${pic(c.emoji, 24)} ${ctx.esc(c.title)}</h2><p>${ctx.esc(c.text)}</p><ol class="starReq big">${c.stars.map((s, k) => `<li>${"★".repeat(k + 1)} ${ctx.esc(s)}</li>`).join("")}</ol><p class="muted">You have <b>${ctx.kr(c.money)}</b>. The game is paused: build first, then press <kbd>Space</kbd> to start the clock.</p>`, [
     { label: "Let's go", cls: "dark", do: () => {} },
   ], () => {});
 }
 function weekIntroCard() {
   const p = Modes.dailyPlan(ctx.st.daily);
-  showCard(`<h2>${icon("calendar", 24)} City of the day</h2><p>One week in ${p.start.map((d) => `<b>${DISTRICTS[d].name}</b>`).join(", ")}, with ${ctx.kr(p.money)}${p.trains ? " and metros and trains already unlocked" : ""}.${p.event ? ` Watch out for ${G.EVENT_TYPES.find((t) => t.id === p.event).title.toLowerCase()} on day ${p.eventDay}.` : ""}${p.snow ? ` Snow is forecast for day ${p.snowDay}.` : ""}</p>
+  showCard(`<h2 class="withIcon">${icon("calendar", 24)} City of the day</h2><p>One week in ${p.start.map((d) => `<b>${DISTRICTS[d].name}</b>`).join(", ")}, with ${ctx.kr(p.money)}${p.trains ? " and metros and trains already unlocked" : ""}.${p.event ? ` Watch out for ${G.EVENT_TYPES.find((t) => t.id === p.event).title.toLowerCase()} on day ${p.eventDay}.` : ""}${p.snow ? ` Snow is forecast for day ${p.snowDay}.` : ""}</p>
     <p>At the end of Sunday you get a score: <b>happy riders count most</b>, profit helps. Everybody gets the same city today, so compare with friends.</p>`, [
     { label: "Start the week", cls: "dark", do: () => ctx.setSpeed(1) },
   ], () => {});

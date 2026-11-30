@@ -3,7 +3,7 @@ import * as G from "./world.js";
 import { DISTRICTS, W } from "./map.js";
 import { play, announce } from "./audio.js";
 import { MODEL, KIND_LABEL, MODELS, isLocal } from "./fleet.js";
-import { icon as iconSvg } from "./icons.js";
+import { pic } from "./icons.js";
 
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
 export function createFinale(ctx) {
@@ -27,7 +27,7 @@ function finaleCard() {
   const city = G.CITY.name;
   ctx.chron("🏁", `A century of transit: ${city} from the first electric trams of 1904 to Spårväg City.`);
   const stats = careerStats().map(([k, v]) => `<div class="wk"><small>${ctx.esc(k)}</small><b>${ctx.esc(v)}</b></div>`).join("");
-  ctx.showCard(`<h2>🏁 ${ctx.esc(city)}, 1904 to today</h2><p>From the first electric trams through the T-bana, Dagen H and the car boom to Spårväg City: you built ${ctx.esc(city)}'s network for a century. The council has run out of eras to give you.</p>
+  ctx.showCard(`<h2 class="withIcon">${pic("🏁", 24)} ${ctx.esc(city)}, 1904 to today</h2><p>From the first electric trams through the T-bana, Dagen H and the car boom to Spårväg City: you built ${ctx.esc(city)}'s network for a century. The council has run out of eras to give you.</p>
     <div class="wkGrid">${stats}</div>
     <p class="muted">Keep building as long as you like. New long goals are in the Goals tab.</p>`, [
     { label: "City portrait", cls: "ghost", do: () => { cityPortrait(); setTimeout(finaleCard, 400); } },
@@ -81,11 +81,11 @@ function longGoalsHtml() {
     ["Every district on the map", (ctx.st.open?.length ?? 0) / Object.keys(DISTRICTS).length],
     ["Linked to both other cities", (ctx.st.links?.length ?? 0) / 2],
   ];
-  return `<div class="growCard"><div class="chartTitle">🏁 Long goals <span>after the finale</span></div>${goals.map(([t, f]) => `<div class="growRow"><div class="growHead"><b>${t}</b><span>${f >= 1 ? "Done!" : Math.round(Math.min(1, f) * 100) + "%"}</span></div><div class="evBar"><i style="width:${Math.min(100, f * 100)}%"></i></div></div>`).join("")}</div>`;
+  return `<div class="growCard"><div class="chartTitle">${pic("🏁", 16)} Long goals <span>after the finale</span></div>${goals.map(([t, f]) => `<div class="growRow"><div class="growHead"><b>${t}</b><span>${f >= 1 ? "Done!" : Math.round(Math.min(1, f) * 100) + "%"}</span></div><div class="evBar"><i style="width:${Math.min(100, f * 100)}%"></i></div></div>`).join("")}</div>`;
 }
 
-function toast(pic, title, sub) {
-  const icon = /^[a-z]+$/.test(pic) ? iconSvg(pic, 28) : pic; // a name from the icon set, or an event's own emoji
+function toast(picture, title, sub) {
+  const icon = pic(picture, 28); // from the icon set, whatever it was called with
   const box = ctx.$("toasts");
   const t = document.createElement("div");
   t.className = "toast";
@@ -183,7 +183,7 @@ function drainEvents() {
       play("goal");
       ctx.setEraLook();
       ctx.R.rebuildTrack(); // new street surfaces for the new era
-      ctx.showCard(`<h2>🗓️ ${e.year}: ${ctx.esc(e.title)}</h2><p>${ctx.esc(e.text)}</p><p class="muted">New in the shop: ${Object.entries(KIND_LABEL).map(([k, label]) => { const list = MODELS.filter((q) => G.ERA_OF[q.id] === e.n && q.kind === k).sort((a, b) => (isLocal(a, G.CITY.name) ? 0 : 1) - (isLocal(b, G.CITY.name) ? 0 : 1)); return list.length ? `${label}: ${list.map((q) => `<b>${ctx.esc(q.short ?? q.name)}</b>`).join(", ")}` : ""; }).filter(Boolean).join(" · ")}. The city grows busier too.</p>`, [{ label: "Onwards!", cls: "dark", do: () => {} }], () => {});
+      ctx.showCard(`<h2 class="withIcon">${pic("🗓️", 24)} ${e.year}: ${ctx.esc(e.title)}</h2><p>${ctx.esc(e.text)}</p><p class="muted">New in the shop: ${Object.entries(KIND_LABEL).map(([k, label]) => { const list = MODELS.filter((q) => G.ERA_OF[q.id] === e.n && q.kind === k).sort((a, b) => (isLocal(a, G.CITY.name) ? 0 : 1) - (isLocal(b, G.CITY.name) ? 0 : 1)); return list.length ? `${label}: ${list.map((q) => `<b>${ctx.esc(q.short ?? q.name)}</b>`).join(", ")}` : ""; }).filter(Boolean).join(" · ")}. The city grows busier too.</p>`, [{ label: "Onwards!", cls: "dark", do: () => {} }], () => {});
       ctx.news(`${e.year}: ${e.title}. ${e.text}`);
       ctx.chron("🗓️", `${e.year}: ${e.title}. ${e.text}`);
       ctx.renderPanel();

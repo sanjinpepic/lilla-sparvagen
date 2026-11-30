@@ -548,8 +548,8 @@ export function tileFun(st, i) {
 function updateCatchment(st, s) {
   let res = 0, jobs = 0, fun = 0;
   for (const i of catchmentTiles(s.x, s.y, stationLevel(s).radius)) { res += tileRes(st, i); jobs += tileJobs(st, i); fun += tileFun(st, i); }
-  s.res = res;
-  s.jobs = jobs;
+  s.res = Math.round(res); // whole people (lots of homes or shops count in fractions)
+  s.jobs = Math.round(jobs);
   s.fun = fun;
 }
 

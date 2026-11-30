@@ -7,7 +7,7 @@ import { MODELS, MODEL, KIND_LABEL, isLocal } from "./fleet.js";
 import { tr, setLang, getLang, TUTORIAL_SV } from "./i18n.js";
 import { vehicleSvg } from "./vehicleArt.js";
 import * as Modes from "./modes.js";
-import { icon, hydrateIcons } from "./icons.js";
+import { icon, hydrateIcons, pic } from "./icons.js";
 import { TUTORIAL } from "./tutorial.js";
 import { createCityFiles } from "./cityFiles.js";
 import { createAchievements } from "./achievements.js";
@@ -98,11 +98,11 @@ function historyCard(id, extra = null) {
     const m = extra;
     play("goal");
     news(`${m.title}! ${m.text}`);
-    showCard(`<h2>${m.emoji} ${esc(m.title)}</h2><p>${esc(m.text)}</p>`, [{ label: "Lovely", cls: "dark", do: () => {} }], () => {});
+    showCard(`<h2 class="withIcon">${pic(m.emoji, 24)} ${esc(m.title)}</h2><p>${esc(m.text)}</p>`, [{ label: "Lovely", cls: "dark", do: () => {} }], () => {});
   } else if (id === "dagenH") {
     play("goal");
     news("Dagen H! At 04:50 this morning all of Sweden switched to driving on the right.");
-    showCard(`<h2>🚦 Dagen H</h2><p>On 3 September 1967, at ten to five in the morning, all of Sweden switched from driving on the left to driving on the right. In ${esc(city)} that morning is today: every tram, bus and car now keeps right.</p><p class="muted">Traffic crawls today while everyone gets used to it: street vehicles go slower until tomorrow.</p>`, [{ label: "Håll höger!", cls: "dark", do: () => {} }], () => {});
+    showCard(`<h2 class="withIcon">${pic("🚦", 24)} Dagen H</h2><p>On 3 September 1967, at ten to five in the morning, all of Sweden switched from driving on the left to driving on the right. In ${esc(city)} that morning is today: every tram, bus and car now keeps right.</p><p class="muted">Traffic crawls today while everyone gets used to it: street vehicles go slower until tomorrow.</p>`, [{ label: "Håll höger!", cls: "dark", do: () => {} }], () => {});
     R.rebuildTrack();
   } else if (id === "tramVote") {
     play("ding");
@@ -117,14 +117,14 @@ function historyCard(id, extra = null) {
       R.rebuildTrack();
       renderPanel();
     };
-    showCard(`<h2>🗳️ ${year}: scrap the trams?</h2><p>Cars are everywhere and buses are cheap. The council of ${esc(city)} wants to replace the trams with buses, like many cities did. What do you say?</p>
+    showCard(`<h2 class="withIcon">${pic("🗳️", 24)} ${year}: scrap the trams?</h2><p>Cars are everywhere and buses are cheap. The council of ${esc(city)} wants to replace the trams with buses, like many cities did. What do you say?</p>
       <div class="voteChoices"><div><b>Scrap the trams</b><small>Your ${trams} tram${trams === 1 ? "" : "s"} are sold, the council pays ${kr(trams * G.SCRAP_GRANT)} extra and trusts you more (+10). No new trams until 2002. Metros, trains and buses carry on.</small></div>
       <div><b>Keep the trams</b><small>The council is annoyed (trust −20), but history may thank you when the trams come back in 2002.</small></div></div>`,
       [{ label: "Scrap the trams", cls: "ghost", do: () => decide(false) }, { label: "Keep the trams", cls: "dark", do: () => decide(true) }], null);
   } else if (id === "goteborgKeeps") {
     play("goal");
     news("Göteborg votes to keep its trams. Göteborgarna cheer along the Avenyn.");
-    showCard(`<h2>💙 Göteborg keeps its trams</h2><p>While Stockholm and Malmö scrapped theirs, Göteborg voted to keep its trams. The council is proud of its network (trust +5).</p>`, [{ label: "Heja Göteborg!", cls: "dark", do: () => {} }], () => {});
+    showCard(`<h2 class="withIcon">${pic("💙", 24)} Göteborg keeps its trams</h2><p>While Stockholm and Malmö scrapped theirs, Göteborg voted to keep its trams. The council is proud of its network (trust +5).</p>`, [{ label: "Heja Göteborg!", cls: "dark", do: () => {} }], () => {});
   } else if (id === "oil") {
     play("ding");
     news("Oil crisis! Petrol is rationed: half the cars stay at home and the trams are packed.");
@@ -134,11 +134,11 @@ function historyCard(id, extra = null) {
   } else if (id === "tramsBack") {
     play("goal");
     news("Spårväg City! Trams are back in the inner city after 35 years.");
-    showCard(`<h2>🚋 The trams are back</h2><p>Spårväg City: modern low-floor trams return to ${esc(city)}. You can buy trams again.</p>`, [{ label: "Välkomna tillbaka!", cls: "dark", do: () => {} }], () => {});
+    showCard(`<h2 class="withIcon">${pic("🚋", 24)} The trams are back</h2><p>Spårväg City: modern low-floor trams return to ${esc(city)}. You can buy trams again.</p>`, [{ label: "Välkomna tillbaka!", cls: "dark", do: () => {} }], () => {});
   } else if (id === "tramsKept") {
     play("goal");
     news(`${city} celebrates: the trams it kept in ${year} are the envy of Europe.`);
-    showCard(`<h2>🎉 The city that kept its trams</h2><p>Back in ${year}, you kept the trams when the council wanted buses. Now everyone wants trams again, and ${esc(city)} already has them. The council admits you were right: +50 000 kr and trust +20.</p>`, [{ label: "Told you so", cls: "dark", do: () => {} }], () => {});
+    showCard(`<h2 class="withIcon">${pic("🎉", 24)} The city that kept its trams</h2><p>Back in ${year}, you kept the trams when the council wanted buses. Now everyone wants trams again, and ${esc(city)} already has them. The council admits you were right: +50 000 kr and trust +20.</p>`, [{ label: "Told you so", cls: "dark", do: () => {} }], () => {});
   }
   renderPanel();
 }
@@ -1016,7 +1016,7 @@ function syncModeBar(force = false) {
   if (st.mode === "challenge") {
     const s = Modes.challengeStatus(st);
     const h = s.timeLeft / GAME_HOUR;
-    html = `<span class="mbEmoji">${s.challenge.emoji}</span><div class="mbMain"><b>${esc(s.challenge.title)}</b><div class="evBar"><i style="width:${s.progress * 100}%"></i><span>${esc(s.label)}</span></div></div>
+    html = `<span class="mbEmoji">${pic(s.challenge.emoji, 22)}</span><div class="mbMain"><b>${esc(s.challenge.title)}</b><div class="evBar"><i style="width:${s.progress * 100}%"></i><span>${esc(s.label)}</span></div></div>
       <span class="starRow">${[0, 1, 2].map((k) => `<span class="${k < s.stars ? "on" : ""}">★</span>`).join("")}</span><span class="mbTime">${h >= 1 ? Math.ceil(h) + " h" : Math.ceil(h * 60) + " min"} left</span>`;
     if (s.state !== "playing" && !st.over) finishChallenge(s);
   } else {
@@ -1239,7 +1239,7 @@ function chron(glyph, text) {
 function chronicleCard(back = () => {}) {
   const list = [...(st.chronicle ?? [])].reverse();
   const paper = G.CITY.paper ?? `${G.CITY.name}s Kuriren`;
-  const rows = list.length ? list.map((e) => `<div class="chronRow"><span class="cIcon" aria-hidden="true">${e.icon}</span><div><small>${esc(e.date)}</small><p>${esc(e.text)}</p></div></div>`).join("") : `<p class="muted">Nothing in the archive yet. Build your first line and make the news!</p>`;
+  const rows = list.length ? list.map((e) => `<div class="chronRow"><span class="cIcon" aria-hidden="true">${pic(e.icon, 18)}</span><div><small>${esc(e.date)}</small><p>${esc(e.text)}</p></div></div>`).join("") : `<p class="muted">Nothing in the archive yet. Build your first line and make the news!</p>`;
   showCard(`<div class="chronHead"><h2>${esc(paper)}</h2><span>The archive · ${list.length} headline${list.length === 1 ? "" : "s"}</span></div><div class="chronList">${rows}</div>`, [{ label: "Close", cls: "dark", do: back }], back);
 }
 
@@ -1297,20 +1297,27 @@ function applySettings() {
 function settingsCard() {
   const row = (label, help, control) => `<label class="setRow"><span><b>${label}</b><small>${help}</small></span>${control}</label>`;
   const sel = (key, opts) => `<select data-set="${key}">${opts.map(([v, t]) => `<option value="${v}"${String(settings[key]) === String(v) ? " selected" : ""}>${t}</option>`).join("")}</select>`;
-  const chk = (key) => `<input type="checkbox" data-set="${key}"${settings[key] ? " checked" : ""}>`;
+  const chk = (key) => `<span class="switch"><input type="checkbox" role="switch" data-set="${key}"${settings[key] ? " checked" : ""}><i aria-hidden="true"></i></span>`;
+  const group = (title, rows) => `<section class="setGroup"><h4>${title}</h4>${rows.join("")}</section>`;
   showCard(`<h2>Settings</h2><div class="settings">
-    ${row("Shadows", "Soft sun shadows. Turn off on slower computers.", chk("shadows"))}
-    ${row("Picture", "Lower is faster.", sel("scale", [[1, "Sharp"], [0.75, "Balanced"], [0.5, "Fast"]]))}
-    ${row("Station signs", "Names and waiting counts over the map.", chk("labels"))}
-    ${row("Street life", "Cars, wagons, cyclists and people strolling. Fewer is faster.", sel("streetLife", [[1, "Full"], [0.5, "Light"], [0, "Off"]]))}
-    ${row("Nature", "Grass in the parks, flowers, falling leaves, fireflies and morning mist. Less is faster.", sel("nature", [[1, "Full"], [0.5, "Light"], [0, "Off"]]))}
-    ${row("Traffic sound", "The engine rumble (or hooves) of busy streets.", sel("trafficSound", [[1, "Normal"], [0.4, "Quiet"], [0, "Off"]]))}
-    ${row("City sounds", "Motors, doors, wheels on curves, gulls by the water and birds in the parks.", sel("citySound", [[1, "Normal"], [0.4, "Quiet"], [0, "Off"]]))}
-    ${row("Line colours", "Colour-blind safe colours keep lines apart for everyone. Recolours this city's lines too.", `<select data-set="palette"><option value="classic"${settings.palette !== "safe" ? " selected" : ""}>Classic</option><option value="safe"${settings.palette === "safe" ? " selected" : ""}>Colour-blind safe</option></select>`)}
-    ${row("Language", "English, or Svenska.", `<select data-set="lang"><option value="en"${settings.lang !== "sv" ? " selected" : ""}>English</option><option value="sv"${settings.lang === "sv" ? " selected" : ""}>Svenska</option></select>`)}
-    ${row("Station announcements", "In the cab view: a chime and the next stop, spoken.", chk("announce"))}
-    ${row("Interface size", "Make buttons and text bigger or smaller.", sel("ui", [[0.9, "Small"], [1, "Normal"], [1.12, "Large"]]))}
-    ${row("Sounds and music", "Use the speaker button in the top bar.", "")}
+    ${group("Picture", [
+      row("Shadows", "Soft sun shadows. Turn off on slower computers.", chk("shadows")),
+      row("Sharpness", "Lower is faster.", sel("scale", [[1, "Sharp"], [0.75, "Balanced"], [0.5, "Fast"]])),
+      row("Street life", "Cars, wagons, cyclists and people out walking. Fewer is faster.", sel("streetLife", [[1, "Full"], [0.5, "Light"], [0, "Off"]])),
+      row("Nature", "Grass, flowers, falling leaves, fireflies and morning mist. Less is faster.", sel("nature", [[1, "Full"], [0.5, "Light"], [0, "Off"]])),
+      row("Station signs", "Names and waiting counts over the map.", chk("labels")),
+      row("Interface size", "Bigger or smaller buttons and text.", sel("ui", [[0.9, "Small"], [1, "Normal"], [1.12, "Large"]])),
+    ])}
+    ${group("Sound", [
+      row("Traffic", "The engine rumble (or hooves) of busy streets.", sel("trafficSound", [[1, "Normal"], [0.4, "Quiet"], [0, "Off"]])),
+      row("City", "Motors, doors, building sites, gulls by the water, birds in the parks.", sel("citySound", [[1, "Normal"], [0.4, "Quiet"], [0, "Off"]])),
+      row("Station announcements", "In the cab: a chime and the next stop, spoken.", chk("announce")),
+    ])}
+    <p class="setNote">Music and the main volume are on the speaker button in the top bar.</p>
+    ${group("Game", [
+      row("Line colours", "Colour-blind safe colours keep lines apart for everyone. Recolours this city's lines too.", `<select data-set="palette"><option value="classic"${settings.palette !== "safe" ? " selected" : ""}>Classic</option><option value="safe"${settings.palette === "safe" ? " selected" : ""}>Colour-blind safe</option></select>`),
+      row("Language", "English, or Svenska.", `<select data-set="lang"><option value="en"${settings.lang !== "sv" ? " selected" : ""}>English</option><option value="sv"${settings.lang === "sv" ? " selected" : ""}>Svenska</option></select>`),
+    ])}
   </div>`, [{ label: "Done", cls: "dark", do: () => {} }], () => {});
   $("card").querySelectorAll("[data-set]").forEach((el) => el.addEventListener("change", () => {
     const k = el.dataset.set;
@@ -1326,18 +1333,20 @@ function settingsCard() {
 
 function menuCard() {
   const c = G.clock(st);
-  showCard(`<h2>Paused</h2><p class="muted">${G.WEEKDAYS[c.weekday]}, day ${c.day} · ${kr(st.money)} in the bank · ${st.delivered.toLocaleString("sv-SE")} riders · ${st.lines.length} lines · ${st.vehicles.length} vehicles. Your city saves automatically.</p>${HOW()}`, [
-    { label: "Back to the city", cls: "dark", do: () => {} },
-    { label: "Controls", cls: "ghost", do: () => helpCard() },
-    { label: "Settings", cls: "ghost", do: () => settingsCard() },
-    { label: "Photo mode", cls: "ghost", do: () => photoMode(true) },
-    { label: "The chronicle", cls: "ghost", do: () => chronicleCard() },
-    { label: "Achievements", cls: "ghost", do: () => achievementsCard() },
-    ...(st.history?.finale ? [{ label: "City portrait", cls: "ghost", do: () => cityPortrait() }] : []),
-    { label: "Share as a link", cls: "ghost", do: () => shareCity() },
-    { label: "Save to a file", cls: "ghost", do: () => exportCity() },
-    ...(st.mode === "career" ? [{ label: "Replay the tutorial", cls: "ghost", do: () => startTutorial() }] : []),
-    { label: "Main menu", cls: "ghost", do: () => { save(); homeCard(); } },
+  const stat = (k, v) => `<div><small>${k}</small><b>${v}</b></div>`;
+  showCard(`<h2>Paused</h2><p class="muted">${G.WEEKDAYS[c.weekday]}, day ${c.day}. Your city saves by itself.</p>
+    <div class="pauseStats">${stat("Bank", kr(st.money))}${stat("Riders", st.delivered.toLocaleString("sv-SE"))}${stat("Lines", st.lines.length)}${stat("Vehicles", st.vehicles.length)}</div>`, [
+    { label: "Back to the city", cls: "dark wide", do: () => {} },
+    { label: "Controls", cls: "ghost", icon: "help", group: "Play", do: () => helpCard() },
+    { label: "Settings", cls: "ghost", icon: "wrench", group: "Play", do: () => settingsCard() },
+    { label: "Photo mode", cls: "ghost", icon: "camera", group: "Play", do: () => photoMode(true) },
+    ...(st.mode === "career" ? [{ label: "Tutorial", cls: "ghost", icon: "flag", group: "Play", do: () => startTutorial() }] : []),
+    { label: "Chronicle", cls: "ghost", icon: "newspaper", group: "Your city", do: () => chronicleCard() },
+    { label: "Achievements", cls: "ghost", icon: "trophy", group: "Your city", do: () => achievementsCard() },
+    ...(st.history?.finale ? [{ label: "Portrait", cls: "ghost", icon: "city", group: "Your city", do: () => cityPortrait() }] : []),
+    { label: "Share a link", cls: "ghost", icon: "route", group: "Keep and share", do: () => shareCity() },
+    { label: "Save a file", cls: "ghost", icon: "save", group: "Keep and share", do: () => exportCity() },
+    { label: "Main menu", cls: "ghost", icon: "home", group: "Keep and share", do: () => { save(); homeCard(); } },
   ], () => {});
 }
 
@@ -1384,7 +1393,7 @@ function weekCard(r) {
 
 function winCard() {
   play("goal");
-  showCard(`<h2>👑 Spårvägskung!</h2><p>You turned a quiet archipelago into a ding-dinging transit empire: ${st.delivered.toLocaleString("sv-SE")} riders, ${st.lines.length} lines, ${st.vehicles.length} vehicles.</p><p class="muted">The city has commissioned a statue of you. It is, unfortunately, of a seagull.</p>`, [
+  showCard(`<h2 class="withIcon">${pic("👑", 24)} Spårvägskung!</h2><p>You turned a quiet archipelago into a ding-dinging transit empire: ${st.delivered.toLocaleString("sv-SE")} riders, ${st.lines.length} lines, ${st.vehicles.length} vehicles.</p><p class="muted">The city has commissioned a statue of you. It is, unfortunately, of a seagull.</p>`, [
     { label: "Keep playing", cls: "dark", do: () => {} },
   ], () => {});
 }

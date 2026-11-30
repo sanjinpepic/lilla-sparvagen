@@ -64,6 +64,9 @@ const P = {
   sign: '<path d="M12 2 21 11 12 20 3 11z"/><path d="M12 20v2"/><path d="M12 8v4M12 15v.1"/>',
   car: '<path d="M4 16v-3.5l2-4.5h12l2 4.5V16"/><path d="M3 16h18"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/><path d="M6.5 12.5h11"/>',
   walk: '<circle cx="13" cy="4.5" r="2"/><path d="M11.5 21l2-6-2.5-3 1-5 3 3h3"/><path d="M11 7 8 10v3"/><path d="M13.5 15l2.5 6"/>',
+  save: '<path d="M12 4v10"/><path d="m7.5 10 4.5 4.5 4.5-4.5"/><path d="M4.5 15.5V19a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-3.5"/>',
+  rain: '<path d="M7 15a4.5 4.5 0 0 1-.4-9 5.5 5.5 0 0 1 10.6 1.5A3.75 3.75 0 0 1 17 15z"/><path d="M8 18l-1 2.5M12 18l-1 2.5M16 18l-1 2.5"/>',
+  heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4M8.5 20h7M9.5 17h5"/>',
   target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
   snow: '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/><path d="M10 5l2 2 2-2M10 19l2-2 2 2"/>',
@@ -84,3 +87,22 @@ export function hydrateIcons(root = document) {
   }
 }
 export const ICONS = Object.keys(P);
+
+// Older parts of the game (and old saves) name pictures by emoji. Draw them from the icon set
+// instead, so everything looks of a piece on every computer.
+const EMOJI = {
+  "🚋": "tram", "🚆": "tram", "🚄": "tram", "🚇": "tunnel", "🚌": "bus", "⛴": "boat", "🚢": "boat", "✈": "route", "🛫": "route",
+  "🏆": "trophy", "🏅": "trophy", "👑": "trophy", "⭐": "star", "🌟": "star", "🎉": "star", "🎓": "star", "🅰": "star", "👗": "star",
+  "👍": "check", "✅": "check", "🗳": "check", "📋": "newspaper", "📚": "newspaper", "📰": "newspaper",
+  "😬": "frown", "😕": "frown", "😠": "frown", "🙂": "smile", "😀": "smile", "💙": "heart",
+  "💥": "alert", "⚠": "alert", "⛽": "alert", "🏁": "flag", "⚽": "flag", "🏒": "flag", "🎪": "flag", "🏳": "flag",
+  "🔁": "route", "🏙": "city", "🌆": "city", "🗓": "calendar", "📅": "calendar", "🌧": "rain", "❄": "snow",
+  "🚦": "sign", "🌳": "tree", "🌼": "tree", "🎄": "tree", "🚶": "walk", "🏃": "walk", "🚲": "bike", "🧳": "briefcase", "💻": "briefcase",
+  "🏛": "station", "🚉": "station", "🎤": "speaker", "🎸": "speaker", "🏮": "light", "🦉": "moon", "⚡": "bolt", "🎯": "target", "🔧": "wrench", "🌅": "clock", "⏱": "clock", "🚧": "alert", "🗺": "map", "🏭": "depot", "🌉": "route", "🏝": "boat", "🚗": "car",
+};
+/** An icon from a name ("tram") or one of the game's old emoji; a bell if it's neither. */
+export function pic(glyph, size = 20) {
+  if (P[glyph]) return icon(glyph, size);
+  const key = String(glyph ?? "").replace(/[\uFE0F\u200D].*$/u, "").replace(/\uFE0F/g, "");
+  return icon(EMOJI[key] ?? "bell", size);
+}
