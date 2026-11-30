@@ -1607,7 +1607,10 @@ function grow(st, s, n) {
       const byStation = Math.abs((i % W) - s.x) + Math.abs(((i / W) | 0) - s.y) <= 1;
       const short = (s.jobs ?? 0) / Math.max(1, (s.res ?? 0) + (s.jobs ?? 0)) < shopShare(d) * 0.9;
       const promenade = lotAppeal(st, i) > 1 && r() < 0.4; // shops and cafés like a promenade
-      st.use[i] = (byStation ? r() < 0.75 : short || promenade) ? 1 : 0;
+      // a dear lot, rebuilt, goes to offices and shops: the people who lived there are priced out
+      const dear = st.level[i] && landValue(st, i) > 1.7 && r() < 0.35 && !useOf(st, i);
+      st.use[i] = (byStation ? r() < 0.75 : short || promenade || dear) ? 1 : 0;
+      if (dear && st.use[i]) { st.pricedOut = (st.pricedOut ?? 0) + 1; if (st.pricedOut % 12 === 1) emit(st, { type: "news", text: `Rents are rising in ${DISTRICTS[st.grid[i]].name}: another block of flats turns into offices and shops, and its tenants move out to cheaper districts.` }); }
     }
     st.level[i]++;
     st.levelVer = (st.levelVer ?? 0) + 1;
@@ -1775,7 +1778,7 @@ function moveVehicle(st, v, dt) {
   const line = lineById(st, v.line);
   if (!line || line.broken || !line.path) { v.stalled = true; return; }
   v.stalled = false;
-  const resting = lineResting(st, line);
+  const resting = lineResting(st, line) || strikeStops(st, v);
   if (v.depot && resting) { v.resting = true; return; }
   v.resting = false;
   // the line's hours are over: finish at the next stop once everyone is off, then back to the depot
@@ -1927,7 +1930,8 @@ export function step(st, dt) {
   const price = priceEffect(st.pricing, now.hour, now.weekend);
   const live = runHappenings(st, now);
   const weather = live.find((e) => e.slow);
-  st.weatherSlow = weather ? weather.slow : 1;
+  // the ploughs out (you paid for them): the snow slows things half as much
+  st.weatherSlow = weather ? (st.plough === weather.uid ? 1 - (1 - weather.slow) / 2 : weather.slow) : 1;
   st.weather = weatherOf(weather);
   const weatherBoost = weather?.demand ?? 1;
   for (const s of st.stations) {
@@ -1946,7 +1950,7 @@ export function step(st, dt) {
         s.angry = (s.angry ?? 0) + 0.2;
         return;
       }
-      at.waiting.push({ dest: dest.id, hop: route.hop, t0: st.t, fare: Math.round((8 + 1.6 * manhattan(s, dest)) * price.fareMult * (st.mode === "career" ? CAREER_FARE : 1)), hue: Math.floor(r() * 360), purpose, ...extra });
+      at.waiting.push({ dest: dest.id, hop: route.hop, t0: st.t, fare: Math.round(fareBase(st, s, dest) * price.fareMult * (st.mode === "career" ? CAREER_FARE : 1)), hue: Math.floor(r() * 360), purpose, ...extra });
     };
     // who sets off from here right now: commuters from homes, commuters from offices, day-trippers
     const flows = stationFlows(s, demand);
@@ -2028,6 +2032,7 @@ export function step(st, dt) {
     runRequests(st);
     runHistory(st);
     runWorks(st);
+    runStrikes(st);
     advanceEra(st);
     if (Math.floor(st.t) % 5 === 0) updateModes(st);
     for (const s of st.stations) updateCatchment(st, s);
@@ -2057,7 +2062,26 @@ export function step(st, dt) {
 
 // ---------------------------------------------------------------- ticket prices
 export const GAME_HOUR = DAY / 24;
-export const DEFAULT_PRICING = { fare: 1, peak: 0, night: false };
+export const DEFAULT_PRICING = { fare: 1, peak: 0, night: false, scheme: "distance", pass: false };
+/**
+ * How tickets are priced. "distance": by how far you go (the default). "flat": one price anywhere,
+ * short hops dearer and long rides cheaper. "zones": the SL way, rings round the centre (A, B, C):
+ * one zone cheap, each zone crossed adds a step.
+ */
+export const FARE_SCHEMES = ["distance", "flat", "zones"];
+const ZONE_RING = 14; // tiles from the city's centre per fare zone
+/** The fare base (before the multipliers) for a trip from station a to station b. */
+export function fareBase(st, a, b) {
+  const scheme = st.pricing?.scheme ?? "distance";
+  if (scheme === "flat") return 22;
+  if (scheme === "zones") {
+    const zone = (s) => Math.min(2, Math.floor(Math.hypot(s.x - W / 2, s.y - H / 2) / ZONE_RING));
+    return 14 + 12 * (Math.max(zone(a), zone(b)) - Math.min(zone(a), zone(b)) + (Math.max(zone(a), zone(b)) > 0 ? 1 : 0));
+  }
+  return 8 + 1.6 * manhattan(a, b);
+}
+/** The zone (0 = A) a station is in, for the map and the station card. */
+export const fareZone = (s) => Math.min(2, Math.floor(Math.hypot(s.x - W / 2, s.y - H / 2) / ZONE_RING));
 
 /**
  * What the fare settings do right now. Commuters at rush hour have to travel anyway, so a
@@ -2072,6 +2096,10 @@ export function priceEffect(pricing = DEFAULT_PRICING, hour, weekend) {
   let fareMult = p.fare, demandMult = Math.pow(p.fare, p.fare > 1 ? -1.3 : -0.7);
   if (rush && p.peak) { fareMult *= 1 + p.peak; demandMult *= Math.pow(1 + p.peak, -0.45); }
   if (night && p.night) { fareMult *= 0.6; demandMult *= 1.35; }
+  // monthly passes: regulars pay less per ride, and ride more (the pass is already paid for)
+  if (p.pass) { fareMult *= 0.7; demandMult *= 1.18; }
+  // a simple fare is easy to understand: a few more come for a flat fare or zones
+  if (p.scheme === "flat" || p.scheme === "zones") demandMult *= 1.04;
   return { fareMult, demandMult };
 }
 
@@ -2079,6 +2107,7 @@ export function setPricing(st, change) {
   st.pricing = { ...DEFAULT_PRICING, ...(st.pricing ?? {}), ...change };
   st.pricing.fare = Math.min(2, Math.max(0.5, st.pricing.fare));
   st.pricing.peak = Math.min(0.6, Math.max(0, st.pricing.peak));
+  if (!FARE_SCHEMES.includes(st.pricing.scheme)) st.pricing.scheme = "distance";
   return st.pricing;
 }
 
@@ -2487,6 +2516,10 @@ export function problemReport(st) {
       out.list.push({ kind: "line", sev: 1.4 + queued + (load > 0.85 ? 0.5 : 0), x: first.x, y: first.y, line: l.id, queued, swap, text: `Line ${l.number}: its vehicles queue nose to tail (${Math.round(queued * 100)}% of the time)${load > 0.85 ? ", and they're packed" : ""}`, fix: swap ? `More won't fit: swap in bigger ${VEHICLES[swap.type].name}s, or give part of the route its own track` : load > 0.85 ? "More won't fit, and none bigger yet: give part of the route its own track as a second line, or upgrade its busiest stops" : "Too many for the track: sell one or two, or set a timetable so they spread out" });
     }
   }
+  if (strikeOn(st)) out.list.unshift({ kind: "strike", sev: 2.2, x: null, y: null, settle: { cost: settleCost(st) }, buses: st.strike.buses ? null : { cost: BUS_COST },
+    text: `Strike: half the ${STRIKE_KIND_NAME[st.strike.kind]} are out`, fix: st.strike.buses ? "Replacement buses are running. Settle it to end it now" : "Settle it to end it now, or hire replacement buses" });
+  { const storm = (st.happenings ?? []).find((e) => e.slow && e.started && !e.done && st.t < e.end);
+    if (storm && st.plough !== storm.uid) out.list.push({ kind: "snow", sev: 1.3, x: null, y: null, plough: { cost: PLOUGH_COST }, text: "Snowstorm: everything runs slower", fix: "Send out the ploughs: the snow slows things half as much" }); }
   for (const w of st.works ?? []) {
     const hit = st.lines.filter((l) => !l.ferry && l.path?.some(([px, py, pl]) => !pl && w.tiles.includes(idx(px, py)))).map((l) => l.number);
     if (!hit.length) continue;
@@ -3921,6 +3954,42 @@ export function lotAppeal(st, i) {
   }
   return noisy ? 0.3 : fine ? 1.6 : 1;
 }
+// ---------------------------------------------------------------- land value, noise and air
+// Each lot has a value: what its district is worth, more within a few tiles of a running stop,
+// more along a boulevard or promenade, less beside a highway or a busy road. Noise and bad air
+// come from the traffic in the streets round a lot (a highway worst), a little from street track
+// and railway. Dear lots, as they're rebuilt, turn into shops and offices: people get priced out.
+const KIND_VALUE = { old: 1.4, city: 1.2, modern: 1.15, villa: 1.3, tech: 1, suburb: 0.8, park: 1 };
+const valueCache = new WeakMap();
+export function cityMaps(st) {
+  const key = `${st.levelVer ?? 0}|${st.roadCount ?? 0}|${st.lines.length}|${st.vehicles.length}|${traffic.get(st)?.at ?? 0}`;
+  const c = valueCache.get(st);
+  if (c && c.key === key) return c;
+  const value = new Float32Array(W * H), noise = new Float32Array(W * H), air = new Float32Array(W * H);
+  const t = traffic.get(st);
+  const served = new Uint8Array(W * H);
+  for (const l of runningLines(st)) for (const id of l.stations) { const q = stationById(st, id); if (!q) continue; for (const i of catchmentTiles(q.x, q.y, 3)) served[i] = 1; }
+  for (let i = 0; i < W * H; i++) {
+    const d = DISTRICTS[st.grid[i]];
+    if (!d || st.grid[i] === "~") continue;
+    const x = i % W, y = (i / W) | 0;
+    let n = 0, a = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const xx = x + dx, yy = y + dy;
+      if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+      const j = idx(xx, yy), near = dx || dy ? 0.6 : 1;
+      if (st.zone[j] === ZONE.STREET && t) { const f = Math.min(1, (t.flow[j] ?? 0) / 4000) * (st.roadType?.[j] === 3 ? 1.6 : 1); n += f * near; a += f * near; }
+      if (st.track[j] & HAS && !(st.track[j] & TUNNEL)) n += (st.zone[j] === ZONE.STREET ? 0.08 : 0.15) * near;
+    }
+    noise[i] = Math.min(1, n / 2.2);
+    air[i] = Math.min(1, a / 2.4);
+    value[i] = KIND_VALUE[d.kind] * (served[i] ? 1.3 : 1) * (1 + 0.25 * (lotAppeal(st, i) - 1)) * (1 - 0.35 * noise[i]);
+  }
+  const out = { key, value, noise, air };
+  valueCache.set(st, out);
+  return out;
+}
+export const landValue = (st, i) => cityMaps(st).value[i];
 const hwCache = new WeakMap();
 /** Each district's highway tiles, as a share of 10 (a highway makes driving there easy). */
 function highwayPull(st) {
@@ -4078,6 +4147,66 @@ function pickWorks(st, r) {
   const near = st.stations.filter(isHead).sort((a, b) => Math.abs(a.x - x) + Math.abs(a.y - y) - (Math.abs(b.x - x) + Math.abs(b.y - y)))[0];
   const where = near && Math.abs(near.x - x) + Math.abs(near.y - y) <= 6 ? `by ${near.name}` : `in ${DISTRICTS[st.grid[at]]?.name ?? "town"}`;
   return { tiles, x, y, where };
+}
+// ---------------------------------------------------------------- strikes, and the ploughs
+// Now and then the crews of one kind of vehicle strike for a day: half of them stay in the depot.
+// Settle (pay the crews, the council likes it) and it ends at once, or hire replacement buses so
+// only a quarter stay in. In a snowstorm you can send out the ploughs: the snow slows everything
+// half as much until it's over.
+export const PLOUGH_COST = 3000, BUS_COST = 2500;
+export const strikeOn = (st) => !!st.strike && !st.strike.settled && st.t < st.strike.end;
+export function strikeStops(st, v) {
+  if (!strikeOn(st)) return false;
+  if (VEHICLES[v.type]?.kind !== st.strike.kind) return false;
+  return v.id % (st.strike.buses ? 4 : 2) === 0;
+}
+export const settleCost = (st) => (st.strike ? 4000 + 300 * st.vehicles.filter((v) => VEHICLES[v.type]?.kind === st.strike.kind).length : 0);
+export function settleStrike(st) {
+  if (!strikeOn(st)) return { ok: false, reason: "There's no strike on." };
+  const cost = settleCost(st);
+  if (st.money < cost) return { ok: false, reason: "Not enough money." };
+  st.money -= cost; st.spent += cost;
+  st.strike.settled = true;
+  st.trust = Math.min(100, (st.trust ?? 50) + 2);
+  emit(st, { type: "news", text: "The strike is settled: a better deal for the crews, and everyone back at work." });
+  return { ok: true, cost };
+}
+export function hireBuses(st) {
+  if (!strikeOn(st) || st.strike.buses) return { ok: false, reason: "No need for replacement buses now." };
+  if (st.money < BUS_COST) return { ok: false, reason: "Not enough money." };
+  st.money -= BUS_COST; st.spent += BUS_COST;
+  st.strike.buses = true;
+  emit(st, { type: "news", text: "Replacement buses (ersättningsbussar) fill in for the striking crews: slower, but they run." });
+  return { ok: true };
+}
+export function sendPloughs(st) {
+  const storm = (st.happenings ?? []).find((e) => e.slow && e.started && !e.done && st.t < e.end);
+  if (!storm) return { ok: false, reason: "No snowstorm right now." };
+  if (st.plough === storm.uid) return { ok: false, reason: "The ploughs are already out." };
+  if (st.money < PLOUGH_COST) return { ok: false, reason: "Not enough money." };
+  st.money -= PLOUGH_COST; st.spent += PLOUGH_COST;
+  st.plough = storm.uid;
+  emit(st, { type: "news", text: "The ploughs are out, clearing the tracks and the streets through the night." });
+  return { ok: true };
+}
+const STRIKE_KIND_NAME = { tram: "tram drivers", metro: "metro drivers", bus: "bus drivers", train: "train drivers", ferry: "ferry crews" };
+function runStrikes(st) {
+  if (st.mode !== "career" || (st.era ?? 1) < 2 || st.tutorial != null) return;
+  if (st.strike && st.t >= st.strike.end && !st.strike.over) {
+    st.strike.over = true;
+    if (!st.strike.settled) emit(st, { type: "news", text: `The ${STRIKE_KIND_NAME[st.strike.kind]} are back at work.` });
+  }
+  const now = timeOf(st);
+  if (now.weekend || Math.floor(now.hour) !== 6 || st._strikeDay === now.day) return;
+  st._strikeDay = now.day;
+  if (st.strike && st.t - st.strike.start < WEEK * 2) return; // not too often
+  if ((st.rand ?? Math.random)() > 0.04) return;
+  const count = {};
+  for (const v of st.vehicles) { const k = VEHICLES[v.type]?.kind; if (k) count[k] = (count[k] ?? 0) + 1; }
+  const kind = Object.entries(count).sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (!kind || count[kind] < 4) return;
+  st.strike = { kind, start: st.t, end: st.t + DAY * 0.75, settled: false, buses: false };
+  emit(st, { type: "news", text: `Strike! The ${STRIKE_KIND_NAME[kind]} walk out for the day: half the ${kind === "bus" ? "buses" : kind === "ferry" ? "boats" : `${kind}s`} stay in the depot. Settle it, or hire replacement buses, from the problems list (P).` });
 }
 /** Once a game second: finish the day's roadworks, and some mornings start new ones. */
 function runWorks(st) {

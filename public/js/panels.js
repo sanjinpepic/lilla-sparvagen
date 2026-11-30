@@ -581,6 +581,9 @@ function townHtml() {
       <label class="slider"><span>Base fare</span><input type="range" min="50" max="200" step="5" value="${Math.round(p.fare * 100)}" data-price="fare"><b>${Math.round(p.fare * 100)}%</b></label>
       <label class="slider"><span>Rush-hour extra</span><input type="range" min="0" max="60" step="5" value="${Math.round(p.peak * 100)}" data-price="peak"><b>+${Math.round(p.peak * 100)}%</b></label>
       <label class="toggle"><input type="checkbox" data-price="night" ${p.night ? "checked" : ""}><span>Cheap night tickets <small>−40% after 22:00, more night owls</small></span></label>
+      <label class="toggle"><input type="checkbox" data-price="pass" ${p.pass ? "checked" : ""}><span>Monthly passes <small>−30% a ride for regulars, 18% more rides</small></span></label>
+      <div class="smodes fareScheme">${G.FARE_SCHEMES.map((k) => `<button class="smode${(p.scheme ?? "distance") === k ? " on" : ""}" data-act="fareScheme" data-scheme="${k}" type="button">${{ distance: "By distance", flat: "Flat fare", zones: "Zones A·B·C" }[k]}</button>`).join("")}</div>
+      <small class="muted">${{ distance: "Tickets cost more the further you ride.", flat: "One price anywhere: short hops cost more, long rides less. A few more ride.", zones: "Rings round the centre, the SL way: one zone is cheap, each zone you cross adds a step. A few more ride." }[p.scheme ?? "distance"]}</small>
       <div class="forecast"><div><small>Riders per day</small><b class="${fc.riders < -0.02 ? "down" : fc.riders > 0.02 ? "up" : ""}">${pct(fc.riders)}</b></div><div><small>Fare income per day</small><b class="${fc.income < -0.02 ? "down" : fc.income > 0.02 ? "up" : ""}">${pct(fc.income)}</b></div></div>
       <div class="tip-note">Compared with standard fares, on an uncrowded network. Raise prices when trams are packed and people give up. Lower them to fill empty seats and reach goals faster.${p.fare !== 1 || p.peak || p.night ? ` <button class="linkBtn" data-act="resetPrices">Back to standard</button>` : ""}</div>
     </div>
@@ -594,7 +597,7 @@ ctx.$("tabBody").addEventListener("input", (e) => {
   const el = e.target.closest("[data-price]");
   if (!el || !ctx.st) return;
   const k = el.dataset.price;
-  G.setPricing(ctx.st, { [k]: k === "night" ? el.checked : Number(el.value) / 100 });
+  G.setPricing(ctx.st, { [k]: k === "night" || k === "pass" ? el.checked : Number(el.value) / 100 });
   // update the readouts in place so the slider keeps its grip
   const p = ctx.st.pricing, fc = priceForecast(p);
   const row = el.closest(".slider");
@@ -790,6 +793,10 @@ ctx.$("tabBody").addEventListener("click", (e) => {
     ctx.checkpoint("rail route");
     const r = G.openRail(ctx.st, b.dataset.to);
     if (r.ok) { play("goal"); ctx.R.rebuildStations(); ctx.syncLabels(true); ctx.news(`New trains to ${r.line.name}! The timetable is printed, the platform clock wound.`); ctx.trainCard(r.link.id); } else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
+  } else if (act === "fareScheme") {
+    ctx.checkpoint("fares");
+    G.setPricing(ctx.st, { scheme: b.dataset.scheme });
+    play("click");
   } else if (act === "citySub") {
     citySub = b.dataset.sub;
     play("click");

@@ -1169,8 +1169,10 @@ function refreshProblems(force = false) {
   R.setOverlay(showProblems ? problems : null);
   if (!showProblems) return;
   const items = problems.list.slice(0, 6).map((q, k) => {
-    const ico = icon({ station: "people", line: "tram", unserved: "home", breakdown: "alert", worn: "wrench", depot: "depot", junction: "route", desire: "line", works: "sign" }[q.kind] ?? "alert", 18);
+    const ico = icon({ station: "people", line: "tram", unserved: "home", breakdown: "alert", worn: "wrench", depot: "depot", junction: "route", desire: "line", works: "sign", strike: "people", snow: "snow" }[q.kind] ?? "alert", 18);
     const row = `<button class="probRow sev${q.sev >= 2 ? 2 : q.sev >= 1.2 ? 1 : 0}" data-k="${k}" type="button"><span class="pi">${ico}</span><span><b>${esc(q.text)}</b><small>${esc(q.fix)}</small></span></button>`;
+    if (q.settle) return `<div class="probItem">${row}${q.buses ? `<button class="probBuy" data-buses="1" type="button" title="Replacement buses: only a quarter stay in">Buses · ${krShort(q.buses.cost)}</button>` : ""}<button class="probBuy" data-settle="1" type="button" title="Pay the crews: the strike ends now, and the council likes it">Settle · ${krShort(q.settle.cost)}</button></div>`;
+    if (q.plough) return `<div class="probItem">${row}<button class="probBuy" data-plough="1" type="button" title="The ploughs clear tracks and streets until the storm is over">Ploughs · ${krShort(q.plough.cost)}</button></div>`;
     if (q.hurry) return `<div class="probItem">${row}<button class="probBuy" data-hurry="${k}" type="button" title="Pay the crew to finish within the hour">Hurry · ${krShort(q.hurry.cost)}</button></div>`;
     if (q.upgrade) return `<div class="probItem">${row}<button class="probBuy" data-upgrade="${k}" type="button" title="Make ${esc(G.stationById(st, q.upgrade.id)?.name ?? "it")} a ${esc(q.upgrade.name.toLowerCase())}: faster boarding, room for more">Upgrade · ${krShort(q.upgrade.cost)}</button></div>`;
     if (q.swap) {
@@ -1185,6 +1187,14 @@ function refreshProblems(force = false) {
 }
 $("problemList").addEventListener("click", (e) => {
   const fix = e.target.closest(".probBuy");
+  for (const [key, fn, label, ok] of [["settle", G.settleStrike, "settle the strike", "The crews are back at work."], ["buses", G.hireBuses, "replacement buses", "Replacement buses are on their way."], ["plough", G.sendPloughs, "ploughs", "The ploughs are out."]]) {
+    if (fix?.dataset[key] == null) continue;
+    checkpoint(label);
+    const res = fn(st);
+    if (res.ok) { play("buy"); flashHint(ok); } else { history.pop(); updateUndoButtons(); play("error"); flashHint(res.reason); }
+    refreshProblems(true);
+    return;
+  }
   const hq = fix?.dataset.hurry != null ? problems?.list[Number(fix.dataset.hurry)] : null;
   if (hq?.hurry) {
     checkpoint("hurry roadworks");
@@ -1226,7 +1236,7 @@ $("problemList").addEventListener("click", (e) => {
   const b = e.target.closest(".probRow");
   const q = b && problems?.list[Number(b.dataset.k)];
   if (!q) return;
-  R.flyTo(q.x, q.y, q.kind === "desire" ? 34 : 12);
+  if (q.x != null) R.flyTo(q.x, q.y, q.kind === "desire" ? 34 : 12); // a strike or a storm is everywhere
   if (q.kind === "station") { selected = q.id; setTab("info"); }
   if (q.kind === "line") setTab("lines");
 });
@@ -1834,18 +1844,20 @@ const { openCat, closeCat, showSub, homeOf, syncToolButtons, revealTutTarget, ma
 });
 
 /** The land-use view (U): homes orange, shops and offices blue, parks green, with a little legend. */
-function toggleLandUse(on = !R.landUseOn) {
+/** U: homes and shops → land value → noise and air → off. A button can ask for a view (true = homes and shops). */
+function toggleLandUse(want) {
+  const order = [false, "use", "value", "noise"];
+  const now = R.landUseOn || false;
+  const on = want === undefined ? order[(order.indexOf(now) + 1) % order.length] : want === true ? "use" : want;
   R.setLandUse(on);
   play("click");
   let leg = document.getElementById("landLegend");
-  if (on && !leg) {
-    leg = document.createElement("div");
-    leg.id = "landLegend";
-    leg.className = "landLegend board";
-    leg.innerHTML = `<b>Homes and shops</b><span><i style="background:#f29a3a"></i>Homes</span><span><i style="background:#3d7fd1"></i>Shops and offices</span><span><i style="background:#59b36b"></i>Parks</span><kbd>U</kbd>`;
-    document.body.appendChild(leg);
-  }
-  if (leg) leg.hidden = !on;
+  if (!leg) { leg = document.createElement("div"); leg.id = "landLegend"; leg.className = "landLegend board"; document.body.appendChild(leg); }
+  const grad = (cs) => `<i class="ramp" style="background:linear-gradient(90deg,${cs.join(",")})"></i>`;
+  leg.innerHTML = on === "value" ? `<b>${tr("Land value")}</b><span>${tr("cheap")} ${grad(["#3a6fb0", "#5aa7a0", "#9bc96a", "#f2c23a", "#e0453a"])} ${tr("dear")}</span><small>${tr("Up near your stops and along boulevards, down by busy roads. Dear blocks turn to offices.")}</small><kbd>U</kbd>`
+    : on === "noise" ? `<b>${tr("Noise and air")}</b><span>${tr("quiet")} ${grad(["#7fc47a", "#d9d36a", "#f29a3a", "#d8452f", "#7a1f3a"])} ${tr("loud")}</span><small>${tr("From the cars, lorries and highways; a little from trains. Fewer cars, cleaner air.")}</small><kbd>U</kbd>`
+    : `<b>${tr("Homes and shops")}</b><span><i style="background:#f29a3a"></i>${tr("Homes")}</span><span><i style="background:#3d7fd1"></i>${tr("Shops and offices")}</span><span><i style="background:#59b36b"></i>${tr("Parks")}</span><kbd>U</kbd>`;
+  leg.hidden = !on;
   renderPanel();
 }
 

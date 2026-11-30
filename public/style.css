@@ -1278,3 +1278,5 @@ h2.withIcon { display: flex; align-items: center; gap: 8px; }
   .catTab:not(.on) svg { width: 20px; height: 20px; }
   #hint small { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 }
+.landLegend .ramp { display: inline-block; width: 90px; height: 10px; border-radius: 5px; vertical-align: middle; margin: 0 4px; }
+.landLegend small { display: block; max-width: 280px; opacity: 0.8; }

@@ -575,7 +575,20 @@ describe("ticket prices", () => {
     expect(priceEffect({ fare: 1, peak: 0, night: true }, 23, false).demandMult).toBeGreaterThan(1.3);
     const st = newGame();
     setPricing(st, { fare: 9, peak: -1 });
-    expect(st.pricing).toEqual({ fare: 2, peak: 0, night: false });
+    expect(st.pricing).toEqual({ fare: 2, peak: 0, night: false, scheme: "distance", pass: false });
+  });
+  test("zones charge by rings round the centre, a flat fare the same anywhere, and passes bring more rides", () => {
+    const st: any = newGame();
+    const mid = { x: 48, y: 30 }, near = { x: 50, y: 31 }, far = { x: 90, y: 55 };
+    setPricing(st, { scheme: "flat" });
+    expect(G.fareBase(st, mid, near)).toBe(G.fareBase(st, mid, far));
+    setPricing(st, { scheme: "zones" });
+    expect(G.fareBase(st, mid, near)).toBeLessThan(G.fareBase(st, mid, far));
+    setPricing(st, { scheme: "distance" });
+    expect(G.fareBase(st, mid, near)).toBeLessThan(G.fareBase(st, mid, far));
+    const pass = priceEffect({ fare: 1, peak: 0, night: false, pass: true }, 12, false);
+    expect(pass.fareMult).toBeLessThan(1);
+    expect(pass.demandMult).toBeGreaterThan(1.1);
   });
 
   test("in the simulation, high fares carry fewer people at a higher price each", () => {
@@ -1479,6 +1492,35 @@ describe("rush-hour timetables", () => {
     expect(G.headwayNow(st, line)).toBe(30);
     st.t = timeAt(6, 8); // Saturday morning: no rush
     expect(G.headwayNow(st, line)).toBe(30);
+  });
+});
+
+describe("strikes and ploughs", () => {
+  test("a strike keeps half the trams in; settling ends it, buses soften it; ploughs halve the snow's slowdown", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    const [a, b] = starter(st, 24, 46);
+    const { line } = createLine(st, [a.id, b.id]);
+    for (let k = 0; k < 4; k++) buyVehicle(st, line.id, "tram");
+    st.mode = "career"; st.era = 2;
+    st.strike = { kind: "tram", start: st.t, end: st.t + DAY, settled: false, buses: false };
+    const out = () => st.vehicles.filter((v: any) => G.strikeStops(st, v)).length;
+    expect(out()).toBe(2);
+    expect(G.hireBuses(st).ok).toBe(true);
+    expect(out()).toBe(1);
+    expect(G.settleStrike(st).ok).toBe(true);
+    expect(out()).toBe(0);
+    const ev = EVENT_TYPES.find((e: any) => e.id === "snow");
+    scheduleHappening(st, ev ? "snow" : undefined);
+    const storm = st.happenings.find((e: any) => e.slow);
+    if (storm) {
+      st.t = storm.start + 1; storm.started = true;
+      step(st, 0.05);
+      const slow = st.weatherSlow;
+      expect(G.sendPloughs(st).ok).toBe(true);
+      step(st, 0.05);
+      expect(st.weatherSlow).toBeGreaterThan(slow);
+    }
   });
 });
 
