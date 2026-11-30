@@ -1257,3 +1257,8 @@ h2.withIcon { display: flex; align-items: center; gap: 8px; }
 .acInfo .bad { color: var(--signal); }
 .destRow .tag, .acInfo .tag { display: inline-flex; align-items: center; gap: 3px; font: 700 11px var(--font-sign); letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; background: var(--cream); color: var(--navy); border: 1px solid var(--line); }
 .acInfo .tag.good { background: #dcefe2; color: #1f6b3a; border-color: #b7dcc3; }
+
+/* the network map */
+.netMap { max-height: 68vh; overflow: auto; border-radius: 10px; background: #fbf8f1; border: 1px solid rgba(29, 35, 41, 0.12); }
+.netMap svg { display: block; max-width: 100%; height: auto; }
+.linesHead .lhBtns { display: flex; gap: 6px; }

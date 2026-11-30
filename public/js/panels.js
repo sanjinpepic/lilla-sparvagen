@@ -242,7 +242,7 @@ function linesHtml() {
   // intercity lines live with their routes in the City tab
   const own = ctx.st.lines.filter((l) => !l.heritage && !l.intercity), old = ctx.st.lines.filter((l) => l.heritage);
   const veh = ctx.st.vehicles.filter((v) => own.some((l) => l.id === v.line)).length;
-  parts.push(`<div class="linesHead"><h4>Your lines <span>${own.length} · ${veh} vehicles</span></h4>${ctx.tool !== "line" ? `<button class="btn ghost small" data-act="newLine" type="button">+ New line <kbd>5</kbd></button>` : ""}</div>`);
+  parts.push(`<div class="linesHead"><h4>Your lines <span>${own.length} · ${veh} vehicles</span></h4><span class="lhBtns"><button class="btn ghost small" data-act="netMap" type="button" title="Your lines as a transit map, to look at or download">${icon("map", 14)} Map</button>${ctx.tool !== "line" ? `<button class="btn ghost small" data-act="newLine" type="button">+ New line <kbd>5</kbd></button>` : ""}</span></div>`);
   parts.push(`<div class="lineList">${own.map(lineRowHtml).join("") || `<div class="empty small">None yet: use the Line tool (5).</div>`}</div>`);
   if (old.length) parts.push(`<div class="linesHead"><h4>Heritage <span>run by the city</span></h4></div><div class="lineList">${old.map(lineRowHtml).join("")}</div>`);
   return parts.join("");
@@ -739,6 +739,9 @@ ctx.$("tabBody").addEventListener("click", (e) => {
     ctx.checkpoint("rail route");
     const r = G.openRail(ctx.st, b.dataset.to);
     if (r.ok) { play("goal"); ctx.R.rebuildStations(); ctx.syncLabels(true); ctx.news(`New trains to ${r.line.name}! The timetable is printed, the platform clock wound.`); ctx.trainCard(r.link.id); } else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
+  } else if (act === "netMap") {
+    ctx.netMap.show();
+    return;
   } else if (act === "sellTrain") {
     ctx.checkpoint("sell train");
     const r = G.sellVehicle ? G.sellVehicle(ctx.st, Number(b.dataset.vehicle)) : { ok: false };
