@@ -244,6 +244,16 @@ const SV = {
   "The airport has no more slots for that route.": "Flygplatsen har inga fler tider för den linjen.", "That plane is gone.": "Det planet finns inte längre.", "That route is gone.": "Den linjen finns inte längre.",
   "Buy or sell aircraft for flights (Air routes, in the City tab).": "Köp eller sälj flygplan för flygen (Flyglinjer, i fliken Stad).",
   "Stockholm": "Stockholm", "Copenhagen": "Köpenhamn", "London": "London", "Paris": "Paris", "Berlin": "Berlin", "Amsterdam": "Amsterdam", "New York": "New York", "Tokyo": "Tokyo", "Bangkok": "Bangkok", "Helsinki": "Helsingfors", "Oslo": "Oslo", "Visby": "Visby", "Umeå": "Umeå", "Luleå": "Luleå", "Kiruna": "Kiruna",
+  // ---- coupled sets and the years
+  "Uncouple": "Koppla isär",
+  "Full up: the vehicles queue nose to tail and none bigger are on sale yet. Couple them in pairs (below), or give part of the route its own track as a second line.": "Fullt: fordonen köar tätt och större finns inte att köpa än. Koppla ihop dem parvis (nedan), eller ge en del av sträckan eget spår som en andra linje.",
+  ". More arrive year by year as your city grows, and it grows busier too.": ". Fler kommer år för år när staden växer, och den får mer att göra också.",
+  "Couple them in pairs.": "Koppla ihop dem parvis.",
+  "A full-up line can run its trams, metros and trains as coupled sets: twice the room, one driver, one slot on the track. Every stop needs a longer platform first.": "En full linje kan köra sina spårvagnar, tunnelbanetåg och tåg som kopplade par: dubbelt så mycket plats, en förare och bara en plats på spåret. Varje hållplats behöver en längre plattform först.",
+  "A century, year by year.": "Ett sekel, år för år.",
+  "The clock now runs with your city, and the eras take longer to earn. New vehicles reach the shop through the years in between, like the 1910 motor car with trailer.": "Klockan går nu i takt med staden, och epokerna tar längre tid att nå. Nya fordon kommer till butiken under åren emellan, som 1910 års motorvagn med släpvagn.",
+  "Trams, metros and trains from round the world.": "Spårvagnar, tunnelbanor och tåg från hela världen.",
+  "The Tatra T3, K2 and KT8D5, Škoda 14T and 15T, Milan's Ventotto, the PCC streamliner, a Düwag GT6, Amsterdam's Werkspoor 3G, Zürich's Tram 2000, the London Tube, Moscow's 81-717, the Copenhagen Metro, the Shinkansen 0 and E5, the TGV and the ICE.": "Tatra T3, K2 och KT8D5, Škoda 14T och 15T, Milanos Ventotto, PCC-strömlinjevagnen, en Düwag GT6, Amsterdams Werkspoor 3G, Zürichs Tram 2000, Londons tunnelbana, Moskvas 81-717, Köpenhamns metro, Shinkansen 0 och E5, TGV och ICE.",
 };
 // phrases with numbers or names in them
 const SV_PATTERNS = [
@@ -267,6 +277,15 @@ const SV_PATTERNS = [
   [/^(\d+) of (\d+) get there without a car$/, "$1 av $2 tar sig fram utan bil"],
   [/^from (.+)$/, "från $1"],
   [/^Line (\d+)$/, "Linje $1"],
+  [/^Couple (\d+) (.+) in pairs: (\d+) sets? of (\d+), one driver each, one slot on the track\.$/, "Koppla ihop $1 $2 parvis: $3 par med plats för $4, en förare per par och bara en plats på spåret."],
+  [/^Couple · (.+)$/, "Koppla · $1"],
+  [/^(\d+) coupled sets? on this line\.$/, "$1 kopplade par på den här linjen."],
+  [/^Coupled sets need longer platforms: make (.+) a (Station|Hub) \(Look tool, click a stop\)\.$/, (_m, w, k) => `Kopplade par behöver längre plattformar: gör ${w.replace(/^(\d+) of the stops$/, "$1 av hållplatserna")} till ${k === "Hub" ? "en knutpunkt" : "en station"} (Titta-verktyget, klicka på en hållplats).`],
+  [/^Coupled (\d+) pairs?\.$/, "Kopplade ihop $1 par."],
+  [/^Uncoupled (\d+) sets?\.$/, "Kopplade isär $1 par."],
+  [/^Line (\d+) now runs (\d+) coupled (.+) sets?: (\d+) aboard each, one driver\.$/, "Linje $1 kör nu $2 kopplade par av $3: $4 ombord på varje, en förare."],
+  [/^(\d{4}): new in the shop$/, "$1: nytt i butiken"],
+  [/^(\d{4}): new in the shop: (.+)\.$/, "$1: nytt i butiken: $2."],
   [/^([\d\s]+) km · (.+) a ticket$/, "$1 km · $2 per biljett"],
   [/^(\d+) from (.+)$/, "$1 från $2"],
   [/^([\d\s]+) of ([\d\s]+) a day$/, "$1 av $2 om dagen"],

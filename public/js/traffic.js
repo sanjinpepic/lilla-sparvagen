@@ -915,7 +915,10 @@ export function createTraffic(ctx) {
       if (geo.doors) {
         const d = geo.doors;
         const parts3 = [d.opening, d.leafL, d.leafR].map((gg) => { const m = new THREE.Mesh(gg, ctx.vcMat); m.visible = false; mesh.add(m); return m; });
-        mesh.userData.doors = { opening: parts3[0], L: parts3[1], R: parts3[2], slide: d.slide };
+        const hole = new THREE.Mesh(d.hole, ctx.cabinMat);
+        hole.visible = false;
+        mesh.add(hole);
+        mesh.userData.doors = { opening: parts3[0], hole, L: parts3[1], R: parts3[2], slide: d.slide };
       }
       if (geo.spark) mesh.userData.spark = new THREE.Vector3(...geo.spark);
       mesh.userData.slots = geo.slots ?? [];
@@ -1200,7 +1203,7 @@ export function createTraffic(ctx) {
         const d = sec.userData.doors;
         if (!d) continue;
         const show = open > 0.01;
-        d.opening.visible = d.L.visible = d.R.visible = show;
+        d.opening.visible = d.hole.visible = d.L.visible = d.R.visible = show;
         d.L.position.x = -d.slide * open;
         d.R.position.x = d.slide * open;
       }

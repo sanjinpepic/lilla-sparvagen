@@ -194,13 +194,25 @@ function linePageHtml(l) {
       <button class="btn" data-act="shop" data-line="${l.id}" ${l.broken ? "disabled" : ""}>${icon("cart", 16)} Buy vehicle</button>
       ${last ? `<button class="btn ghost" data-act="buy" data-type="${last.id}" data-line="${l.id}" ${l.broken || ctx.st.money < last.cost ? "disabled" : ""}>+1 ${ctx.esc(last.short ?? last.name.split(" ")[0])}<small>${ctx.kr(last.cost)}</small></button>` : ""}
     </div>
+    ${coupleHtml(l, vs)}
     <div class="vehTable">${vs.map((v) => vehicleRowHtml(v, l)).join("") || `<div class="empty small">No vehicles yet. Buy one to get the line running.</div>`}</div>
   </div>`;
+}
+/** Couple a line's vehicles in pairs (or split the sets again). */
+function coupleHtml(l, vs) {
+  const plan = G.couplePlan(ctx.st, l), sets = vs.filter((v) => (G.VEHICLES[v.type]?.units ?? 1) > 1).length;
+  if (!plan && !sets) return "";
+  const m = plan && MODEL[plan.type];
+  const offer = plan
+    ? `<span>Couple ${plan.pairs * 2} ${ctx.esc(MODEL[plan.base]?.short ?? MODEL[plan.base]?.name ?? "")} in pairs: ${plan.pairs} set${plan.pairs === 1 ? "" : "s"} of ${m?.cap ?? ""}, one driver each, one slot on the track.${plan.lock ? `<small class="bad">${ctx.esc(plan.lock)}</small>` : ""}</span>
+      <button class="btn" data-act="couple" data-line="${l.id}" type="button" ${plan.lock || ctx.st.money < plan.fee ? "disabled" : ""}>Couple · ${ctx.kr(plan.fee)}</button>`
+    : `<span>${sets} coupled set${sets === 1 ? "" : "s"} on this line.</span>`;
+  return `<div class="lpCouple">${icon("tram", 15)}${offer}${sets ? `<button class="btn ghost small" data-act="uncouple" data-line="${l.id}" type="button">Uncouple</button>` : ""}</div>`;
 }
 /** A full-up line: more vehicles won't fit, bigger ones will. */
 function swapHtml(l) {
   const sw = G.biggerVehicles(ctx.st, l);
-  if (!sw) return `<div class="lpAdvice">${icon("alert", 15)}<span>Full up: the vehicles queue nose to tail and none bigger are on sale yet. Give part of the route its own track as a second line.</span></div>`;
+  if (!sw) return `<div class="lpAdvice">${icon("alert", 15)}<span>Full up: the vehicles queue nose to tail and none bigger are on sale yet. ${G.couplePlan(ctx.st, l) ? "Couple them in pairs (below), or give" : "Give"} part of the route its own track as a second line.</span></div>`;
   const m = MODEL[sw.type];
   return `<div class="lpAdvice">${icon("alert", 15)}<span>Full up: more vehicles won't fit. Swap ${sw.n} for <b>${ctx.esc(m?.name ?? sw.type)}</b> (${m?.cap ?? ""} each), the old ones back at half price.</span>
     <button class="btn" data-act="swap" data-line="${l.id}" data-type="${sw.type}" ${ctx.st.money < sw.cost ? "disabled" : ""}>Swap · ${ctx.kr(sw.cost)}</button></div>`;
@@ -638,6 +650,12 @@ ctx.$("tabBody").addEventListener("click", (e) => {
     ctx.checkpoint("swap vehicles");
     const res = G.swapVehicles(ctx.st, Number(b.dataset.line), b.dataset.type);
     if (res.ok) { play("buy"); ctx.flashHint(`Swapped ${res.n} for bigger ones.${res.reason ? " " + res.reason : ""}`); }
+    else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(res.reason); }
+  }
+  else if (act === "couple" || act === "uncouple") {
+    ctx.checkpoint(act === "couple" ? "couple vehicles" : "uncouple vehicles");
+    const res = (act === "couple" ? G.coupleVehicles : G.uncoupleVehicles)(ctx.st, Number(b.dataset.line));
+    if (res.ok) { play(act === "couple" ? "buy" : "click"); ctx.flashHint(act === "couple" ? `Coupled ${res.n} pair${res.n === 1 ? "" : "s"}.` : `Uncoupled ${res.n} set${res.n === 1 ? "" : "s"}.`); }
     else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(res.reason); }
   }
   else if (act === "buy") {

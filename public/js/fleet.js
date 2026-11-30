@@ -69,6 +69,14 @@ export const MODELS = [
     shape: { floor: 0.08, height: 0.29, wd: 0.27, belt: 0.47, nose: "vintage", noseLen: 0.04, ws: 0.5, windows: "separate", bogies: "single", roof: "clerestory", collector: "bow", lights: "single", joints: "coupler", doors: [0.12, 0.88], stripes: [{ y: 0.43, h: 0.02, color: "stripe" }] },
   },
   {
+    id: "se_trailer", name: "Motor car and trailer", short: "With trailer", city: "Sweden", flag: "🇸🇪", kind: "tram",
+    blurb: "A 1920s motor car pulling a trailer, the way every Swedish city doubled its trams before the war. Twice the seats for one driver.",
+    cap: 58, speed: 1.6, run: 2.1, cost: 3900, needs: null,
+    sections: [{ len: 0.6, cab: 1, panto: true }, { len: 0.54, cab: -1, panto: false }], gap: 0.07,
+    colors: { body: "#3d6fa8", upper: "#f1e4c2", stripe: "#2a4f7c", window: "#2a3a46", roof: "#5b6166", front: "#3d6fa8", door: "#2a4f7c" },
+    shape: { floor: 0.08, height: 0.29, wd: 0.27, belt: 0.46, nose: "vintage", noseLen: 0.035, ws: 0.5, windows: "separate", bogies: "visible", roof: "clerestory", collector: "bow", lights: "single", joints: "coupler", doors: [0.12, 0.88], stripes: [{ y: 0.44, h: 0.02, color: "stripe" }] },
+  },
+  {
     id: "mlm_mustang", name: "Malmö Mustang", short: "Mustang", city: "Malmö", flag: "🇸🇪", kind: "tram",
     blurb: "Malmö's 1946 bogie tram in green and cream, the last kind to run on line 4 before the trams stopped in 1973.",
     cap: 36, speed: 2.0, run: 1.75, cost: 3100, needs: null,
@@ -123,6 +131,87 @@ export const MODELS = [
     sections: [{ len: 0.5, cab: 1, panto: true }, { len: 0.22, cab: 0, short: true }, { len: 0.5, cab: -1 }], gap: 0.03,
     colors: { body: "#5aa9e0", upper: "#f4f6f7", stripe: "#2f78c4", window: "#22303b", roof: "#d9dde0", front: "#5aa9e0", door: "#2f78c4", mask: "#1a242c" },
     shape: { floor: 0.07, height: 0.3, wd: 0.28, belt: 0.48, nose: "slope", noseLen: 0.05, ws: 0.42, windows: "band", bogies: "visible", roof: "flat", collector: "panto", lights: "round", joints: "bellows", doors: [0.2, 0.8], stripes: [{ y: 0.46, h: 0.03, color: "stripe" }] },
+  },
+  // ---- classics from round the world
+  {
+    id: "mil_ventotto", name: "Ventotto", city: "Milan", flag: "🇮🇹", kind: "tram",
+    blurb: "Milan's 1928 'Peter Witt' car: long, orange and cream, with a door in the middle. Some still rattle round the Duomo nearly a century on.",
+    cap: 46, speed: 1.8, run: 1.7, cost: 3000, needs: null,
+    sections: single(0.8), gap: 0,
+    colors: { body: "#e9832b", upper: "#f2e6c8", stripe: "#b85c17", window: "#2a3a46", roof: "#5b6166", front: "#e9832b", door: "#b85c17" },
+    shape: { floor: 0.08, height: 0.3, wd: 0.27, belt: 0.46, nose: "vintage", noseLen: 0.035, ws: 0.5, windows: "separate", bogies: "visible", roof: "rounded", collector: "bow", lights: "single", joints: "coupler", doors: [0.1, 0.5, 0.9], stripes: [{ y: 0.44, h: 0.02, color: "stripe" }] },
+  },
+  {
+    id: "tor_pcc", name: "PCC streamliner", short: "PCC", city: "Toronto", flag: "🇨🇦", kind: "tram",
+    blurb: "The 1938 streamlined car that modernised trams everywhere: rounded at both ends, red with a cream belt, smooth, quiet and quick away from a stop.",
+    cap: 50, speed: 2.2, run: 1.9, cost: 3400, accel: 1.2, needs: null,
+    sections: single(0.7), gap: 0,
+    colors: { body: "#c8202b", upper: "#c8202b", stripe: "#f1e4c2", window: "#22303b", roof: "#d9d6cc", front: "#c8202b", door: "#8e1720" },
+    shape: { floor: 0.07, height: 0.3, wd: 0.28, belt: 0.5, nose: "pcc", noseLen: 0.08, ws: 0.52, windows: "band", bogies: "visible", roof: "rounded", collector: "pole", lights: "round", joints: "coupler", doors: [0.15, 0.6], stripes: [{ y: 0.42, h: 0.05, color: "stripe" }] },
+  },
+  {
+    id: "de_gt6", name: "Düwag GT6", short: "GT6", city: "Germany", flag: "🇩🇪", kind: "tram",
+    blurb: "The 1956 articulated tram that half of Germany bought: cream with a red band, a bend in the middle and big windows all round.",
+    cap: 64, speed: 2.2, run: 2.4, cost: 4200, needs: null,
+    sections: [{ len: 0.5, cab: 1, panto: true }, { len: 0.5, cab: -1 }], gap: 0.035,
+    colors: { body: "#efe6cf", upper: "#efe6cf", stripe: "#b3242a", window: "#22303b", roof: "#d6d0c0", front: "#efe6cf", door: "#b3242a" },
+    shape: { floor: 0.07, height: 0.3, wd: 0.28, nose: "round", noseLen: 0.05, ws: 0.5, windows: "band", bogies: "visible", roof: "rounded", collector: "panto", lights: "round", joints: "bellows", doors: [0.2, 0.75], stripes: [{ y: 0.3, h: 0.06, color: "stripe" }] },
+  },
+  {
+    id: "ams_3g", name: "Werkspoor 3G", short: "3G", city: "Amsterdam", flag: "🇳🇱", kind: "tram",
+    blurb: "Amsterdam's long three-part tram of the late fifties, in blue and cream, with a conductor at his own little desk by the back door.",
+    cap: 68, speed: 2.2, run: 2.6, cost: 4500, needs: null,
+    sections: [{ len: 0.44, cab: 1, panto: true }, { len: 0.3, cab: 0 }, { len: 0.44, cab: -1 }], gap: 0.03,
+    colors: { body: "#2a5aa8", upper: "#f3efe0", stripe: "#1d3f78", window: "#22303b", roof: "#d6d3c8", front: "#2a5aa8", door: "#1d3f78" },
+    shape: { floor: 0.07, height: 0.3, wd: 0.28, belt: 0.47, nose: "round", noseLen: 0.05, ws: 0.48, windows: "band", bogies: "visible", roof: "rounded", collector: "panto", lights: "round", joints: "bellows", doors: [0.2, 0.8], stripes: [{ y: 0.45, h: 0.025, color: "stripe" }] },
+  },
+  {
+    id: "cz_t3", name: "Tatra T3", short: "T3", city: "Prague", flag: "🇨🇿", kind: "tram",
+    blurb: "The most-built tram in history: more than 13 000, from Prague to Vladivostok. Red and cream, rounded ends, and it lasts for ever.",
+    cap: 54, speed: 2.3, run: 2.1, cost: 3800, accel: 1.1, needs: null,
+    sections: single(0.74), gap: 0,
+    colors: { body: "#d0202e", upper: "#f2e8cc", stripe: "#f2e8cc", window: "#22303b", roof: "#e3dccb", front: "#d0202e", door: "#a3171f" },
+    shape: { floor: 0.07, height: 0.3, wd: 0.28, belt: 0.5, nose: "round", noseLen: 0.07, ws: 0.5, windows: "separate", bogies: "visible", roof: "rounded", collector: "panto", lights: "round", joints: "coupler", doors: [0.14, 0.5, 0.86], stripes: [{ y: 0.12, h: 0.035, color: "stripe" }] },
+  },
+  {
+    id: "cz_k2", name: "Tatra K2", short: "K2", city: "Brno", flag: "🇨🇿", kind: "tram",
+    blurb: "The classic articulated Tatra: two rounded bodies on three bogies, red and cream. Brno ran them for half a century.",
+    cap: 76, speed: 2.3, run: 2.8, cost: 5000, needs: null,
+    sections: [{ len: 0.52, cab: 1, panto: true }, { len: 0.52, cab: -1 }], gap: 0.04,
+    colors: { body: "#d0202e", upper: "#f2e8cc", stripe: "#f2e8cc", window: "#22303b", roof: "#e3dccb", front: "#d0202e", door: "#a3171f" },
+    shape: { floor: 0.07, height: 0.3, wd: 0.28, belt: 0.5, nose: "round", noseLen: 0.07, ws: 0.5, windows: "separate", bogies: "visible", roof: "rounded", collector: "panto", lights: "round", joints: "bellows", doors: [0.15, 0.55, 0.9], stripes: [{ y: 0.12, h: 0.035, color: "stripe" }] },
+  },
+  {
+    id: "zh_tram2000", name: "Tram 2000", short: "Tram 2000", city: "Zürich", flag: "🇨🇭", kind: "tram",
+    blurb: "Zürich's crisp 1976 tram in blue and white: square, sensible and on time to the second.",
+    cap: 66, speed: 2.4, run: 2.8, cost: 5200, needs: null,
+    sections: [{ len: 0.54, cab: 1, panto: true }, { len: 0.54, cab: -1 }], gap: 0.035,
+    colors: { body: "#2b63b5", upper: "#f4f5f6", stripe: "#1d4a8c", window: "#1f2b34", roof: "#d8dcdf", front: "#2b63b5", door: "#1d4a8c", mask: "#151a1f" },
+    shape: { floor: 0.07, height: 0.3, wd: 0.28, belt: 0.42, nose: "flat", noseLen: 0.04, ws: 0.44, windows: "band", bogies: "visible", roof: "flat", collector: "panto", lights: "round", joints: "bellows", doors: [0.15, 0.55, 0.88], stripes: [] },
+  },
+  {
+    id: "cz_kt8", name: "Tatra KT8D5", short: "KT8", city: "Prague", flag: "🇨🇿", kind: "tram",
+    blurb: "A three-part Tatra with a cab at each end, built for the long hilly lines out of Prague and Košice. Huge, and it never needs a loop.",
+    cap: 90, speed: 2.4, run: 3.6, cost: 6600, needs: null,
+    sections: [{ len: 0.46, cab: 1, panto: true }, { len: 0.32, cab: 0 }, { len: 0.46, cab: -1, panto: true }], gap: 0.03,
+    colors: { body: "#d0202e", upper: "#f2e8cc", stripe: "#f2e8cc", window: "#1f2b34", roof: "#d9d3c4", front: "#d0202e", door: "#a3171f", mask: "#161b20" },
+    shape: { floor: 0.07, height: 0.31, wd: 0.29, belt: 0.48, nose: "slope", noseLen: 0.05, ws: 0.42, windows: "band", bogies: "visible", roof: "flat", collector: "panto", lights: "slit", joints: "bellows", doors: [0.2, 0.8], stripes: [{ y: 0.12, h: 0.035, color: "stripe" }] },
+  },
+  {
+    id: "cz_14t", name: "Škoda 14T", short: "14T", city: "Prague", flag: "🇨🇿", kind: "tram",
+    blurb: "Prague's low-floor tram styled by Porsche: red and grey, five modules, a sharp face with slim lamps.",
+    cap: 70, speed: 2.4, run: 3.8, cost: 6400, needs: null,
+    sections: modular(5, 0.33, 0.3, 0.17, 2), gap: 0.02,
+    colors: { body: "#d0202e", upper: "#e9e9e6", stripe: "#5d646b", window: "#1f2b34", roof: "#c9ccce", front: "#d0202e", door: "#5d646b", mask: "#15191d" },
+    shape: { floor: 0.03, height: 0.31, wd: 0.3, belt: 0.4, nose: "slope", noseLen: 0.08, ws: 0.36, windows: "tall", bogies: "hidden", roof: "equipment", collector: "panto", lights: "slit", joints: "bellows", doors: [0.5], stripes: [{ y: 0.04, h: 0.06, color: "stripe" }] },
+  },
+  {
+    id: "cz_15t", name: "Škoda 15T ForCity", short: "15T", city: "Prague", flag: "🇨🇿", kind: "tram",
+    blurb: "The long red and cream ForCity: four sections, every one on its own bogies, so it glides through Prague's tight curves.",
+    cap: 82, speed: 2.6, run: 4.2, cost: 7800, needs: null,
+    sections: tramSections(4, 0.38, 0.36, 1), gap: 0.02,
+    colors: { body: "#d0202e", upper: "#f2ead2", stripe: "#3a3f44", window: "#1f2b34", roof: "#d6d2c6", front: "#d0202e", door: "#3a3f44", mask: "#14181c" },
+    shape: { floor: 0.03, height: 0.31, wd: 0.3, belt: 0.42, nose: "slope", noseLen: 0.1, ws: 0.34, windows: "tall", bogies: "hidden", roof: "equipment", collector: "panto", lights: "slit", joints: "bellows", doors: [0.5], stripes: [{ y: 0.04, h: 0.05, color: "stripe" }] },
   },
   // ---- modern low-floor trams
   {
@@ -222,6 +311,30 @@ export const MODELS = [
     colors: { body: "#eef0ef", upper: "#eef0ef", stripe: "#00866e", window: "#1f2b34", roof: "#c9cfcd", front: "#1b4f8a", door: "#00866e" },
     shape: { floor: 0.08, height: 0.3, wd: 0.31, nose: "slope", noseLen: 0.09, ws: 0.4, windows: "band", bogies: "rubber", roof: "rounded", collector: "none", lights: "round", joints: "coupler", doors: [0.2, 0.5, 0.8], stripes: [{ y: 0.25, h: 0.05, color: "stripe" }] },
   },
+  {
+    id: "lon_1973", name: "Tube, 1973 stock", short: "Tube", city: "London", flag: "🇬🇧", kind: "metro",
+    blurb: "Bare aluminium, red doors and a low round roof to fit the Piccadilly line's narrow tunnels. Mind the gap.",
+    cap: 130, speed: 4.0, run: 8.4, cost: 13000, needs: "train",
+    sections: cars(3, 0.8), gap: 0.04,
+    colors: { body: "#c4c9cd", upper: "#c4c9cd", stripe: "#c8102e", window: "#1f2b34", roof: "#b3b9be", front: "#c8102e", door: "#c8102e", mask: "#14181c" },
+    shape: { floor: 0.07, height: 0.27, wd: 0.29, nose: "flat", noseLen: 0.03, ws: 0.42, windows: "band", bogies: "visible", roof: "rounded", collector: "none", lights: "round", joints: "coupler", doors: [0.18, 0.5, 0.82], stripes: [] },
+  },
+  {
+    id: "msk_717", name: "81-717", short: "81-717", city: "Moscow", flag: "🌐", kind: "metro",
+    blurb: "The Moscow metro's blue workhorse, with a white stripe and a big flat face. It ran from Prague to Tashkent, every ninety seconds.",
+    cap: 150, speed: 4.2, run: 9, cost: 14500, needs: "train",
+    sections: cars(3, 0.86), gap: 0.04,
+    colors: { body: "#3a73b8", upper: "#3a73b8", stripe: "#eef1f3", window: "#1f2b34", roof: "#9aa3aa", front: "#3a73b8", door: "#2b5891", mask: "#141a20" },
+    shape: { floor: 0.08, height: 0.31, wd: 0.32, nose: "flat", noseLen: 0.04, ws: 0.48, windows: "band", bogies: "visible", roof: "rounded", collector: "none", lights: "round", joints: "coupler", doors: [0.14, 0.38, 0.62, 0.86], stripes: [{ y: 0.3, h: 0.05, color: "stripe" }] },
+  },
+  {
+    id: "cph_metro", name: "Copenhagen Metro", short: "Cph Metro", city: "Copenhagen", flag: "🇩🇰", kind: "metro",
+    blurb: "No driver at all: sit at the very front and watch the tunnel come at you. Short, light, and round the clock.",
+    cap: 110, speed: 4.4, run: 7.6, cost: 15000, accel: 1.4, needs: "train",
+    sections: cars(3, 0.62), gap: 0.03,
+    colors: { body: "#c9ced2", upper: "#c9ced2", stripe: "#d2232a", window: "#1a2027", roof: "#b9c0c6", front: "#c9ced2", door: "#3a3f44", mask: "#121619" },
+    shape: { floor: 0.06, height: 0.3, wd: 0.3, nose: "round", noseLen: 0.08, ws: 0.2, windows: "tall", frame: 0.03, bogies: "visible", roof: "flat", collector: "none", lights: "slit", joints: "gangway", doors: [0.25, 0.75], stripes: [{ y: 0.06, h: 0.04, color: "stripe" }] },
+  },
   // ---- commuter trains (need the train unlock)
   {
     id: "train", name: "X60 Pendeltåg", city: "Stockholm", flag: "🇸🇪", kind: "train",
@@ -254,6 +367,47 @@ export const MODELS = [
     sections: cars(3, 0.95, 1), gap: 0.06,
     colors: { body: "#f1f2f4", upper: "#f1f2f4", stripe: "#2b4fa2", window: "#1f2b34", roof: "#c3cad0", front: "#e3302b", door: "#2b4fa2" },
     shape: { floor: 0.05, height: 0.45, wd: 0.32, nose: "slope", noseLen: 0.06, ws: 0.58, windows: "double", bogies: "visible", roof: "rounded", collector: "panto", lights: "round", joints: "coupler", doors: [0.18, 0.5, 0.82], stripes: [{ y: 0.04, h: 0.05, color: "stripe" }, { y: 0.5, h: 0.02, color: "front" }] },
+  },
+  // ---- high-speed trains: fast, huge and dear
+  {
+    id: "jp_0", name: "Shinkansen 0 series", short: "Shinkansen", city: "Japan", flag: "🇯🇵", kind: "train",
+    blurb: "The first bullet train, 1964: white and blue, with that round nose. Tokyo to Osaka in four hours, and the world never looked back.",
+    cap: 280, speed: 5.6, run: 17, cost: 34000, accel: 0.8, needs: "train",
+    sections: cars(4, 0.9, 1), gap: 0.04,
+    colors: { body: "#f4f4f1", upper: "#f4f4f1", stripe: "#1d3a8a", window: "#1a2433", roof: "#d6d8da", front: "#f4f4f1", door: "#1d3a8a", mask: "#1a2433" },
+    shape: { floor: 0.06, height: 0.33, wd: 0.32, nose: "bullet", noseLen: 0.28, ws: 0.5, windows: "band", frame: 0.05, bogies: "hidden", roof: "rounded", collector: "panto", lights: "round", joints: "gangway", doors: [0.08, 0.92], stripes: [{ y: 0.06, h: 0.12, color: "stripe" }] },
+  },
+  {
+    id: "fr_tgv", name: "TGV Sud-Est", short: "TGV", city: "France", flag: "🇫🇷", kind: "train",
+    blurb: "The orange TGV of 1981: a power car at each end, low coaches between, and a world record for a train on wheels.",
+    cap: 260, speed: 6.0, run: 18, cost: 38000, accel: 0.7, needs: "train",
+    sections: [
+      { len: 0.66, cab: 1, panto: true, role: "loco" },
+      ...coaches(3, 0.8),
+      { len: 0.66, cab: -1, panto: true, role: "loco" },
+    ], gap: 0.04,
+    colors: { body: "#e2651a", upper: "#e2651a", stripe: "#f3efe6", window: "#1d2329", roof: "#b8bcbf", front: "#e2651a", door: "#a9480f", mask: "#1d2329" },
+    shape: { floor: 0.05, height: 0.31, wd: 0.31, nose: "wedge", noseLen: 0.24, ws: 0.42, windows: "band", frame: 0.06, bogies: "visible", roof: "rounded", collector: "panto", lights: "slit", joints: "gangway", doors: [0.07, 0.93], stripes: [{ y: 0.3, h: 0.05, color: "stripe" }] },
+  },
+  {
+    id: "de_ice1", name: "ICE 1", short: "ICE", city: "Germany", flag: "🇩🇪", kind: "train",
+    blurb: "Germany's white express with the red stripe: a power car at each end and a long row of quiet, wide coaches.",
+    cap: 270, speed: 5.9, run: 17.5, cost: 37000, accel: 0.8, needs: "train",
+    sections: [
+      { len: 0.68, cab: 1, panto: true, role: "loco" },
+      ...coaches(3, 0.84),
+      { len: 0.68, cab: -1, panto: true, role: "loco" },
+    ], gap: 0.04,
+    colors: { body: "#f2f3f4", upper: "#f2f3f4", stripe: "#e3051b", window: "#1d2329", roof: "#d5d8db", front: "#f2f3f4", door: "#c7ccd0", mask: "#1d2329" },
+    shape: { floor: 0.05, height: 0.33, wd: 0.32, nose: "round", noseLen: 0.2, ws: 0.44, windows: "band", frame: 0.06, bogies: "visible", roof: "rounded", collector: "panto", lights: "slit", joints: "gangway", doors: [0.07, 0.93], stripes: [{ y: 0.1, h: 0.05, color: "stripe" }] },
+  },
+  {
+    id: "jp_e5", name: "Shinkansen E5 Hayabusa", short: "E5", city: "Japan", flag: "🇯🇵", kind: "train",
+    blurb: "Green and white, with a pink stripe and a nose fifteen metres long to calm the tunnel boom. The quickest thing on your rails.",
+    cap: 320, speed: 6.5, run: 20, cost: 42000, accel: 0.8, needs: "train",
+    sections: cars(4, 0.92, 1), gap: 0.04,
+    colors: { body: "#f4f4f1", upper: "#1f8a5a", stripe: "#e5679b", window: "#1a2433", roof: "#1f8a5a", front: "#f4f4f1", door: "#d6d8da", mask: "#1a2433" },
+    shape: { floor: 0.06, height: 0.32, wd: 0.32, belt: 0.55, nose: "wedge", noseLen: 0.4, ws: 0.55, windows: "band", frame: 0.04, bogies: "hidden", roof: "rounded", collector: "panto", lights: "slit", joints: "gangway", doors: [0.08, 0.92], stripes: [{ y: 0.53, h: 0.03, color: "stripe" }] },
   },
   // ---- SJ: Swedish mainline trains
   {
@@ -426,7 +580,28 @@ export const MODELS = [
   },
 ];
 
-export const MODEL = Object.fromEntries(MODELS.map((m) => [m.id, m]));
+// ---- coupled sets: two of the same vehicle running as one, with one driver
+// They're not in the shop: you couple vehicles you already run (and need long enough platforms).
+export const COUPLE_SUFFIX = "+2";
+/** Rail vehicles can run in pairs; buses, ferries and locomotive-hauled trains can't. */
+export const canCouple = (m) => !!m && ["tram", "metro", "train"].includes(m.kind) && !m.sections.some((s) => s.role === "loco") && !m.coupled;
+export const COUPLED = MODELS.filter(canCouple).map((m) => ({
+  ...m,
+  id: m.id + COUPLE_SUFFIX,
+  name: `${m.name} ×2`,
+  short: `${m.short ?? m.name.split(" ")[0]} ×2`,
+  cap: m.cap * 2,
+  run: m.run * 1.7, // one driver for both
+  cost: m.cost * 2,
+  sections: [...m.sections, ...m.sections],
+  gap: Math.max(m.gap, 0.05),
+  coupled: 2,
+  base: m.id,
+}));
+/** The single vehicle a set is made of (the vehicle itself when it isn't a set). */
+export const baseOf = (id) => (id?.endsWith(COUPLE_SUFFIX) ? id.slice(0, -COUPLE_SUFFIX.length) : id);
+
+export const MODEL = Object.fromEntries([...MODELS, ...COUPLED].map((m) => [m.id, m]));
 
 /** Total consist length in tiles. */
 export function consistLength(m) {

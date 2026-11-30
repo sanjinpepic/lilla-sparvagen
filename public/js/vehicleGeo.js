@@ -320,10 +320,11 @@ export function sectionGeo(model, sec, lineColor, tail = false) {
   const doorXs = loco ? ends(sec.cab).map((e) => e * (len / 2 - 0.105)) : (sec.short ? [0.5] : S.doors ?? []).map((fx) => -len / 2 + fx * len);
   const dc = c.door ?? c.stripe;
   // the leaves that slide apart at a stop, over a dark doorway (shown only while open)
-  const opening = parts(), leafL = parts(), leafR = parts();
+  // (the doorway itself is drawn like the window glass, so it's lit inside at night just as they are)
+  const opening = parts(), hole = parts(), leafL = parts(), leafR = parts();
   for (const x of loco ? [] : doorXs) {
     const dy = f + doorH / 2 + 0.005;
-    opening.add(Box(doorW, doorH, wd + 0.019), "#262c31", { x, y: dy });
+    hole.add(Box(doorW, doorH, wd + 0.019), "#262c31", { x, y: dy });
     opening.add(Box(doorW * 0.9, 0.006, wd + 0.02), "#ffe7a8", { x, y: f + doorH - 0.004 }); // the light over the door
     const gLo = glassBottom ? Math.max(f + doorH * 0.3, Math.min(glassBottom, f + doorH * 0.6)) : f + doorH * 0.4, gHi = Math.min(glassTop, f + doorH * 0.94);
     for (const [leaf, sg] of [[leafL, -1], [leafR, 1]]) {
@@ -498,7 +499,7 @@ export function sectionGeo(model, sec, lineColor, tail = false) {
   out.slots = [];
   for (const [x, y, w, hh] of seatPanes) for (const sg of [-1, 1]) out.slots.push({ x, y: y - hh / 2, h: hh, z: sg });
   out.inside = { len, f, h, top, wd, panes: seatPanes, doorXs: loco ? [] : doorXs, seat: c.seat ?? (vintage ? "#8a5a36" : bus ? "#2f4f7a" : "#2f5d8a"), wall: c.inside ?? (vintage ? "#d9c7a2" : "#ece6d8") };
-  if (!loco && doorXs.length) out.doors = { opening: opening.merge(), leafL: leafL.merge(), leafR: leafR.merge(), slide: doorW * 0.46 };
+  if (!loco && doorXs.length) out.doors = { opening: opening.merge(), hole: hole.merge(), leafL: leafL.merge(), leafR: leafR.merge(), slide: doorW * 0.46 };
   sectionCache.set(key, out);
   return out;
 }

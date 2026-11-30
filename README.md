@@ -56,9 +56,11 @@ Every Sunday night brings a **weekly report**, graded A to E on how happy riders
 | Year | Era | What it brings | To get there |
 |---|---|---|---|
 | 1904 | Electric trams | Vintage trams. The city looks like an old photo. | The start |
-| 1950 | Tunnelbanan | The Cx, MP 89 and PCC, the Malmö Mustang, double-decker buses and flights | 5 districts open, 40 000 riders |
-| 1968 | Pendeltåget | Commuter trains, the C20, M29 and M31, and the city buses | 8 districts, 180 000 riders |
-| 2002 | Spårväg City | Modern low-floor trams, the C30, X2, X40 and X55, and electric buses | 11 districts, 500 000 riders |
+| 1950 | Tunnelbanan | Metros, double-decker buses and flights | 5 districts open, 100 000 riders |
+| 1968 | Pendeltåget | Commuter trains and the city buses | 8 districts, 350 000 riders |
+| 2002 | Spårväg City | Modern low-floor trams and electric buses | 11 districts, 800 000 riders |
+
+**The years in between:** the clock runs with your city. Within an era the year moves on as your riders add up (and at least once a year by the calendar), from the era's year towards the next one's, and waits the year before the next era until you've earned it. In the last era it runs on to 2026 at 1.8 million riders. New vehicles reach the shop year by year in between: a toast and the newspaper say what's new.
 
 Demand grows with the eras too: the 1904 city is less than half as busy as a modern one, and a career city stays a little calmer than a challenge or free build. Careers also pay a bit less per ride, so money stays worth saving. Districts open at most one every 3.5 game days (about two a week).
 
@@ -188,7 +190,7 @@ The Bus stop tool (8) puts stops on any street.
 Every vehicle is modelled after a real one, toy-sized: rounded bodies, windows with frames, doors with seams and steps, bogies with wheels and springs, single-arm pantographs, mirrors, wipers, destination signs, and head and tail lights.
 
 **Alive on the line:**
-- **Doors:** at each stop the doors slide open onto a lit doorway, then shut just before the vehicle pulls away.
+- **Doors:** at each stop the doors slide open onto a doorway lit like the windows (warm at night), then shut just before the vehicle pulls away.
 - **Bus exhaust:** diesel buses puff from the tail pipe: a little while idling, a thick cloud as they pull away, most from the old ones with chrome grilles. Electric buses run clean.
 - **Sparks:** now and then a blue spark flashes where a pantograph, bow or trolley pole meets the wire, more often on frosty winter wires.
 - **Physics:** vehicles pull away smoothly (the push builds up over half a second), dip their nose when braking and squat a little pulling away, and lean out in curves. Buses lean and bounce the most. The X2 tilts *into* bends, like the real tilting train.
@@ -198,16 +200,19 @@ Every vehicle is modelled after a real one, toy-sized: rounded bodies, windows w
 
 | Kind | Swedish | From abroad |
 |---|---|---|
-| Trams | Stockholm A25 "Mustang", the Lidingöbanan train (motor car and trailer) and A32. Malmö Mustang (green, 1946). Göteborg M4 (1902), M25, M29, M31, M32 Sirio and M33 Flexity | Lisbon Remodelado, Melbourne W-class, Brussels PCC 7000 and T4000, Vienna ULF, Amsterdam 15G, Paris Citadis |
-| Metro | SL Cx (green), C20 (stainless), C30 (with LED strips beside the windscreen, red at the back) | Amsterdam M5, Paris MP 89 |
-| Trains | X60 Pendeltåg, SJ Rc6 with coaches, SJ X2 (tilts in bends), SJ X40 double-decker, SJ X55, Skåne's purple Pågatåg X61, Öresundståg | Desiro AM08, Dutch Sprinter, RER MI 09 |
+| Trams | Stockholm A25 "Mustang", the Lidingöbanan train and A32. A 1920s motor car and trailer. Malmö Mustang (green). Göteborg M4 (1902), M25, M29, M31, M32 Sirio and M33 Flexity | Lisbon Remodelado, Melbourne W-class, Milan Ventotto, Toronto PCC, Düwag GT6, Amsterdam Werkspoor 3G and 15G, Tatra T3, K2 and KT8D5, Zürich Tram 2000, Brussels PCC 7000 and T4000, Vienna ULF, Škoda 14T and 15T ForCity, Paris Citadis |
+| Metro | SL Cx (green), C20 (stainless), C30 (with LED strips beside the windscreen, red at the back) | London Tube (1973 stock), Moscow 81-717, Copenhagen Metro (no driver), Amsterdam M5, Paris MP 89 |
+| Trains | X60 Pendeltåg, SJ Rc6 with coaches, SJ X2 (tilts in bends), SJ X40 double-decker, SJ X55, Skåne's purple Pågatåg X61, Öresundståg | Shinkansen 0 series and E5 Hayabusa, TGV Sud-Est, ICE 1, Desiro AM08, Dutch Sprinter, RER MI 09 |
 | Buses | Stockholm, Göteborg and Malmö buses (see Buses above) | |
 | Ferries | Djurgården steam ferry, Waxholm boat, Göteborg's Älvsnabben (see Ferries above) | |
 
-In a career, each one arrives in its era:
-- **1950:** the Cx, the MP 89, the Malmö Mustang, Göteborg's M25, the Lidingöbanan train and the Waxholm boat.
-- **1968:** the C20, M29, M31, X60, Rc6 and the 1968 city buses.
-- **2002:** the C30, M5, X2, X40, X55, X61, Öresundståg, M32, M33, ULF and the modern buses.
+In a career, each one arrives in its own year, a few years apart:
+- **1904–1949:** the vintage trams, then the motor car and trailer (1910), W-class (1918), Ventotto (1924), Lidingöbanan train (1930), PCC streamliner (1937) and Malmö Mustang (1944).
+- **1950–1967:** the Cx and the Waxholm boat (1950), PCC 7000 (1952), Düwag GT6 (1955), M25 (1957), Werkspoor 3G (1959), Tatra T3 (1961), MP 89 (1963), the Shinkansen 0 series (1964) and the Tatra K2 (1966).
+- **1968–2001:** the X60, Rc6 and city buses (1968), M29, the Tube (1974), Tram 2000 (1976), AM08, 81-717, TGV (1981), M31, KT8D5 (1986), MI 09, X2 (1990), ICE (1991), Sprinter and C20 (1997).
+- **2002 on:** the A32, Copenhagen Metro and Öresundståg (2002), then the ULF, M5, X40, Citadis, M32, Škoda 14T (2006), X61, E5 and 15T (2011), X55, T4000, 15G, and the M33 and C30 (2020).
+
+**Coupled sets:** a full-up line can couple its trams, metros or trains in pairs (Lines tab, under Vehicles): twice the room, one driver (so 15% cheaper to run than two), and only one slot on the track, so the line carries more without queueing. A pair needs longer platforms: every stop on the line a Station for trams, a Hub for metros and trains. Coupling costs 400 kr a pair; Uncouple splits them again. Locomotive-hauled trains (Rc6, X2, TGV, ICE), buses and ferries don't couple.
 
 **Choosing:**
 - **Shop:** it opens on the kind your line runs and shows your city's own vehicles first, tagged **Local**. **New** marks what just arrived. Cards show the price per seat.

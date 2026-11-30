@@ -187,9 +187,16 @@ function drainEvents() {
       play("goal");
       ctx.setEraLook();
       ctx.R.rebuildTrack(); // new street surfaces for the new era
-      ctx.showCard(`<h2 class="withIcon">${pic("🗓️", 24)} ${e.year}: ${ctx.esc(e.title)}</h2><p>${ctx.esc(e.text)}</p><p class="muted">New in the shop: ${Object.entries(KIND_LABEL).map(([k, label]) => { const list = MODELS.filter((q) => G.ERA_OF[q.id] === e.n && q.kind === k).sort((a, b) => (isLocal(a, G.CITY.name) ? 0 : 1) - (isLocal(b, G.CITY.name) ? 0 : 1)); return list.length ? `${label}: ${list.map((q) => `<b>${ctx.esc(q.short ?? q.name)}</b>`).join(", ")}` : ""; }).filter(Boolean).join(" · ")}. The city grows busier too.</p>`, [{ label: "Onwards!", cls: "dark", do: () => {} }], () => {});
+      ctx.showCard(`<h2 class="withIcon">${pic("🗓️", 24)} ${e.year}: ${ctx.esc(e.title)}</h2><p>${ctx.esc(e.text)}</p><p class="muted">New in the shop: ${Object.entries(KIND_LABEL).map(([k, label]) => { const list = MODELS.filter((q) => G.YEAR_OF[q.id] === e.year && q.kind === k).sort((a, b) => (isLocal(a, G.CITY.name) ? 0 : 1) - (isLocal(b, G.CITY.name) ? 0 : 1)); return list.length ? `${label}: ${list.map((q) => `<b>${ctx.esc(q.short ?? q.name)}</b>`).join(", ")}` : ""; }).filter(Boolean).join(" · ")}. More arrive year by year as your city grows, and it grows busier too.</p>`, [{ label: "Onwards!", cls: "dark", do: () => {} }], () => {});
       ctx.news(`${e.year}: ${e.title}. ${e.text}`);
       ctx.chron("🗓️", `${e.year}: ${e.title}. ${e.text}`);
+      ctx.renderPanel();
+    } else if (ev.type === "arrivals") {
+      const names = ev.ids.map((id) => MODEL[id]).filter(Boolean).map((m) => `${m.short ?? m.name} (${m.cap})`);
+      play("ding");
+      toast("🚋", `${ev.year}: new in the shop`, names.join(", "));
+      ctx.news(`${ev.year}: new in the shop: ${names.join(", ")}.`);
+      ctx.chron("🚋", `${ev.year}: new in the shop: ${names.join(", ")}.`);
       ctx.renderPanel();
     } else if (ev.type === "resident") {
       ctx.news(ev.text);

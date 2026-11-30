@@ -72,7 +72,7 @@ function savePhoto() {
 
 // ---------------------------------------------------------------- what's new
 // Shown once after an update, the first time you enter a city (and any time from the main menu).
-const NEWS_ID = "2026-12-airlines";
+const NEWS_ID = "2026-12-years";
 function whatsNew(force, back = () => {}) {
   let seen = null;
   try { seen = localStorage.getItem("lilla.news"); } catch {}
@@ -82,6 +82,9 @@ function whatsNew(force, back = () => {}) {
   try { localStorage.setItem("lilla.news", NEWS_ID); } catch {}
   const item = (t, d) => `<li><b>${tr(t)}</b> ${tr(d)}</li>`; // whole sentences with markup: translated here, not on screen
   ctx.showCard(`<h2>What's new</h2><ul class="newsList">
+    ${item("Trams, metros and trains from round the world.", "The Tatra T3, K2 and KT8D5, Škoda 14T and 15T, Milan's Ventotto, the PCC streamliner, a Düwag GT6, Amsterdam's Werkspoor 3G, Zürich's Tram 2000, the London Tube, Moscow's 81-717, the Copenhagen Metro, the Shinkansen 0 and E5, the TGV and the ICE.")}
+    ${item("Couple them in pairs.", "A full-up line can run its trams, metros and trains as coupled sets: twice the room, one driver, one slot on the track. Every stop needs a longer platform first.")}
+    ${item("A century, year by year.", "The clock now runs with your city, and the eras take longer to earn. New vehicles reach the shop through the years in between, like the 1910 motor car with trailer.")}
     ${item("Move stations.", "Drag a station, stop, pier or depot to another tile (or Move on its card): it keeps its name, crowd and lines.")}
     ${item("Air routes.", "Fly from the airport to Visby, London, New York and more, with a fleet from the Saab Scandia to the A350 and the 747. Match the plane to the route: seats a day against the people who want to fly.")}
     ${item("Viaducts.", "Track up on pillars, over streets, tram streets and water, with a ramp up from street track and stations on the viaduct. A station can have a platform on all three levels.")}

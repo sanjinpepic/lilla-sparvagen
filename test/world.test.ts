@@ -2154,3 +2154,71 @@ describe("airlines", () => {
     expect(G.linkUnits(back, back.links[0])).toBeGreaterThan(0);
   });
 });
+
+describe("the years and the fleet's arrivals", () => {
+  test("the clock runs with the riders, and vehicles arrive year by year", () => {
+    const st: any = startMode("career", { seed: 4 });
+    expect(G.yearOf(st)).toBe(1904);
+    expect(G.vehicleLock(st, "se_trailer")).toMatch(/1910/);
+    st.delivered = G.ERAS[1].need.riders * 0.2; // a fifth of the way to the T-bana
+    expect(G.yearOf(st)).toBe(1913);
+    expect(G.vehicleLock(st, "se_trailer")).toBeNull();
+    expect(G.vehicleLock(st, "sthlm_lidingo")).toMatch(/1930/);
+    // the year waits for the era: never 1950 before the T-bana opens
+    st.delivered = G.ERAS[1].need.riders * 5;
+    expect(G.yearOf(st)).toBe(1949);
+    expect(G.vehicleLock(st, "sthlm_cx")).toMatch(/1950/);
+    // a year passing brings news of what's new in the shop
+    const fresh: any = startMode("career", { seed: 4 });
+    G.step(fresh, 1.1);
+    fresh.delivered = G.ERAS[1].need.riders * 0.2;
+    G.step(fresh, 1.1);
+    const ev = fresh.events.find((e: any) => e.type === "arrivals");
+    expect(ev?.ids).toContain("se_trailer");
+    // every vehicle has a year, and each era's own year brings something
+    for (const m of MODELS) expect(G.YEAR_OF[m.id]).toBeGreaterThanOrEqual(1904);
+    for (const e of G.ERAS) expect(MODELS.some((m: any) => G.YEAR_OF[m.id] === e.year)).toBe(true);
+  });
+});
+
+describe("coupled sets", () => {
+  test("two trams couple into one set once the platforms are long enough", () => {
+    const st: any = newGame(5);
+    st.money = 1e6;
+    const [a, b] = starter(st, 24, 40);
+    const line = createLine(st, [a.id, b.id]).line;
+    for (let k = 0; k < 5; k++) expect(buyVehicle(st, line.id, "tram").ok).toBe(true);
+    const plan = G.couplePlan(st, line);
+    expect(plan.pairs).toBe(2);
+    expect(plan.lock).toMatch(/platforms/);
+    expect(G.coupleVehicles(st, line.id).ok).toBe(false);
+    expect(buyVehicle(st, line.id, "tram+2").ok).toBe(false);
+    upgradeStation(st, a.id); upgradeStation(st, b.id);
+    expect(G.couplePlan(st, line).lock).toBeNull();
+    const money = st.money;
+    const r = G.coupleVehicles(st, line.id);
+    expect(r.ok).toBe(true);
+    const vs = st.vehicles.filter((v: any) => v.line === line.id);
+    expect(vs.length).toBe(3); // two sets and the odd one out
+    expect(vs.filter((v: any) => v.type === "tram+2").length).toBe(2);
+    expect(st.money).toBe(money - 2 * G.COUPLE_FEE);
+    const set = VEHICLES["tram+2"], one = VEHICLES.tram;
+    expect(set.cap).toBe(one.cap * 2);
+    expect(set.run).toBeLessThan(one.run * 2);
+    expect(set.len).toBeGreaterThan(one.len * 2);
+    // sets aren't in the shop, and aren't offered as "bigger vehicles"
+    expect(MODELS.some((m: any) => m.id === "tram+2")).toBe(false);
+    expect(G.biggerVehicles(st, line)?.type ?? "").not.toMatch(/\+2/);
+    // they run, and split again
+    for (let k = 0; k < 200; k++) step(st, 0.25);
+    expect(G.uncoupleVehicles(st, line.id).ok).toBe(true);
+    expect(st.vehicles.filter((v: any) => v.line === line.id && v.type === "tram").length).toBe(5);
+    // buses and ferries don't couple
+    expect(VEHICLES["bus_blue+2"]).toBeUndefined();
+    expect(VEHICLES["sj_rc6+2"]).toBeUndefined();
+    // and a set survives a save
+    G.coupleVehicles(st, line.id);
+    const back: any = deserialize(serialize(st));
+    expect(back.vehicles.filter((v: any) => v.type === "tram+2").length).toBe(2);
+  });
+});

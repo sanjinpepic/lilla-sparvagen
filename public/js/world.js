@@ -1,6 +1,6 @@
 // Lilla Spårvägen: game rules and simulation. No graphics in here.
 import { W, H, DISTRICTS, LANDMARKS, STATION_NAMES, ZONE, START_DISTRICTS, CITY, CITIES, onCity, setCity, generateMap, districtNeighbours, rng } from "./map.js";
-import { MODELS, consistLength } from "./fleet.js";
+import { MODELS, COUPLED, consistLength } from "./fleet.js";
 
 export const N = 1, E = 2, S = 4, WEST = 8, HAS = 16, TUNNEL = 32;
 export const DIRS = [
@@ -13,7 +13,7 @@ export const DIRS = [
 export const PRICES = { street: 80, track: 120, demolish: 180, bridge: 700, tunnel: 450, tunnelWater: 850, viaduct: 400, viaductWater: 800, passage: 150, station: 1800, depot: 6000, busStop: 500, road: 70, roadBridge: 550, pier: 2500 };
 // every model in the catalog, keyed by id ("tram" and "train" are the Stockholm A32 and X60)
 export const VEHICLES = Object.fromEntries(
-  MODELS.map((m) => [m.id, { name: m.name, city: m.city, kind: m.kind, cap: m.cap, speed: m.speed, run: m.run * 2.5, cost: m.cost, needs: m.needs, len: consistLength(m), accel: m.accel, curve: m.curve }]),
+  [...MODELS, ...COUPLED].map((m) => [m.id, { name: m.name, city: m.city, kind: m.kind, cap: m.cap, speed: m.speed, run: m.run * 2.5, cost: m.cost, needs: m.needs, len: consistLength(m), accel: m.accel, curve: m.curve, units: m.coupled ?? 1, base: m.base ?? m.id }]),
 );
 export const FOLLOW_GAP = 0.35; // tiles kept free behind the vehicle ahead in the same lane
 export const LINE_COLORS = ["#e4403a", "#2f8ae0", "#3fb35a", "#f2a516", "#9b59d0", "#e0559a", "#1fb5ad", "#8a6d3b"];
@@ -1080,6 +1080,8 @@ export function buyVehicle(st, lineId, type = "tram") {
   if (lock) return { ok: false, reason: lock };
   if (l.ferry || spec.kind === "ferry") { if (!(l.ferry && spec.kind === "ferry")) return { ok: false, reason: l.ferry ? "Ferry lines need boats." : "Boats run on ferry lines, between piers." }; }
   else if ((spec.kind === "bus") !== !!l.bus) return { ok: false, reason: l.bus ? "Bus lines need buses." : "Buses run on bus lines (bus stops), not on track." };
+  const short = platformLock(st, l, type);
+  if (short) return { ok: false, reason: short };
   if (spec.cost > st.money) return { ok: false, reason: "Not enough money." };
   const n = st.vehicles.filter((v) => v.line === lineId).length;
   const k = l.stops.length > 1 ? (n * Math.max(1, Math.floor(l.stops.length / 2))) % (l.stops.length - (l.loop ? 1 : 0)) : 0;
@@ -1108,7 +1110,17 @@ export function canTransfer(st, vid, lineId) {
   const kind = VEHICLES[v.type]?.kind;
   if (!!l.ferry !== (kind === "ferry")) return { ok: false, reason: l.ferry ? "Ferry lines need boats." : "Boats only sail between piers." };
   if (!l.ferry && !!l.bus !== (kind === "bus")) return { ok: false, reason: l.bus ? "Bus lines need buses." : "Buses can't run on track." };
+  const short = platformLock(st, l, v.type);
+  if (short) return { ok: false, reason: short };
   return { ok: true };
+}
+/** Whoever's aboard v gets off at the nearest stop on line l, to wait for the next one. */
+function unload(st, v, l, keep = 0) {
+  if (v.load.length <= keep) return;
+  const off = v.load.splice(keep);
+  const p = l && vehiclePosition(st, v);
+  const stop = p && l.stations.map((id) => headOf(st, id)).filter(Boolean).sort((x, y) => Math.abs(x.x - p.x) + Math.abs(x.y - p.y) - (Math.abs(y.x - p.x) + Math.abs(y.y - p.y)))[0];
+  if (stop) for (const q of off) if (q.dest !== stop.id) stop.waiting.push({ ...q, t0: st.t });
 }
 /**
  * Move a vehicle to another line. Whoever's aboard gets off at the nearest stop on the old line to
@@ -1118,15 +1130,68 @@ export function transferVehicle(st, vid, lineId) {
   const c = canTransfer(st, vid, lineId);
   if (!c.ok) return c;
   const v = st.vehicles.find((q) => q.id === vid), from = lineById(st, v.line), to = lineById(st, lineId);
-  if (v.load.length && from) {
-    const p = vehiclePosition(st, v);
-    const stop = p && from.stations.map((id) => headOf(st, id)).filter(Boolean).sort((x, y) => Math.abs(x.x - p.x) + Math.abs(x.y - p.y) - (Math.abs(y.x - p.x) + Math.abs(y.y - p.y)))[0];
-    if (stop) for (const q of v.load) if (q.dest !== stop.id) stop.waiting.push({ ...q, t0: st.t });
-  }
+  unload(st, v, from);
   const n = st.vehicles.filter((q) => q.line === lineId).length;
   const k = to.stops.length > 1 ? (n * Math.max(1, Math.floor(to.stops.length / 2))) % (to.stops.length - (to.loop ? 1 : 0)) : 0;
   Object.assign(v, { line: lineId, pos: to.stops[k] ?? 0, dir: 1, dwell: 1, load: [], depot: true, speed: 0, waitJ: null, queued: false, qSm: 0 });
   return { ok: true, from: from?.number, to: to.number };
+}
+// ---------------------------------------------------------------- coupled sets
+// Two of the same rail vehicle can run coupled as one: twice the room, one driver (so cheaper to run
+// than two), and only one slot on the track, so a full-up line can carry more. A pair needs longer
+// platforms: every stop on the line a Station for trams, a Hub for metros and trains.
+export const COUPLE_FEE = 400; // the workshop's fee for each pair coupled
+/** The station tier every stop needs for this vehicle: 0 for single ones. */
+export const coupleTier = (type) => ((VEHICLES[type]?.units ?? 1) < 2 ? 0 : VEHICLES[type].kind === "tram" ? 1 : 2);
+/** Why line l's platforms are too short for this vehicle (null when they're long enough). */
+export function platformLock(st, l, type) {
+  const need = coupleTier(type);
+  if (!need || !l) return null;
+  const short = [...new Set(l.stations)].map((id) => headOf(st, id)).filter((q) => q && (q.tier ?? 0) < need);
+  if (!short.length) return null;
+  return `Coupled sets need longer platforms: make ${short.length === 1 ? short[0].name : `${short.length} of the stops`} a ${STATION_LEVELS[need].name} (Look tool, click a stop).`;
+}
+/** How line l could couple its single vehicles in pairs: { base, type, pairs, fee, lock } or null. */
+export function couplePlan(st, l) {
+  if (!l) return null;
+  const count = {};
+  for (const v of st.vehicles) if (v.line === l.id && VEHICLES[v.type]?.units === 1 && VEHICLES[v.type + "+2"]) count[v.type] = (count[v.type] ?? 0) + 1;
+  const [base, n] = Object.entries(count).sort((a, b) => b[1] - a[1])[0] ?? [];
+  if (!base || n < 2) return null;
+  const type = base + "+2", pairs = Math.floor(n / 2);
+  return { base, type, pairs, fee: pairs * COUPLE_FEE, lock: platformLock(st, l, type) };
+}
+/** Couple a line's single vehicles of its commonest kind in pairs. */
+export function coupleVehicles(st, lineId) {
+  const l = lineById(st, lineId), plan = couplePlan(st, l);
+  if (!plan) return { ok: false, reason: "It takes two of the same vehicle on the line to make a pair." };
+  if (plan.lock) return { ok: false, reason: plan.lock };
+  if (plan.fee > st.money) return { ok: false, reason: "Not enough money." };
+  const singles = st.vehicles.filter((v) => v.line === lineId && v.type === plan.base);
+  for (let k = 0; k + 1 < singles.length; k += 2) {
+    const a = singles[k], b = singles[k + 1];
+    unload(st, b, l);
+    a.type = plan.type;
+    a.cond = Math.min(a.cond ?? 1, b.cond ?? 1);
+    st.vehicles = st.vehicles.filter((q) => q !== b);
+  }
+  st.money -= plan.fee;
+  st.spent += plan.fee;
+  const spec = VEHICLES[plan.type];
+  emit(st, { type: "news", text: `Line ${l.number} now runs ${plan.pairs} coupled ${spec.name.replace(" ×2", "")} set${plan.pairs === 1 ? "" : "s"}: ${spec.cap} aboard each, one driver.` });
+  return { ok: true, n: plan.pairs };
+}
+/** Split a line's coupled sets back into single vehicles (the second half rolls out of the depot). */
+export function uncoupleVehicles(st, lineId) {
+  const l = lineById(st, lineId);
+  const sets = st.vehicles.filter((v) => v.line === lineId && (VEHICLES[v.type]?.units ?? 1) > 1);
+  if (!l || !sets.length) return { ok: false, reason: "No coupled sets on this line." };
+  for (const v of sets) {
+    v.type = VEHICLES[v.type].base;
+    unload(st, v, l, VEHICLES[v.type].cap);
+    st.vehicles.push({ id: st.nextId++, line: lineId, type: v.type, pos: v.pos, dir: v.dir, dwell: 1, load: [], trips: 0, depot: true, cond: v.cond ?? 1 });
+  }
+  return { ok: true, n: sets.length };
 }
 export function sellVehicle(st, vid) {
   const v = st.vehicles.find((q) => q.id === vid);
@@ -1967,7 +2032,7 @@ export function biggerVehicles(st, l) {
   if (!vs.length) return null;
   const kind = VEHICLES[vs[0].type]?.kind;
   const type = Object.keys(VEHICLES)
-    .filter((id) => VEHICLES[id].kind === kind && !vehicleLock(st, id))
+    .filter((id) => VEHICLES[id].kind === kind && VEHICLES[id].units === 1 && !vehicleLock(st, id))
     .sort((a, b) => VEHICLES[b].cap - VEHICLES[a].cap || VEHICLES[a].cost - VEHICLES[b].cost)[0];
   if (!type) return null;
   const small = vs.filter((v) => VEHICLES[v.type].kind === kind && VEHICLES[type].cap >= VEHICLES[v.type].cap * SWAP_GAIN);
@@ -2440,21 +2505,25 @@ function runRequests(st) {
 // the T-bana in 1950, commuter trains in 1968, and modern low-floor trams from 2002.
 export const ERAS = [
   { n: 1, year: 1904, title: "Electric trams", text: "The first electric trams rattle through the city's stone streets.", demand: 0.3 },
-  { n: 2, year: 1950, title: "Tunnelbanan", text: "The T-bana opens! Metros can now run under the city.", demand: 0.42, need: { open: 5, riders: 40000 } },
-  { n: 3, year: 1968, title: "Pendeltåget", text: "Commuter trains link the suburbs to the centre.", demand: 0.55, need: { open: 8, riders: 180000 } },
-  { n: 4, year: 2002, title: "Spårväg City", text: "Modern low-floor trams return to the inner city.", demand: 0.66, need: { open: 11, riders: 500000 } },
+  { n: 2, year: 1950, title: "Tunnelbanan", text: "The T-bana opens! Metros can now run under the city.", demand: 0.42, need: { open: 5, riders: 100000 } },
+  { n: 3, year: 1968, title: "Pendeltåget", text: "Commuter trains link the suburbs to the centre.", demand: 0.55, need: { open: 8, riders: 350000 } },
+  { n: 4, year: 2002, title: "Spårväg City", text: "Modern low-floor trams return to the inner city.", demand: 0.66, need: { open: 11, riders: 800000 } },
 ];
-/** The first era each vehicle can be bought in. */
-export const ERA_OF = {
-  lis_28: 1, sthlm_classic: 1, mel_w: 1, gbg_m21: 1,
-  bru_pcc: 2, mlm_mustang: 2, sthlm_cx: 2, par_mp89: 2,
-  gbg_m29: 3, sthlm_c20: 3, train: 3, be_am08: 3, nl_sng: 3, par_mi09: 3, sj_rc6: 3,
-  tram: 4, vie_ulf: 4, ams_m5: 4, sj_x2: 4, ams_15g: 4, bru_t4000: 4, par_citadis: 4, gbg_m32: 4, gbg_m33: 4, sthlm_c30: 4, sj_x40: 4, sj_x55: 4,
-  bus_vabis: 1, bus_dd: 2, bus_volvo: 3, bus_electric: 4, bus_blue: 4, bus_dd2: 4,
-  gbg_m31: 3, skane_x61: 4, oresund_x31: 4,
-  bus_gbg_gs: 3, bus_gbg_electricity: 4, bus_mlm_ml: 3, bus_mlm_green: 4, bus_mlm_mex: 4,
-  ferry_steam: 1, ferry_waxholm: 2, ferry_alvsnabben: 4, gbg_m25: 2, sthlm_lidingo: 2,
+// The clock in the long game runs with the city: each era's years pass as its riders add up, so a
+// bigger network lives in a later year, and the vehicles of those years arrive one after another.
+/** Riders it takes to bring the clock to today in the last era. */
+export const LAST_YEAR = { year: 2026, riders: 1800000 };
+/** The year each vehicle reaches the shop in the long game. */
+export const YEAR_OF = {
+  lis_28: 1904, sthlm_classic: 1904, gbg_m21: 1904, bus_vabis: 1904, ferry_steam: 1904,
+  se_trailer: 1910, mel_w: 1918, mil_ventotto: 1924, sthlm_lidingo: 1930, tor_pcc: 1937, mlm_mustang: 1944,
+  sthlm_cx: 1950, bus_dd: 1950, ferry_waxholm: 1950, bru_pcc: 1952, de_gt6: 1955, gbg_m25: 1957, ams_3g: 1959, cz_t3: 1961, par_mp89: 1963, jp_0: 1964, cz_k2: 1966,
+  train: 1968, sj_rc6: 1968, bus_volvo: 1968, gbg_m29: 1969, bus_gbg_gs: 1972, bus_mlm_ml: 1972, lon_1973: 1974, zh_tram2000: 1976, be_am08: 1978, msk_717: 1979, fr_tgv: 1981, gbg_m31: 1984, cz_kt8: 1986, par_mi09: 1988, sj_x2: 1990, de_ice1: 1991, nl_sng: 1993, sthlm_c20: 1997,
+  tram: 2002, cph_metro: 2002, cz_14t: 2006, cz_15t: 2011, jp_e5: 2011, bus_blue: 2002, oresund_x31: 2002, vie_ulf: 2004, ams_m5: 2005, sj_x40: 2005, bus_mlm_green: 2005, par_citadis: 2007, gbg_m32: 2007,
+  ferry_alvsnabben: 2009, skane_x61: 2010, sj_x55: 2012, bru_t4000: 2014, bus_mlm_mex: 2014, bus_electric: 2015, bus_gbg_electricity: 2015, ams_15g: 2016, bus_dd2: 2018, gbg_m33: 2020, sthlm_c30: 2020,
 };
+/** The first era each vehicle can be bought in (from the year it arrives). */
+export const ERA_OF = Object.fromEntries(Object.entries(YEAR_OF).map(([id, y]) => [id, ERAS.filter((e) => e.year <= y).length]));
 export const eraOf = (st) => ERAS[(st.era ?? 4) - 1] ?? ERAS[3];
 // A new era's extra riders don't all turn up the morning it starts: demand climbs to the new level
 // over ERA_RAMP, so a network that just earned the era has time to grow into it.
@@ -2472,8 +2541,9 @@ export function vehicleLock(st, type) {
   const spec = VEHICLES[type];
   if (!spec) return "No such vehicle.";
   if (st.mode === "career") {
-    const e = ERA_OF[type] ?? 1;
-    if (e > (st.era ?? 1)) return `Arrives in ${ERAS[e - 1].year} (${ERAS[e - 1].title}).`;
+    const base = spec.base ?? type, y = YEAR_OF[base] ?? 1904, e = ERA_OF[base] ?? 1;
+    if (e > (st.era ?? 1)) return e > 1 && y === ERAS[e - 1].year ? `Arrives in ${y} (${ERAS[e - 1].title}).` : `Arrives in ${y}.`;
+    if (y > yearOf(st)) return `Arrives in ${y}.`;
     if (spec.kind === "tram" && st.history?.tramVote === "scrapped" && (st.era ?? 1) < 4) return "The council scrapped the trams. They come back in 2002.";
     return null;
   }
@@ -2491,6 +2561,7 @@ export function nextEra(st) {
 
 function advanceEra(st) {
   if (st.mode !== "career") return;
+  checkArrivals(st);
   st.era ??= 1;
   const n = nextEra(st);
   if (!n || n.open < n.era.need.open || n.riders < n.era.need.riders) return;
@@ -2734,13 +2805,38 @@ export function seasonOf(st) {
   const m = monthOf(st);
   return m === 11 || m <= 1 ? "winter" : m <= 4 ? "spring" : m <= 7 ? "summer" : "autumn";
 }
-/** The year shown on the clock in Grow Stockholm: the era's year plus the months played since. */
+/**
+ * The year on the clock. In the long game it runs with the city: from the era's year towards the next
+ * era's as the riders add up (and at least a year each time the calendar passes December), stopping
+ * the year before the next era until you earn it.
+ */
 export function yearOf(st) {
   // the era's year, plus a year each time the calendar passes December since the era began
   const start = st.eraAt ?? 0;
   const monthAtStart = ((st.startMonth ?? 4) + Math.floor(Math.max(0, start) / WEEK)) % 12;
   const months = Math.floor(Math.max(0, st.t - start) / WEEK);
-  return eraOf(st).year + Math.floor((monthAtStart + months) / 12);
+  const e = eraOf(st);
+  const calendar = e.year + Math.floor((monthAtStart + months) / 12);
+  if (st.mode !== "career") return calendar;
+  const next = ERAS[e.n] ?? null, to = next ? { year: next.year, riders: next.need.riders } : LAST_YEAR;
+  const from = e.need?.riders ?? 0;
+  const k = Math.max(0, Math.min(1, ((st.delivered ?? 0) - from) / Math.max(1, to.riders - from)));
+  const riders = e.year + Math.floor((to.year - e.year) * k);
+  return Math.min(next ? next.year - 1 : Infinity, Math.max(calendar, riders));
+}
+/** Vehicles that reached the shop after year `from`, up to and including `to` (single ones, not sets). */
+export function arrivalsBetween(from, to) {
+  return MODELS.filter((m) => (YEAR_OF[m.id] ?? 1904) > from && (YEAR_OF[m.id] ?? 1904) <= to).map((m) => m.id);
+}
+/** A year passed: tell the player what's new in the shop (an era's own card lists its arrivals). */
+function checkArrivals(st) {
+  if (st.mode !== "career") return;
+  const y = yearOf(st), era = st.era ?? 1;
+  if (st.shopYear == null || st.shopEra !== era) { st.shopYear = y; st.shopEra = era; return; }
+  if (y <= st.shopYear) return;
+  const ids = arrivalsBetween(st.shopYear, y).filter((id) => !vehicleLock(st, id));
+  st.shopYear = y;
+  if (ids.length) emit(st, { type: "arrivals", year: y, ids });
 }
 
 // ---------------------------------------------------------------- cities

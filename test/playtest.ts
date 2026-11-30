@@ -15,7 +15,7 @@ const log = (...a: any[]) => console.log(...a);
 const HOUR = G.GAME_HOUR;
 
 /** Best vintage-or-newer tram we may buy now. */
-const bestTram = () => ["tram", "vie_ulf", "gbg_m31", "bru_pcc", "sthlm_classic", "lis_28"].find((t) => !G.vehicleLock(st, t))!;
+const bestTram = () => ["tram", "vie_ulf", "gbg_m31", "sthlm_lidingo", "se_trailer", "bru_pcc", "sthlm_classic", "lis_28"].find((t) => !G.vehicleLock(st, t))!;
 const bestFast = () => ["sthlm_c30", "sj_x40", "sthlm_c20", "train", "sthlm_cx"].find((t) => !G.vehicleLock(st, t)) ?? bestTram();
 
 function placeAlong(tiles: number[][], every = 7) {
@@ -103,6 +103,12 @@ function tend() {
     // vehicles queueing nose to tail: the track is full, more only makes it worse
     const queued = vs.reduce((q: number, v: any) => q + (v.qSm ?? 0), 0) / Math.max(1, vs.length);
     if (vs.length > 4 && queued > 0.45) { G.sellVehicle(st, vs[vs.length - 1].id); continue; }
+    if ((queued > G.QUEUE_FULL || vs.length >= room) && load > 0.6) {
+      // full up: couple them in pairs, lengthening the platforms first if need be
+      const cp = G.couplePlan(st, l);
+      if (cp?.lock && st.money > 60000) for (const id of new Set(l.stations)) { const h = G.headOf(st, id); if (h && (h.tier ?? 0) < G.coupleTier(cp.type)) G.upgradeStation(st, h.id); }
+      if (cp && G.coupleVehicles(st, l.id).ok) { couples += cp.pairs; continue; }
+    }
     if (queued > G.QUEUE_FULL) continue;
     if (load > 0.6 || vs.length < 4) {
       if (vs.length < room && st.money > 5000) G.buyVehicle(st, l.id, best);
@@ -132,7 +138,7 @@ function tend() {
 }
 
 // the problems list's one-click fixes, as a player would press them (a few at a time)
-let fixesUsed = 0, swaps = 0, upgrades = 0;
+let fixesUsed = 0, swaps = 0, upgrades = 0, couples = 0;
 function fixes() {
   for (const q of G.problemReport(st).list.slice(0, 4)) {
     if (q.upgrade && st.money >= q.upgrade.cost + 15000) { if (G.upgradeStation(st, q.upgrade.id).ok) { fixesUsed++; upgrades++; } continue; }
@@ -208,7 +214,7 @@ while (week < WEEKS) {
     st.events.length = 0;
   }
   const r = st.weeks[st.weeks.length - 1];
-  log(`week ${String(r.week).padStart(2)} ${G.MONTHS[(G.monthOf(st) + 11) % 12].slice(0, 3)} ${G.yearOf(st)} | grade ${r.grade} happy ${Math.round(r.happy * 100)}% | riders ${r.riders} lost ${r.lost} | fares ${Math.round(r.fares)} run ${r.running} built ${r.built} upkeep ${r.upkeep} grant ${r.grant} | money ${r.money} | open ${st.open.length} lines ${st.lines.length} veh ${st.vehicles.length} depots ${st.depots.length} | breakdowns ${r.breakdowns} trust ${st.trust} ${r.verdict.map((v: any) => v.kind).join(",")} | carFree ${Math.round((st.tripStats?.carFree ?? 0) * 100)}% bike ${Math.round((st.tripStats?.bike ?? 0) * 100)}% people ${(st.residents ?? []).filter((q: any) => ["walk", "ride", "bike"].includes(q.mode)).length}/${(st.residents ?? []).length} | atCap ${atCap()}/${st.lines.length} fixes ${fixesUsed} swaps ${swaps} upgrades ${upgrades} | why ${JSON.stringify(st.lostWhy ?? {})} waiting ${st.stations.reduce((a: number, q: any) => a + q.waiting.length, 0)}`);
+  log(`week ${String(r.week).padStart(2)} ${G.MONTHS[(G.monthOf(st) + 11) % 12].slice(0, 3)} ${G.yearOf(st)} | grade ${r.grade} happy ${Math.round(r.happy * 100)}% | riders ${r.riders} lost ${r.lost} | fares ${Math.round(r.fares)} run ${r.running} built ${r.built} upkeep ${r.upkeep} grant ${r.grant} | money ${r.money} | open ${st.open.length} lines ${st.lines.length} veh ${st.vehicles.length} depots ${st.depots.length} | breakdowns ${r.breakdowns} trust ${st.trust} ${r.verdict.map((v: any) => v.kind).join(",")} | carFree ${Math.round((st.tripStats?.carFree ?? 0) * 100)}% bike ${Math.round((st.tripStats?.bike ?? 0) * 100)}% people ${(st.residents ?? []).filter((q: any) => ["walk", "ride", "bike"].includes(q.mode)).length}/${(st.residents ?? []).length} | atCap ${atCap()}/${st.lines.length} fixes ${fixesUsed} swaps ${swaps} upgrades ${upgrades} couples ${couples} | why ${JSON.stringify(st.lostWhy ?? {})} waiting ${st.stations.reduce((a: number, q: any) => a + q.waiting.length, 0)}`);
   st.lostWhy = {};
   week++;
 }
