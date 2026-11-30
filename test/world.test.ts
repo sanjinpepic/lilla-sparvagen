@@ -1558,6 +1558,44 @@ describe("station extras, cycle highways, car-free shops and museum lines", () =
   });
 });
 
+describe("the town hall: loans, elections, a rival, megaprojects", () => {
+  test("a loan pays out now and back weekly; an election follows how people travel; a megaproject opens after its weeks", () => {
+    const st: any = newGame();
+    st.mode = "career"; st.money = 50000;
+    expect(G.takeLoan(st, 100000).ok).toBe(true);
+    expect(st.money).toBe(150000);
+    expect(G.owed(st)).toBe(112000);
+    closeWeek(st);
+    expect(G.owed(st)).toBeLessThan(112000);
+    expect(G.takeLoan(st, 200000).ok).toBe(true);
+    expect(G.takeLoan(st, 200000).ok).toBe(false); // over the limit
+    // an election in September 1950
+    st.startMonth = 8; st.t = 0;
+    while (G.yearOf(st) % 4 !== 2) st.t += WEEK * 12;
+    while (G.monthOf(st) !== 8) st.t += WEEK;
+    st.tripStats = { carFree: 0.9 };
+    closeWeek(st);
+    expect(st.majority?.party).toBe("transit");
+    expect(G.majorityMult(st)).toBeGreaterThan(1);
+    // a megaproject
+    st.era = 4; st.money = 1e6;
+    const p = G.megaList(st)[0];
+    expect(G.startMegaproject(st, p.id).ok).toBe(true);
+    for (let k = 0; k < p.weeks; k++) closeWeek(st);
+    expect(st.megaprojects[p.id].done).toBe(true);
+    expect(G.megaBoost(st)).toBeGreaterThan(1);
+  });
+  test("a rival takes a share of the fares in its districts until bought out", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    st.rival = { a: "S", b: "N", name: "Blå Bussarna AB", weeks: 0 };
+    expect(G.rivalCut(st, { d: "S" })).toBeLessThan(1);
+    expect(G.rivalCut(st, { d: "G" })).toBe(1);
+    expect(G.buyRival(st).ok).toBe(true);
+    expect(G.rivalCut(st, { d: "S" })).toBe(1);
+  });
+});
+
 describe("old saves", () => {
   test("a save from before road types, high-speed track and real intercity trains loads and runs", () => {
     const st: any = newGame();

@@ -569,6 +569,20 @@ function peopleHtml() {
     </div>`;
 }
 let peopleOpen = false;
+/** The town hall: who runs the council, the bank, a rival company, the big projects. */
+function hallHtml() {
+  if (ctx.st.mode !== "career" && ctx.st.mode !== "free") return "";
+  const m = ctx.st.majority, owed = G.owed(ctx.st);
+  const party = ctx.st.mode !== "career" ? "" : `<div class="tip-note">${icon("bank", 14)} ${m ? (m.party === "transit" ? `A transit-friendly council since ${m.year}: grants +20%.` : `The car party runs the council since ${m.year}: grants −10%, and they want roads.`) : "Elections are every four years in September (1950, 1954 and so on): most trips without a car, and happy riders, win you a transit-friendly council."}</div>`;
+  const rival = ctx.st.rival ? `<div class="perkRow"><span>${icon("bus", 15)} <b>${ctx.esc(ctx.st.rival.name)}</b><small>Runs buses between ${ctx.esc(DISTRICTS[ctx.st.rival.a]?.name ?? "")} and ${ctx.esc(DISTRICTS[ctx.st.rival.b]?.name ?? "")}, taking 15% of your fares there. Link the two yourself, or buy them out.</small></span><button class="btn small" data-act="buyRival" type="button" ${ctx.st.money < G.rivalBuyout(ctx.st) ? "disabled" : ""}>Buy out · ${ctx.kr(G.rivalBuyout(ctx.st))}</button></div>` : "";
+  const bank = `<div class="perkRow"><span>${icon("bank", 15)} <b>The bank</b><small>${owed ? `You owe ${ctx.kr(owed)}, paid back weekly.` : "Borrow for a big build: paid back over ten weeks at 12%."}</small></span><span class="row">${G.LOANS.map((a) => `<button class="btn small ghost" data-act="loan" data-amount="${a}" type="button">+${ctx.kr(a)}</button>`).join("")}${owed ? `<button class="btn small" data-act="repay" type="button" ${ctx.st.money < owed ? "disabled" : ""}>Repay</button>` : ""}</span></div>`;
+  const mega = G.megaList(ctx.st).map((p) => {
+    const q = ctx.st.megaprojects?.[p.id];
+    const state = q?.done ? `<span class="tag good">Open</span>` : q ? `<span class="tag">${q.left} week${q.left === 1 ? "" : "s"} to go</span>` : `<button class="btn small" data-act="mega" data-id="${p.id}" type="button" ${ctx.st.money < p.cost || (ctx.st.mode === "career" && (ctx.st.era ?? 1) < p.era) ? "disabled" : ""}>Build · ${ctx.kr(p.cost)}</button>`;
+    return `<div class="perkRow"><span>${icon("city", 15)} <b>${ctx.esc(p.name)}</b><small>${ctx.esc(p.text)} ${p.weeks} weeks; then a tenth more trips in the centre go by your network.${ctx.st.mode === "career" && (ctx.st.era ?? 1) < p.era ? ` From ${G.ERAS[p.era - 1].year}.` : ""}</small></span>${state}</div>`;
+  }).join("");
+  return `<div class="chartTitle">Town hall <span>politics, money, big projects</span></div>${party}${rival}${bank}${mega}`;
+}
 let citySub = "town"; // the City tab: the town itself, or out of town (trains and flights)
 function cityHtml() {
   const out = (ctx.st.mode === "career" || ctx.st.mode === "free");
@@ -585,7 +599,7 @@ function townHtml() {
   const active = evs.filter((e) => e.started && !e.done);
   const coming = evs.filter((e) => !e.started).sort((a, b) => a.start - b.start);
   const past = evs.filter((e) => e.done).reverse();
-  return `${tripsHtml()}${peopleHtml()}<div class="priceBox">
+  return `${tripsHtml()}${peopleHtml()}${hallHtml()}<div class="priceBox">
       <div class="chartTitle">Ticket prices <span>typical ride now ${ctx.kr(ticket)}</span></div>
       <label class="slider"><span>Base fare</span><input type="range" min="50" max="200" step="5" value="${Math.round(p.fare * 100)}" data-price="fare"><b>${Math.round(p.fare * 100)}%</b></label>
       <label class="slider"><span>Rush-hour extra</span><input type="range" min="0" max="60" step="5" value="${Math.round(p.peak * 100)}" data-price="peak"><b>+${Math.round(p.peak * 100)}%</b></label>
@@ -825,6 +839,22 @@ ctx.$("tabBody").addEventListener("click", (e) => {
     ctx.checkpoint("sell train");
     const r = G.sellVehicle ? G.sellVehicle(ctx.st, Number(b.dataset.vehicle)) : { ok: false };
     if (r.ok) play("click"); else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); if (r.reason) ctx.flashHint(r.reason); }
+  } else if (act === "loan") {
+    ctx.checkpoint("loan");
+    const r = G.takeLoan(ctx.st, Number(b.dataset.amount));
+    if (r.ok) play("coin"); else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); if (r.reason) ctx.flashHint(r.reason); }
+  } else if (act === "repay") {
+    ctx.checkpoint("repay");
+    const r = G.repayLoans(ctx.st);
+    if (r.ok) play("buy"); else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
+  } else if (act === "buyRival") {
+    ctx.checkpoint("buy rival");
+    const r = G.buyRival(ctx.st);
+    if (r.ok) play("goal"); else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
+  } else if (act === "mega") {
+    ctx.checkpoint("megaproject");
+    const r = G.startMegaproject(ctx.st, b.dataset.id);
+    if (r.ok) play("goal"); else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); if (r.reason) ctx.flashHint(r.reason); }
   } else if (act === "perk") {
     ctx.checkpoint(G.PERKS[b.dataset.perk]?.name.toLowerCase() ?? "station extra");
     const r = G.addPerk(ctx.st, Number(b.dataset.station), b.dataset.perk);
