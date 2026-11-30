@@ -2101,3 +2101,56 @@ describe("Swedish table", () => {
     expect(lines.filter((l) => !l.trimEnd().endsWith("],"))).toEqual([]);
   });
 });
+
+describe("airlines", () => {
+  const airportCity = () => {
+    const st: any = startMode("career", { city: "stockholm", seed: 3 });
+    st.money = 5e6;
+    st.era = 2;
+    st.open.push("K", "B", "A");
+    const [a, b] = starter(st, 24, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    buyVehicle(st, line.id, "sthlm_classic");
+    expect(G.buildAirport(st).ok).toBe(true);
+    return st;
+  };
+  test("routes anywhere, flown by planes that fit them", () => {
+    const st = airportCity();
+    const r: any = G.openRoute(st, "london");
+    expect(r.ok).toBe(true);
+    expect(r.link.planes).toEqual([]);
+    expect(G.linkUnits(st, r.link)).toBe(0); // no planes, no travellers
+    // the era decides what's for sale, the distance what reaches
+    expect(G.aircraftLock(st, "a320", "london")).toMatch(/2002/);
+    expect(G.aircraftLock(st, "scandia", "newyork")).toMatch(/too far/);
+    expect(G.buyAircraft(st, r.link.id, "a320").ok).toBe(false);
+    expect(G.buyAircraft(st, r.link.id, "dc6").ok).toBe(true);
+    const load = G.routeLoad(st, r.link);
+    expect(load.seats).toBeGreaterThan(0);
+    expect(load.carried).toBe(Math.min(load.seats, load.demand));
+    expect(G.linkUnits(st, r.link)).toBeGreaterThan(0);
+    expect(G.routeFare("london")).toBeGreaterThan(G.routeFare("visby"));
+    // a jumbo on a short hop: more seats than anyone wants, and dear to run
+    st.era = 4;
+    const v: any = G.openRoute(st, "visby").link;
+    expect(G.buyAircraft(st, v.id, "b747").ok).toBe(true);
+    const vl = G.routeLoad(st, v);
+    expect(vl.seats).toBeGreaterThan(vl.demand * 3);
+    expect(G.linkRunCost(v)).toBe(416 * G.PLANE_RUN);
+    // sell it back for half
+    const money = st.money;
+    expect(G.sellAircraft(st, v.id, v.planes[0].id).refund).toBe(G.AIRCRAFT.b747.cost / 2);
+    expect(st.money).toBe(money + G.AIRCRAFT.b747.cost / 2);
+    expect(G.suggestAircraft(st, "visby")).toBe("atr72"); // the smallest that fills the route, newest first
+    // the London DC-6 costs its seats by the hour, flying or not
+    expect(G.linkRunCost(r.link)).toBe(70 * G.PLANE_RUN);
+  });
+  test("an old save's flight services become planes", () => {
+    const st = airportCity();
+    st.links = [{ id: 1, to: "goteborg", mode: "air", services: 3, carried: 10, opened: 0 }];
+    const back: any = deserialize(serialize(st));
+    expect(back.links[0].planes.length).toBe(3);
+    expect(G.AIRCRAFT[back.links[0].planes[0].type]).toBeTruthy();
+    expect(G.linkUnits(back, back.links[0])).toBeGreaterThan(0);
+  });
+});

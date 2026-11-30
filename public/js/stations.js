@@ -1,7 +1,7 @@
 // stations
 import { parts, LANE, toWorld, LAND_TOP, WATER_Y } from "./geo.js";
 import * as THREE from "three";
-import { WEST, S, N, E, idx } from "./world.js";
+import { WEST, S, N, E, idx, AIRCRAFT, AIR_DEST } from "./world.js";
 import { W, ZONE, CITY, CITIES } from "./map.js";
 
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
@@ -325,22 +325,52 @@ export function createStations(ctx) {
     g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     return g;
   }
-  // planes: one per flight service, landing and taking off in a loop
-  const planeGeo = (() => {
+  // planes: one model per aircraft type, in the airline's navy and brass, landing and taking off in a loop.
+  // The nose points along +X; the model is built at a common size and scaled by the type's size.
+  const BODY = "#f4f6f8", WING = "#dfe5ea", NAVY = "#16324f", BRASS = "#d2a447", DARK = "#3a4148";
+  function planeModel(type) {
+    const a = AIRCRAFT[type] ?? AIRCRAFT.a320;
     const p = parts();
-    p.add(new THREE.CylinderGeometry(0.07, 0.06, 0.9, 10).rotateZ(Math.PI / 2), "#f4f6f8", {});
-    p.add(new THREE.ConeGeometry(0.07, 0.16, 10).rotateZ(-Math.PI / 2), "#f4f6f8", { x: 0.53 });
-    p.add(new THREE.BoxGeometry(0.22, 0.02, 0.95), "#dfe5ea", { x: 0.02 });
-    p.add(new THREE.BoxGeometry(0.12, 0.02, 0.36), "#dfe5ea", { x: -0.38 });
-    p.add(new THREE.BoxGeometry(0.14, 0.2, 0.02), "#1f5fae", { x: -0.38, y: 0.1 });
-    p.add(new THREE.BoxGeometry(0.92, 0.03, 0.142), "#1f5fae", { y: -0.02 });
+    const L = a.kind === "prop" ? 0.78 : 0.9, r = a.kind === "jumbo" ? 0.075 : 0.062;
+    p.add(new THREE.CylinderGeometry(r, r * 0.9, L, 12).rotateZ(Math.PI / 2), BODY, {});
+    p.add(new THREE.ConeGeometry(r, 0.14, 12).rotateZ(-Math.PI / 2), BODY, { x: L / 2 + 0.07 });
+    p.add(new THREE.ConeGeometry(r * 0.9, 0.2, 12).rotateZ(Math.PI / 2), BODY, { x: -L / 2 - 0.1, y: 0.012 });
+    p.add(new THREE.BoxGeometry(L * 0.86, 0.014, r * 2 + 0.004), NAVY, { y: 0.018 }); // the window band
+    p.add(new THREE.BoxGeometry(L * 0.86, 0.008, r * 2 + 0.006), BRASS, { y: -0.004 });
+    if (a.kind === "jumbo") { // the hump
+      p.add(new THREE.CylinderGeometry(0.055, 0.055, 0.34, 10).rotateZ(Math.PI / 2), BODY, { x: L / 2 - 0.16, y: 0.055 });
+      p.add(new THREE.SphereGeometry(0.055, 10, 8), BODY, { x: L / 2 + 0.01, y: 0.055 });
+    }
+    // wings: straight on the propeller planes, swept back on the jets
+    const span = a.kind === "prop" ? 1.0 : 0.96;
+    if (a.kind === "prop") p.add(new THREE.BoxGeometry(0.16, 0.018, span), WING, { x: 0.05, y: a.engines === 2 && a.seats < 40 ? 0.05 : -0.01 });
+    else for (const sg of [-1, 1]) p.add(new THREE.BoxGeometry(0.2, 0.018, span / 2), WING, { x: -0.05, y: -0.02, z: sg * span / 4, ry: sg * 0.42 });
+    // the tail: a navy fin with a brass stripe, and the tailplane
+    p.add(new THREE.BoxGeometry(0.16, 0.19, 0.016), NAVY, { x: -L / 2 - 0.05, y: 0.1 });
+    p.add(new THREE.BoxGeometry(0.1, 0.03, 0.017), BRASS, { x: -L / 2 - 0.05, y: 0.12 });
+    p.add(new THREE.BoxGeometry(0.1, 0.014, 0.34), WING, { x: -L / 2 - 0.06, y: a.kind === "tailjet" ? 0.19 : 0.02 });
+    // engines
+    const zs = a.engines === 4 ? [-0.36, -0.2, 0.2, 0.36] : [-0.2, 0.2];
+    if (a.kind === "prop") {
+      const wy = a.seats < 40 ? 0.05 : -0.01;
+      for (const z of zs) {
+        p.add(new THREE.CylinderGeometry(0.03, 0.026, 0.16, 8).rotateZ(Math.PI / 2), BODY, { x: 0.1, y: wy - 0.01, z });
+        p.add(new THREE.CylinderGeometry(0.075, 0.075, 0.006, 14).rotateZ(Math.PI / 2), DARK, { x: 0.185, y: wy - 0.01, z }); // the propeller, a blur
+      }
+    } else if (a.kind === "tailjet") {
+      for (const sg of [-1, 1]) p.add(new THREE.CylinderGeometry(0.032, 0.028, 0.16, 10).rotateZ(Math.PI / 2), WING, { x: -L / 2 + 0.05, y: 0.04, z: sg * (r + 0.035) });
+    } else {
+      for (const z of zs) p.add(new THREE.CylinderGeometry(a.kind === "jumbo" ? 0.034 : 0.04, 0.034, 0.15, 10).rotateZ(Math.PI / 2), WING, { x: 0.05 - Math.abs(z) * 0.35, y: -0.06, z });
+    }
     return p.merge();
-  })();
+  }
+  const planeGeos = new Map();
+  const planeGeo = (type) => { if (!planeGeos.has(type)) planeGeos.set(type, planeModel(type)); return planeGeos.get(type); };
   let planes = [], planeKey = "";
   function syncPlanes() {
     const ap = ctx.st.airport && ctx.st.stations.find((q) => q.id === ctx.st.airport);
-    const air = (ctx.st.links ?? []).filter((l) => l.mode === "air" && l.services > 0);
-    const key = ap ? air.map((l) => l.to + l.services).join(",") : "";
+    const air = (ctx.st.links ?? []).filter((l) => l.mode === "air" && (l.planes?.length ?? 0) > 0);
+    const key = ap ? air.map((l) => l.to + ":" + l.planes.map((p) => p.type).join("+")).join(",") : "";
     if (key === planeKey) return;
     planeKey = key;
     for (const pl of planes) ctx.scene.remove(pl.mesh);
@@ -348,10 +378,12 @@ export function createStations(ctx) {
     if (!ap) return;
     const here = CITY.region;
     for (const l of air) {
-      const there = CITIES[l.to]?.region ?? here;
-      const bearing = Math.atan2(there.y - here.y, there.x - here.x);
-      for (let k = 0; k < l.services; k++) {
-        const mesh = new THREE.Mesh(planeGeo, ctx.vcMat);
+      // which way the flight goes: towards the other city on the map of Sweden, else the destination's compass bearing
+      const there = CITIES[l.to]?.region;
+      const bearing = there ? Math.atan2(there.y - here.y, there.x - here.x) : ((AIR_DEST[l.to]?.dir ?? 0) * Math.PI) / 180;
+      for (const p of l.planes) {
+        const mesh = new THREE.Mesh(planeGeo(p.type), ctx.vcMat);
+        mesh.scale.setScalar(AIRCRAFT[p.type]?.size ?? 1);
         mesh.castShadow = true;
         ctx.scene.add(mesh);
         planes.push({ mesh, bearing, ph: (planes.length * 0.37) % 1 });

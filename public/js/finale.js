@@ -79,7 +79,7 @@ function longGoalsHtml() {
     ["Every resident without a car", res.length ? res.filter((p) => ["walk", "ride", "bike"].includes(p.mode)).length / res.length : 0],
     ["A million riders", ctx.st.delivered / 1e6],
     ["Every district on the map", (ctx.st.open?.length ?? 0) / Object.keys(DISTRICTS).length],
-    ["Linked to both other cities", (ctx.st.links?.length ?? 0) / 2],
+    ["Linked to both other cities", new Set((ctx.st.links ?? []).filter((l) => G.CITIES[l.to]).map((l) => l.to)).size / 2],
   ];
   return `<div class="growCard"><div class="chartTitle">${pic("🏁", 16)} Long goals <span>after the finale</span></div>${goals.map(([t, f]) => `<div class="growRow"><div class="growHead"><b>${t}</b><span>${f >= 1 ? "Done!" : Math.round(Math.min(1, f) * 100) + "%"}</span></div><div class="evBar"><i style="width:${Math.min(100, f * 100)}%"></i></div></div>`).join("")}</div>`;
 }

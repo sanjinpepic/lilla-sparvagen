@@ -1254,7 +1254,7 @@ function arrive(st, v, line, sid) {
       paid += p.fare;
       n++;
       if (p.event && p.leg === "there") { const e = st.happenings?.find((q) => q.uid === p.event); if (e) e.served++; }
-      if (p.trip) { const l = st.links?.find((q) => q.id === p.trip); const fare = l ? LINK_MODES[l.mode].fare : 0; st.money += fare; st.intercityEarned = (st.intercityEarned ?? 0) + fare; if (l) l.carried = (l.carried ?? 0) + 1; }
+      if (p.trip) { const l = st.links?.find((q) => q.id === p.trip); const fare = l ? linkFare(l) : 0; st.money += fare; st.intercityEarned = (st.intercityEarned ?? 0) + fare; if (l) l.carried = (l.carried ?? 0) + 1; }
       return false;
     }
     if ((p.hop ?? p.dest) === here) {
@@ -1516,7 +1516,7 @@ export function step(st, dt) {
   const r = st.rand;
 
   for (const v of st.vehicles) { if (v.resting) continue; const c = VEHICLES[v.type].run * dt; st.money -= c; st.runCost = (st.runCost ?? 0) + c; }
-  for (const l of st.links ?? []) { const c = LINK_MODES[l.mode].run * l.services * dt / GAME_HOUR; st.money -= c; st.runCost = (st.runCost ?? 0) + c; }
+  for (const l of st.links ?? []) { const c = linkRunCost(l) * dt / GAME_HOUR; st.money -= c; st.runCost = (st.runCost ?? 0) + c; }
 
   const routes = routesNow(st);
   { const t = traffic.get(st); if (!t || st.t - t.at > TRAFFIC_EVERY || t.key !== trafficKey(st)) updateTraffic(st); }
@@ -1562,19 +1562,20 @@ export function step(st, dt) {
     // intercity travellers: arriving at the terminal, and heading to it from everywhere else
     for (const l of st.links ?? []) {
       const term = terminalOf(st, l.mode);
-      if (!term || !l.services) continue;
+      const units = linkUnits(st, l);
+      if (!term || !units) continue;
       const m = LINK_MODES[l.mode];
       s.tacc ??= {};
       const toTerminal = options.find((q) => q.id === term.id);
       let rate = 0, targets = null, arriving = false;
-      if (s.id === term.id) { rate = m.flow * l.services * demand.total / 1.2; targets = options; arriving = true; }
-      else if (toTerminal) { const heads = Math.max(1, st.stations.filter(isHead).length - 1); rate = (m.flow * l.services * demand.total / 1.2) / heads; targets = [toTerminal]; }
+      if (s.id === term.id) { rate = m.flow * units * demand.total / 1.2; targets = options; arriving = true; }
+      else if (toTerminal) { const heads = Math.max(1, st.stations.filter(isHead).length - 1); rate = (m.flow * units * demand.total / 1.2) / heads; targets = [toTerminal]; }
       if (!targets?.length || rate <= 0) continue;
       s.tacc[l.id] = (s.tacc[l.id] ?? 0) + rate * dt;
       while (s.tacc[l.id] >= 1) {
         s.tacc[l.id] -= 1;
         const dest = arriving ? pickWeighted(r, targets, (q) => q.jobs + (q.fun ?? 0) * 2 + q.res * 0.5 + 2) : targets[0];
-        if (arriving) { st.money += m.fare; st.intercityEarned = (st.intercityEarned ?? 0) + m.fare; l.carried = (l.carried ?? 0) + 1; }
+        if (arriving) { const fare = linkFare(l); st.money += fare; st.intercityEarned = (st.intercityEarned ?? 0) + fare; l.carried = (l.carried ?? 0) + 1; }
         board(dest, "travel", arriving ? { from: l.to } : { trip: l.id });
       }
     }
@@ -1904,6 +1905,12 @@ export function deserialize(json) {
   o.weeks ??= [];
   o.requests ??= [];
   o.links ??= [];
+  for (const l of o.links) if (l.mode === "air" && !l.planes) {
+    // flights from before the airline: each service becomes a plane of the day, fit for the distance
+    const type = suggestAircraft(o, l.to) ?? "scandia";
+    l.planes = Array.from({ length: l.services ?? 0 }, () => ({ id: (o.nextPlane = (o.nextPlane ?? 0) + 1), type }));
+    l.services = l.planes.length;
+  }
   o.places ??= [];
   o.weekStart ??= weekStart(o);
   o.nextEvent ??= 1;
@@ -2820,6 +2827,7 @@ export function linkCost(st, to, mode) {
   return mode === "rail" ? Math.round(((CITY_KM[CITY.id]?.[to] ?? 500) * m.perKm) / 1000) * 1000 : m.base;
 }
 export function canOpenLink(st, to, mode) {
+  if (mode === "air") return canOpenRoute(st, to);
   const m = LINK_MODES[mode];
   if (to === CITY.id) return { ok: false, reason: "That's this city." };
   if (st.links?.some((l) => l.to === to && l.mode === mode)) return { ok: false, reason: "You already run that." };
@@ -2831,6 +2839,7 @@ export function canOpenLink(st, to, mode) {
   return { ok: true, cost };
 }
 export function openLink(st, to, mode) {
+  if (mode === "air") return openRoute(st, to);
   const c = canOpenLink(st, to, mode);
   if (!c.ok) return c;
   st.links ??= [];
@@ -2847,6 +2856,7 @@ export function setServices(st, linkId, delta) {
   const l = st.links?.find((q) => q.id === linkId);
   if (!l) return { ok: false };
   const m = LINK_MODES[l.mode];
+  if (l.mode === "air") return { ok: false, reason: "Buy or sell aircraft for flights (Air routes, in the City tab)." };
   if (delta > 0) {
     if (l.services >= 6) return { ok: false, reason: "That's as many as the line can take." };
     if (st.money < m.service) return { ok: false, reason: "Not enough money." };
@@ -2854,6 +2864,148 @@ export function setServices(st, linkId, delta) {
     l.services++;
   } else if (l.services > 0) { l.services--; st.money += Math.round(m.service / 2); }
   return { ok: true, link: l };
+}
+
+// ---------------------------------------------------------------- airlines: routes, and the aircraft that fly them
+// From the airport you open routes (domestic, Nordic, Europe, long-haul) and buy aircraft for each.
+// A route carries as many travellers a day as its planes have seats for (seats × round trips, which
+// depend on the distance and the plane's speed), up to how many people want to fly there. Fares grow
+// with the distance; every plane costs its running cost by the hour, full or not.
+export const AIRCRAFT = {
+  scandia: { name: "Saab 90 Scandia", short: "Scandia", kind: "prop", seats: 32, range: 1500, speed: 400, cost: 40000, era: 2, size: 0.72, engines: 2 },
+  dc6: { name: "Douglas DC-6", short: "DC-6", kind: "prop", seats: 70, range: 6500, speed: 500, cost: 90000, era: 2, size: 0.98, engines: 4 },
+  caravelle: { name: "Sud Aviation Caravelle", short: "Caravelle", kind: "tailjet", seats: 80, range: 2300, speed: 780, cost: 120000, era: 3, size: 0.92, engines: 2 },
+  b747: { name: "Boeing 747", short: "747", kind: "jumbo", seats: 416, range: 13000, speed: 900, cost: 450000, era: 3, size: 1.7, engines: 4 },
+  saab340: { name: "Saab 340", short: "Saab 340", kind: "prop", seats: 34, range: 1700, speed: 500, cost: 50000, era: 4, size: 0.66, engines: 2 },
+  atr72: { name: "ATR 72", short: "ATR 72", kind: "prop", seats: 70, range: 1500, speed: 510, cost: 80000, era: 4, size: 0.82, engines: 2 },
+  a220: { name: "Airbus A220", short: "A220", kind: "jet", seats: 130, range: 5700, speed: 830, cost: 160000, era: 4, size: 1.02, engines: 2 },
+  a320: { name: "Airbus A320", short: "A320", kind: "jet", seats: 180, range: 6100, speed: 830, cost: 200000, era: 4, size: 1.12, engines: 2 },
+  a350: { name: "Airbus A350", short: "A350", kind: "jet", seats: 325, range: 15000, speed: 900, cost: 400000, era: 4, size: 1.5, engines: 2 },
+};
+export const PLANE_RUN = 40; // kr an hour for each seat, flying or waiting
+export const AIR_DEMAND = 600; // travellers a day each way on the most popular routes
+export const TRAVELLERS_PER_UNIT = 150; // a day each way: one old-style "service"
+/** Where you can fly: km from Stockholm, Göteborg and Malmö, how popular it is, and which way it lies (degrees, east = 0, south = 90). */
+export const AIR_DEST = {
+  stockholm: { name: "Stockholm", region: "Sweden", km: [0, 400, 520], pop: 1, dir: -40 },
+  goteborg: { name: "Göteborg", region: "Sweden", km: [400, 0, 230], pop: 1, dir: 200 },
+  malmo: { name: "Malmö", region: "Sweden", km: [520, 230, 0], pop: 1, dir: 150 },
+  visby: { name: "Visby", region: "Sweden", km: [200, 420, 400], pop: 0.6, dir: 60 },
+  umea: { name: "Umeå", region: "Sweden", km: [510, 840, 1000], pop: 0.4, dir: -60 },
+  lulea: { name: "Luleå", region: "Sweden", km: [710, 1000, 1150], pop: 0.5, dir: -70 },
+  kiruna: { name: "Kiruna", region: "Sweden", km: [960, 1230, 1390], pop: 0.3, dir: -80 },
+  oslo: { name: "Oslo", region: "Nordic", km: [420, 260, 510], pop: 0.7, dir: 180 },
+  copenhagen: { name: "Copenhagen", region: "Nordic", km: [520, 220, 30], pop: 0.8, dir: 120 },
+  helsinki: { name: "Helsinki", region: "Nordic", km: [400, 800, 800], pop: 0.6, dir: 10 },
+  berlin: { name: "Berlin", region: "Europe", km: [810, 700, 400], pop: 0.8, dir: 110 },
+  amsterdam: { name: "Amsterdam", region: "Europe", km: [1140, 770, 620], pop: 0.7, dir: 140 },
+  london: { name: "London", region: "Europe", km: [1440, 1050, 980], pop: 1, dir: 160 },
+  paris: { name: "Paris", region: "Europe", km: [1550, 1220, 1060], pop: 0.9, dir: 135 },
+  newyork: { name: "New York", region: "World", km: [6300, 6200, 6250], pop: 0.9, dir: 190 },
+  bangkok: { name: "Bangkok", region: "World", km: [8300, 8600, 8600], pop: 0.7, dir: 70 },
+  tokyo: { name: "Tokyo", region: "World", km: [8200, 8500, 8600], pop: 0.6, dir: 20 },
+};
+const AIR_CITY = { stockholm: 0, goteborg: 1, malmo: 2 };
+/** How far it is from this city to a destination, in km. */
+export const airKm = (to) => AIR_DEST[to]?.km[AIR_CITY[CITY.id] ?? 0] ?? CITY_KM[CITY.id]?.[to] ?? 500;
+export const destName = (to) => AIR_DEST[to]?.name ?? CITIES[to]?.name ?? to;
+/** Opening a route: landing rights and a desk at the other end. */
+export const routeFee = (to) => Math.round((25000 + airKm(to) * 8) / 1000) * 1000;
+/** A ticket to there. */
+export const routeFare = (to) => Math.round(120 + airKm(to) * 0.15);
+/** Round trips a day one plane of this type makes on a route this long. */
+export function tripsPerDay(type, km) {
+  const a = AIRCRAFT[type];
+  return Math.max(0.5, Math.min(8, 18 / (2 * (km / a.speed + 0.75))));
+}
+/** Can this aircraft be bought, and fly this far? */
+export function aircraftLock(st, type, to) {
+  const a = AIRCRAFT[type];
+  if (!a) return "No such aircraft.";
+  if (st.mode === "career" && (st.era ?? 1) < a.era) return `Arrives in ${ERAS[a.era - 1].year}.`;
+  if (to && airKm(to) > a.range) return `${destName(to)} is ${airKm(to).toLocaleString("sv-SE")} km away: too far for the ${a.short} (${a.range.toLocaleString("sv-SE")} km).`;
+  return null;
+}
+/** What a route carries: seats a day, demand a day, and the travellers it actually brings (each way). */
+export function routeLoad(st, l) {
+  const km = airKm(l.to);
+  const seats = Math.round((l.planes ?? []).reduce((a, p) => a + AIRCRAFT[p.type].seats * tripsPerDay(p.type, km), 0));
+  const eraMul = st.mode === "career" ? [0.4, 0.6, 0.85, 1][(st.era ?? 1) - 1] : 1;
+  const demand = Math.round((AIR_DEST[l.to]?.pop ?? 0.8) * AIR_DEMAND * eraMul);
+  return { km, seats, demand, carried: Math.min(seats, demand), full: seats ? Math.min(1, demand / seats) : 0 };
+}
+/** A link's strength in old-style services: rail by its trains, air by the travellers its planes carry. */
+export function linkUnits(st, l) {
+  if (l.mode !== "air") return l.services ?? 0;
+  return routeLoad(st, l).carried / TRAVELLERS_PER_UNIT;
+}
+/** Running cost an hour: per train on rail, per seat on the planes. */
+export function linkRunCost(l) {
+  if (l.mode !== "air") return LINK_MODES[l.mode].run * (l.services ?? 0);
+  return (l.planes ?? []).reduce((a, p) => a + AIRCRAFT[p.type].seats * PLANE_RUN, 0);
+}
+export const linkFare = (l) => (l.mode === "air" ? routeFare(l.to) : LINK_MODES[l.mode].fare);
+export function canOpenRoute(st, to) {
+  if (!AIR_DEST[to]) return { ok: false, reason: "No airport there." };
+  if (to === CITY.id) return { ok: false, reason: "That's this city." };
+  if (!terminalOf(st, "air")) return { ok: false, reason: "Build the airport first." };
+  if (st.mode === "career" && (st.era ?? 1) < LINK_MODES.air.era) return { ok: false, reason: `Flights start in ${ERAS[LINK_MODES.air.era - 1].year}.` };
+  if (st.links?.some((l) => l.to === to && l.mode === "air")) return { ok: false, reason: "You already fly there." };
+  const cost = routeFee(to);
+  if (st.money < cost) return { ok: false, cost, reason: "Not enough money." };
+  return { ok: true, cost };
+}
+export function openRoute(st, to) {
+  const c = canOpenRoute(st, to);
+  if (!c.ok) return c;
+  st.links ??= [];
+  st.nextLink = (st.nextLink ?? 0) + 1;
+  const l = { id: st.nextLink, to, mode: "air", services: 0, planes: [], carried: 0, opened: st.t };
+  st.links.push(l);
+  st.money -= c.cost;
+  st.spent += c.cost;
+  emit(st, { type: "link-open", link: l });
+  return { ok: true, link: l };
+}
+export function buyAircraft(st, linkId, type) {
+  const l = st.links?.find((q) => q.id === linkId && q.mode === "air");
+  if (!l) return { ok: false, reason: "That route is gone." };
+  const lock = aircraftLock(st, type, l.to);
+  if (lock) return { ok: false, reason: lock };
+  if ((l.planes ?? []).length >= 8) return { ok: false, reason: "The airport has no more slots for that route." };
+  const a = AIRCRAFT[type];
+  if (st.money < a.cost) return { ok: false, reason: "Not enough money." };
+  st.money -= a.cost;
+  st.spent += a.cost;
+  st.nextPlane = (st.nextPlane ?? 0) + 1;
+  l.planes = [...(l.planes ?? []), { id: st.nextPlane, type }];
+  l.services = l.planes.length;
+  emit(st, { type: "news", text: `A new ${a.name} joins the ${destName(l.to)} route: ${a.seats} seats, and the crew already know the way.` });
+  return { ok: true, link: l };
+}
+export function sellAircraft(st, linkId, planeId) {
+  const l = st.links?.find((q) => q.id === linkId && q.mode === "air");
+  const p = l?.planes?.find((q) => q.id === planeId);
+  if (!p) return { ok: false, reason: "That plane is gone." };
+  l.planes = l.planes.filter((q) => q !== p);
+  l.services = l.planes.length;
+  const refund = Math.round(AIRCRAFT[p.type].cost / 2);
+  st.money += refund;
+  return { ok: true, refund };
+}
+export function closeRoute(st, linkId) {
+  const l = st.links?.find((q) => q.id === linkId && q.mode === "air");
+  if (!l) return { ok: false };
+  for (const p of [...(l.planes ?? [])]) sellAircraft(st, l.id, p.id);
+  st.links = st.links.filter((q) => q !== l);
+  return { ok: true };
+}
+/** The best plane to fly a route with in this era (for old saves and suggestions): the roomiest that reaches. */
+export function suggestAircraft(st, to) {
+  const ok = Object.keys(AIRCRAFT).filter((t) => !aircraftLock(st, t, to));
+  const { demand } = routeLoad(st, { to, planes: [] });
+  // the smallest that fills the demand with one plane, else the biggest
+  return ok.sort((a, b) => AIRCRAFT[a].seats - AIRCRAFT[b].seats || AIRCRAFT[b].era - AIRCRAFT[a].era).find((t) => AIRCRAFT[t].seats * tripsPerDay(t, airKm(to)) >= demand) ?? ok[ok.length - 1] ?? null;
 }
 
 // ---------------------------------------------------------------- buses

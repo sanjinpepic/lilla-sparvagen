@@ -351,7 +351,7 @@ const hasOffice = (id) => id === ctx.st.city || (() => { try { return !!localSto
 function swedenSvg() {
   const here = G.CITY;
   const dots = G.CITY_LIST.map((c) => `<g class="rc${c.id === here.id ? " here" : hasOffice(c.id) ? " office" : ""}"><circle cx="${c.region.x}" cy="${c.region.y}" r="${c.id === here.id ? 3.4 : 2.6}"/><text x="${c.region.x + (c.region.x > 50 ? -4 : 4)}" y="${c.region.y + 1.2}" text-anchor="${c.region.x > 50 ? "end" : "start"}">${ctx.esc(c.name)}</text></g>`).join("");
-  const lines = (ctx.st.links ?? []).map((l) => { const b = G.CITIES[l.to].region; return `<line class="rl ${l.mode}" x1="${here.region.x}" y1="${here.region.y}" x2="${b.x}" y2="${b.y}"/>`; }).join("");
+  const lines = (ctx.st.links ?? []).filter((l) => G.CITIES[l.to]).map((l) => { const b = G.CITIES[l.to].region; return `<line class="rl ${l.mode}" x1="${here.region.x}" y1="${here.region.y}" x2="${b.x}" y2="${b.y}"/>`; }).join("");
   return `<svg class="sweden" viewBox="0 0 100 100" aria-label="Map of your cities"><path class="land" d="M62 2 L74 4 L80 14 L76 26 L82 34 L80 44 L74 52 L66 56 L58 64 L50 72 L44 82 L42 92 L36 98 L30 96 L28 88 L22 78 L20 68 L26 60 L34 52 L40 40 L46 28 L52 16 Z"/>${lines}${dots}</svg>`;
 }
 function regionHtml() {
@@ -369,7 +369,7 @@ function regionHtml() {
     };
     const linked = (ctx.st.links ?? []).some((q) => q.to === c.id);
     const office = ctx.st.mode === "career" && linked ? `<button class="btn dark" data-act="visit" data-city="${c.id}">${hasOffice(c.id) ? `Go to ${ctx.esc(c.name)}` : `Open operations in ${ctx.esc(c.name)}`}</button>` : "";
-    return `<div class="cityRow"><div class="cityRowHead"><b>${ctx.esc(c.name)}</b><small>${km} km</small>${office}</div>${modeRow("rail")}${modeRow("air")}</div>`;
+    return `<div class="cityRow"><div class="cityRowHead"><b>${ctx.esc(c.name)}</b><small>${km} km</small>${office}</div>${modeRow("rail")}</div>`;
   }).join("");
   return `<div class="chartTitle">Your Sweden <span>intercity</span></div>
     <div class="regionBox">${swedenSvg()}
@@ -379,13 +379,35 @@ function regionHtml() {
         ${ctx.st.intercityEarned ? `<div>${icon("coin", 15)} Intercity fares so far: <b>${ctx.kr(ctx.st.intercityEarned)}</b></div>` : ""}
       </div>
     </div>
-    ${rows}`;
+    ${rows}
+    ${airHtml(airport)}`;
+}
+/** Your air routes: each with its planes, and how well their seats match the people who want to fly. */
+function airHtml(airport) {
+  if (!airport) return "";
+  const routes = (ctx.st.links ?? []).filter((l) => l.mode === "air");
+  const rows = routes.map((l) => {
+    const load = G.routeLoad(ctx.st, l);
+    const chips = (l.planes ?? []).map((p) => { const a = G.AIRCRAFT[p.type]; return `<button class="planeChip" data-act="sellPlane" data-link="${l.id}" data-plane="${p.id}" type="button" title="Sell this ${ctx.esc(a.name)} for ${ctx.kr(a.cost / 2)}" aria-label="Sell this ${ctx.esc(a.name)}">${ctx.esc(a.short)}${icon("close", 11)}</button>`; }).join("");
+    const served = load.demand ? Math.min(1, load.carried / load.demand) : 0;
+    const note = !load.seats ? "Buy a plane to start flying" : load.seats > load.demand * 1.4 ? "Half empty: too many seats" : load.seats < load.demand * 0.9 ? `${(load.demand - load.seats).toLocaleString("sv-SE")} a day can't get a seat` : "Well matched";
+    return `<div class="routeRow">
+      <div class="routeHead"><b>${ctx.esc(G.destName(l.to))}</b><small>${G.airKm(l.to).toLocaleString("sv-SE")} km · ${ctx.kr(G.routeFare(l.to))}</small>
+        <button class="btn ghost iconBtn" data-act="closeRoute" data-link="${l.id}" type="button" title="Close the route (planes sold at half price)" aria-label="Close the route">${icon("close", 14)}</button></div>
+      <div class="fleetChips">${chips || '<small class="muted">No planes yet</small>'}<button class="btn small" data-act="buyPlane" data-link="${l.id}" type="button">+ Plane</button></div>
+      <span class="meter wide${!load.seats || load.seats < load.demand * 0.9 ? " warm" : ""}"><i style="width:${Math.round(served * 100)}%"></i></span>
+      <div class="barLabel small"><span>${load.carried.toLocaleString("sv-SE")} of ${load.demand.toLocaleString("sv-SE")} a day</span><span>${note}</span></div>
+    </div>`;
+  }).join("");
+  return `<div class="chartTitle">Air routes <span>${routes.length ? `${routes.length} from ${ctx.esc(airport.name)}` : "from the airport"}</span></div>
+    ${rows || '<p class="tip-note">No routes yet. Open one, then buy a plane for it: a small propeller plane for a short hop, a jumbo for New York.</p>'}
+    <button class="btn" data-act="openRoutes" type="button">${icon("bolt", 16)} Open a route</button>`;
 }
 /** Switch to (or open) another city in this career. The bank moves with you. */
 function visitCity(id) {
   if (ctx.st.mode !== "career" || id === ctx.st.city) return;
   const bank = ctx.st.money, from = ctx.st.city, era = ctx.st.era, trust = ctx.st.trust;
-  const mirror = (ctx.st.links ?? []).filter((l) => l.to === id).map((l, k) => ({ id: k + 1, to: from, mode: l.mode, services: l.services, carried: 0, opened: 0 }));
+  const mirror = (ctx.st.links ?? []).filter((l) => l.to === id).map((l, k) => ({ id: k + 1, to: from, mode: l.mode, services: l.services, ...(l.planes ? { planes: l.planes.map((p) => ({ ...p })) } : {}), carried: 0, opened: 0 }));
   try { localStorage.setItem(cityKey(from), G.serialize(ctx.st)); } catch {}
   let next = null, fresh = false;
   try { const raw = localStorage.getItem(cityKey(id)); if (raw) { next = G.deserialize(raw); localStorage.removeItem(cityKey(id)); } } catch {}
@@ -650,6 +672,19 @@ ctx.$("tabBody").addEventListener("click", (e) => {
     ctx.checkpoint("intercity");
     const r = G.openLink(ctx.st, b.dataset.to, b.dataset.mode);
     if (r.ok) { play("goal"); ctx.toast(b.dataset.mode === "air" ? "✈️" : "🚄", `${G.LINK_MODES[b.dataset.mode].name} to ${G.CITIES[b.dataset.to].name}`, "Travellers will start arriving at your terminal"); ctx.news(`New ${b.dataset.mode === "air" ? "flights" : "trains"} to ${G.CITIES[b.dataset.to].name}! The whole city wants a ticket.`); } else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
+  } else if (act === "openRoutes") {
+    ctx.airRoutesCard();
+    return;
+  } else if (act === "buyPlane") {
+    ctx.aircraftCard(Number(b.dataset.link));
+    return;
+  } else if (act === "sellPlane") {
+    ctx.checkpoint("sell plane");
+    const r = G.sellAircraft(ctx.st, Number(b.dataset.link), Number(b.dataset.plane));
+    if (r.ok) { play("click"); ctx.flashHint(`Sold for ${ctx.kr(r.refund)}.`); } else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
+  } else if (act === "closeRoute") {
+    ctx.checkpoint("close route");
+    if (G.closeRoute(ctx.st, Number(b.dataset.link)).ok) play("bulldoze");
   } else if (act === "svc") {
     const r = G.setServices(ctx.st, Number(b.dataset.link), Number(b.dataset.d));
     if (r.ok) play(Number(b.dataset.d) > 0 ? "buy" : "click"); else { play("error"); ctx.flashHint(r.reason); }

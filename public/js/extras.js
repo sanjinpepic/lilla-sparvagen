@@ -72,7 +72,7 @@ function savePhoto() {
 
 // ---------------------------------------------------------------- what's new
 // Shown once after an update, the first time you enter a city (and any time from the main menu).
-const NEWS_ID = "2026-12-viaducts";
+const NEWS_ID = "2026-12-airlines";
 function whatsNew(force, back = () => {}) {
   let seen = null;
   try { seen = localStorage.getItem("lilla.news"); } catch {}
@@ -83,6 +83,7 @@ function whatsNew(force, back = () => {}) {
   const item = (t, d) => `<li><b>${tr(t)}</b> ${tr(d)}</li>`; // whole sentences with markup: translated here, not on screen
   ctx.showCard(`<h2>What's new</h2><ul class="newsList">
     ${item("Move stations.", "Drag a station, stop, pier or depot to another tile (or Move on its card): it keeps its name, crowd and lines.")}
+    ${item("Air routes.", "Fly from the airport to Visby, London, New York and more, with a fleet from the Saab Scandia to the A350 and the 747. Match the plane to the route: seats a day against the people who want to fly.")}
     ${item("Viaducts.", "Track up on pillars, over streets, tram streets and water, with a ramp up from street track and stations on the viaduct. A station can have a platform on all three levels.")}
     ${item("Tunnels under everything.", "Tunnels are their own level now: dig under a tram street, across it or along it, and the street track and its lines stay as they are.")}
     ${item("Sink track.", "Tunnel ▸ Sink track puts street track underground for the difference in price, stations and all.")}

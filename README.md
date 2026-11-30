@@ -79,10 +79,15 @@ Each city has its own districts, station names, goals, events, news and boats. C
 Your Sweden lives at the top of the City tab: a small map with your links.
 - **Centralen:** in the Station tab, make one station your Centralen (20 000 kr). Intercity trains arrive there.
 - **Airport:** build it at the city's airport site (Bromma, Säve or Bulltofta, 90 000 kr) from 1950, then connect it with a line.
-- **Links:** open intercity rail (priced by distance) or flights to another city, and run 1–6 trains or planes on each.
-  - Each service brings travellers to your terminal, who ride your lines into town, and sends people from all over town to the terminal.
+- **Intercity rail:** open a rail link to another city (priced by distance) and run 1–6 trains on it.
+  - Each train brings travellers to Centralen, who ride your lines into town, and sends people from all over town to Centralen.
   - Every traveller your network carries pays an intercity fare. Links cost money to run.
-  - Planes visibly land and take off.
+- **Air routes** (City tab, under your links): once the airport is built, **Open a route** to anywhere on the list: Göteborg, Malmö, Visby, Umeå, Luleå and Kiruna; Oslo, Copenhagen and Helsinki; Berlin, Amsterdam, London and Paris; and long-haul to New York, Tokyo and Bangkok. Opening a route costs a fee by distance, then you buy aircraft for it.
+  - **The fleet:** the Saab 90 Scandia and Douglas DC-6 (from 1950), the Caravelle and the Boeing 747 (from 1968), and the Saab 340, ATR 72, Airbus A220, A320 and A350 (from 2002; all of them in free build). Each has its seats, range, speed and price; a plane can only fly routes within its range.
+  - **Seats and demand:** a plane flies as many round trips a day as the distance allows (a Scandia hops to Visby seven times a day, a 747 makes one trip to New York), so a route offers seats × trips a day. Each destination has its own number of people who want to fly there. The route carries whichever is smaller, and the City tab shows it: "Well matched", "Half empty: too many seats", or how many a day can't get a seat. The aircraft card marks the **best fit**: the smallest plane that fills the route.
+  - **Money:** tickets grow with the distance (150 kr to Visby, over 1 000 kr to New York), paid by each traveller arriving and each one your network brings to the airport. Every plane costs 40 kr a seat an hour, flying full or not: a 747 to Visby loses money, a 747 to New York earns it.
+  - Each aircraft type has its own toy model in the airline's navy and brass: propellers, jet engines under the wings, the Caravelle's engines at the tail, the 747's hump. They land, turn round and take off at the airport, heading the way their destination lies.
+  - Click a plane's chip on a route to sell it (half price back); ✕ closes the route. Flights from older saves turn into planes of the day.
 - **More cities:** once a city is linked, **Open operations** there to play it too. Switch between your cities any time. The bank moves with you, and each city keeps its own clock, network and districts.
 
 ## Getting around without a car

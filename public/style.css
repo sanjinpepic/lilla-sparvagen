@@ -1213,3 +1213,28 @@ h2.withIcon { display: flex; align-items: center; gap: 8px; }
 .platform .lvl { font: 700 11px var(--font-sign); letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); margin: 0 4px; }
 /* icons at the start of a note sit in the line, not above it */
 .tip-note > .ic { display: inline-block; vertical-align: -2px; margin-right: 4px; }
+
+/* air routes in the City tab */
+.routeRow { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 6px 0; display: flex; flex-direction: column; gap: 5px; }
+.routeHead { display: flex; align-items: baseline; gap: 8px; }
+.routeHead b { font: 400 16px var(--font-display); color: var(--navy); }
+.routeHead small { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; margin-right: auto; }
+.fleetChips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.planeChip { display: inline-flex; align-items: center; gap: 3px; border: 1px solid var(--line); background: var(--cream-2); color: var(--navy); border-radius: 999px; padding: 2px 6px 2px 9px; font: 800 12px var(--font-body); cursor: pointer; }
+.planeChip:hover { border-color: var(--signal); color: var(--signal); }
+.planeChip:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; }
+/* the route and aircraft cards */
+.destList { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 4px 18px; max-height: 60vh; overflow: auto; }
+.destList h4, .acList h4 { margin: 8px 0 4px; font: 700 11.5px var(--font-sign); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.destRow { display: grid; grid-template-columns: 1fr 64px auto; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid #efe6d1; }
+.destRow b { font-weight: 800; color: var(--navy); }
+.destRow small { display: block; color: var(--muted); font-weight: 700; font-size: 12px; font-variant-numeric: tabular-nums; }
+.acList { display: flex; flex-direction: column; max-height: 52vh; overflow: auto; margin-top: 8px; }
+.acRow { display: flex; align-items: center; gap: 12px; padding: 8px 2px; border-top: 1px solid #efe6d1; }
+.acRow.locked { opacity: 0.6; }
+.acInfo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.acInfo b { color: var(--navy); font-weight: 800; }
+.acInfo small { color: var(--muted); font-weight: 700; font-size: 12.5px; }
+.acInfo .bad { color: var(--signal); }
+.destRow .tag, .acInfo .tag { display: inline-flex; align-items: center; gap: 3px; font: 700 11px var(--font-sign); letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; background: var(--cream); color: var(--navy); border: 1px solid var(--line); }
+.acInfo .tag.good { background: #dcefe2; color: #1f6b3a; border-color: #b7dcc3; }
