@@ -243,7 +243,7 @@ export function createRenderer(canvas) {
   });
   // street furniture (bikes, benches, kiosks, signs): see furniture.js
   const furnitureKit = createFurniture({
-    get st() { return st; }, get vcMat() { return vcMat; }, get world() { return world; }, get facadeAt() { return cityscapeKit.facadeAt; }
+    get st() { return st; }, get vcMat() { return vcMat; }, get world() { return world; }, get facadeAt() { return cityscapeKit.facadeAt; }, get roofSignsAt() { return cityscapeKit.roofSignsAt; }, get glowTex() { return glowTex; }
   });
   // the city at work: construction sites and bulldozers: see construction.js
   const worksKit = createConstruction({
@@ -549,6 +549,7 @@ export function createRenderer(canvas) {
     windowMat.uniforms.uNight.value = glow;
     windowMat.uniforms.uLit.value = litShare(hour);
     lampGlowMat.opacity = glow;
+    furnitureKit.setGlow(glow);
     stationGlowMat.opacity = glow * 0.9;
     headGlowMat.opacity = 0.15 + glow * 0.85;
     tailGlowMat.opacity = 0.12 + glow * 0.88;

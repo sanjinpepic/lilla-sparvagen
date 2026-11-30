@@ -608,8 +608,15 @@ transformed.z += cos(windT * 0.9 + tph * 0.8) * tk * 0.5;`;
     return best;
   }
 
+  /** The signs up on a lot's roof (thin boards on top of the building), for the night lights. */
+  function roofSignsAt(i) {
+    if (i < 0 || i >= W * H || ctx.st.zone[i] !== ZONE.LOT) return [];
+    return specsFor(i).filter((b) => b.t === "body" && b.style === "none" && b.h === 0.09 && (b.y ?? 0) > 0.15 && Math.min(b.w, b.d) <= 0.05);
+  }
+
   return {
     facadeAt,
+    roofSignsAt,
     buildingIndex,
     pops,
     DAYLIGHT,

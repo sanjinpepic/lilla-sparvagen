@@ -4,7 +4,7 @@
 // lane (0.38 from a street's middle), so everything on a street stands in the thin strip between
 // the kerb and the wall. Rebuilt with the buildings; one instanced mesh per kind of thing.
 import * as THREE from "three";
-import { parts, toWorld, LAND_TOP, hash } from "./geo.js";
+import { parts, colored, toWorld, LAND_TOP, hash } from "./geo.js";
 import { W, H, ZONE, DISTRICTS } from "./map.js";
 import { stationAt, isOpenDistrict, useOf, isLevelCrossing, HAS } from "./world.js";
 
@@ -74,7 +74,15 @@ export function createFurniture(ctx) {
       const p = parts();
       p.add(new THREE.BoxGeometry(0.004, 0.004, 0.07), "#555555", { y: 0.064, z: 0.035 }); // bracket
       p.add(new THREE.BoxGeometry(0.006, 0.05, 0.05), "#ffffff", { y: 0.035, z: 0.042 }); // the board
-      p.add(new THREE.BoxGeometry(0.0065, 0.036, 0.036), "#f4f1ea", { y: 0.035, z: 0.042 }); // its light panel
+      return p.merge();
+    })(),
+    // its light panels, both faces: drawn with the lit material, so they glow in their colour at night
+    bladeLit: (() => { const p = parts(); p.add(new THREE.BoxGeometry(0.0068, 0.036, 0.036), "#ffffff", { y: 0.035, z: 0.042 }); return p.merge(); })(),
+    // the kiosk's window and name board, lit up in the evening
+    kioskLit: (() => {
+      const p = parts();
+      p.add(new THREE.BoxGeometry(0.1, 0.045, 0.002), "#cfe2ee", { y: 0.075, z: 0.0612 });
+      p.add(new THREE.BoxGeometry(0.09, 0.008, 0.001), "#fff6d8", { y: 0.142, z: 0.0722 });
       return p.merge();
     })(),
     // the green advertising column on a corner, with posters and a little dome
@@ -106,8 +114,17 @@ export function createFurniture(ctx) {
       return p.merge();
     })(),
   };
-  const TINTED = new Set(["bike", "blade"]);
-  const SCALE = { blade: 1.4, aframe: 1.35, postbox: 1.2 }; // small things you should still spot from above
+  const TINTED = new Set(["bike", "blade", "bladeLit", "roofLit"]);
+  const LIT = new Set(["bladeLit", "kioskLit", "roofLit"]);
+  GEO.roofLit = colored(new THREE.BoxGeometry(1, 1, 1), "#ffffff"); // scaled to each rooftop sign's face
+  // Lit panels: vertex and instance colour, and an emissive glow in that same colour after dark
+  const litMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, emissive: "#ffffff", emissiveIntensity: 0 });
+  litMat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("vec3 totalEmissiveRadiance = emissive;", "vec3 totalEmissiveRadiance = emissive * vColor;"); };
+  /** Evening and night: 0 by day, 1 in the dark. */
+  // and a soft halo round each sign, in its colour
+  const haloMat = new THREE.PointsMaterial({ size: 0.32, map: ctx.glowTex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
+  function setGlow(g) { litMat.emissiveIntensity = g * 0.85; haloMat.opacity = g * 0.75; }
+  const SCALE = { blade: 1.4, bladeLit: 1.4, aframe: 1.35, postbox: 1.2 }; // small things you should still spot from above
 
   /** Where a lot's facade meets the street on `side`, if it stands at the pavement. */
   const facadeAt = (i, side) => {
@@ -117,6 +134,7 @@ export function createFurniture(ctx) {
   const SIDES = [["N", 0, -1], ["S", 0, 1], ["E", 1, 0], ["W", -1, 0]];
   const OPP = { N: "S", S: "N", E: "W", W: "E" };
 
+  const lighter = new THREE.Color(), WHITE = new THREE.Color("#ffffff");
   function build() {
     if (group) ctx.world.remove(group);
     group = new THREE.Group();
@@ -124,7 +142,11 @@ export function createFurniture(ctx) {
     if (!st) return;
     const lists = {};
     // x, z: world position; yaw turns local +Z to point at the street; col: instance colour
-    const put = (kind, x, z, yaw, col = null, y = LAND_TOP) => (lists[kind] ??= []).push({ x, y, z, yaw, col });
+    const put = (kind, x, z, yaw, col = null, y = LAND_TOP) => {
+      (lists[kind] ??= []).push({ x, y, z, yaw, col });
+      if (kind === "blade") (lists.bladeLit ??= []).push({ x, y, z, yaw, col: lighter.set(col).lerp(WHITE, 0.15).getStyle() });
+      if (kind === "kiosk") (lists.kioskLit ??= []).push({ x, y, z, yaw, col: null });
+    };
     const yawTo = (dx, dy) => Math.atan2(dx, dy); // local +Z towards (dx, dy) in tile steps
     const isStreet = (x, y) => x >= 0 && y >= 0 && x < W && y < H && st.zone[y * W + x] === ZONE.STREET;
 
@@ -181,6 +203,14 @@ export function createFurniture(ctx) {
         }
         continue;
       }
+      // the signs on the roofs: a lit panel on both faces of the board
+      if (st.zone[i] === ZONE.LOT) {
+        const [wx, wz] = toWorld(tx, ty);
+        for (const b of ctx.roofSignsAt?.(i) ?? []) {
+          const thinX = b.w < b.d; // the board runs along z
+          (lists.roofLit ??= []).push({ x: wx + (b.dx ?? 0), y: LAND_TOP + b.y + b.h * 0.5, z: wz + (b.dz ?? 0), yaw: 0, col: lighter.set(b.color).lerp(WHITE, 0.2).getStyle(), sc: [thinX ? b.w + 0.008 : b.w * 0.88, b.h * 0.72, thinX ? b.d * 0.88 : b.d + 0.008] });
+        }
+      }
       // a park or square on a street corner in town: a kiosk, or an advertising column
       if ((st.zone[i] === ZONE.PARK || d.kind === "park") && dense && !(st.track[i] & HAS) && st.landmark[i] < 0) {
         const roll = hash(i, 360);
@@ -196,10 +226,21 @@ export function createFurniture(ctx) {
     }
 
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), pos = new THREE.Vector3(), c = new THREE.Color();
+    // halos: in front of each blade sign (both faces) and each kiosk window
+    const hp = [], hc = [];
+    for (const it of lists.bladeLit ?? []) { c.set(it.col); for (const sg of [-1, 1]) { hp.push(it.x + Math.sin(it.yaw) * 0.059 + Math.cos(it.yaw) * sg * 0.012, it.y + 0.049, it.z + Math.cos(it.yaw) * 0.059 - Math.sin(it.yaw) * sg * 0.012); hc.push(c.r, c.g, c.b); } }
+    for (const it of lists.roofLit ?? []) { c.set(it.col); hp.push(it.x, it.y, it.z); hc.push(c.r, c.g, c.b); }
+    for (const it of lists.kioskLit ?? []) { hp.push(it.x + Math.sin(it.yaw) * 0.08, it.y + 0.08, it.z + Math.cos(it.yaw) * 0.08); hc.push(1, 0.92, 0.75); }
+    if (hp.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(hp, 3));
+      g.setAttribute("color", new THREE.Float32BufferAttribute(hc, 3));
+      group.add(new THREE.Points(g, haloMat));
+    }
     for (const [kind, list] of Object.entries(lists)) {
-      const mesh = new THREE.InstancedMesh(GEO[kind], ctx.vcMat, list.length);
+      const mesh = new THREE.InstancedMesh(GEO[kind], LIT.has(kind) ? litMat : ctx.vcMat, list.length);
       list.forEach((it, k) => {
-        m.compose(pos.set(it.x, it.y, it.z), q.setFromAxisAngle(up, it.yaw), one.setScalar(SCALE[kind] ?? 1));
+        m.compose(pos.set(it.x, it.y, it.z), q.setFromAxisAngle(up, it.yaw), it.sc ? one.set(...it.sc) : one.setScalar(SCALE[kind] ?? 1));
         mesh.setMatrixAt(k, m);
         if (TINTED.has(kind)) mesh.setColorAt(k, c.set(it.col ?? "#ffffff"));
       });
@@ -220,5 +261,5 @@ export function createFurniture(ctx) {
     const p = new THREE.Vector3().setFromMatrixPosition(m);
     return [p.x, p.z];
   }
-  return { build, counts, where };
+  return { build, counts, where, setGlow };
 }
