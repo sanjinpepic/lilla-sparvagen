@@ -704,6 +704,7 @@ function finishLine(loop = false) {
   R.rebuildStations();
   setTool("look");
   setTab("lines");
+  openLinePage(res.line.id); // straight to its page, to buy a vehicle
   flashHint(`Line ${res.line.number} is ready. Buy a vehicle for it in the Lines panel!`);
 }
 
@@ -855,8 +856,8 @@ $("problemBtn").addEventListener("click", () => toggleProblems());
 syncMute();
 
 // panels: see panels.js
-const { setTab, renderPanel, whenOf, toggleTrafficView, syncEventMarkers } = createPanels({
-  get $() { return $; }, get GAME_HOUR() { return GAME_HOUR; }, get R() { return R; }, get toggleLandUse() { return toggleLandUse; },
+const { setTab, renderPanel, whenOf, toggleTrafficView, syncEventMarkers, openLinePage } = createPanels({
+  get $() { return $; }, get GAME_HOUR() { return GAME_HOUR; }, get R() { return R; }, get toggleLandUse() { return toggleLandUse; }, get startFollow() { return startFollow; },
   get applyEdit() { return applyEdit; }, get checkpoint() { return checkpoint; },
   get doBulldoze() { return doBulldoze; }, get editing() { return editing; }, get esc() { return esc; },
   get finishLine() { return finishLine; }, get flashHint() { return flashHint; },
@@ -963,7 +964,7 @@ function refreshProblems(force = false) {
     const wet = problems.desire.find((d) => d.water);
     if (wet) {
       st.tips = { ...(st.tips ?? {}), ferry: true };
-      toast("⛴️", `Water between ${DISTRICTS[wet.from].name} and ${DISTRICTS[wet.to].name}?`, "A ferry needs no bridge: put a pier on each shore (Transport ▸ Ferry), then link them with the Line tool.");
+      toast("boat", `Water between ${DISTRICTS[wet.from].name} and ${DISTRICTS[wet.to].name}?`, "A ferry needs no bridge: put a pier on each shore (Transport ▸ Ferry), then link them with the Line tool.");
     }
   }
   const serious = problems.list.filter((q) => q.sev >= 1.5).length;
@@ -1448,7 +1449,7 @@ $("coach").addEventListener("click", (e) => {
   if (!b) return;
   play("click");
   if (b.dataset.coach === "skip") { endTutorial(true); flashHint("Tutorial skipped. You can replay it from the menu (Esc)."); return; }
-  if (TUTORIAL[st.tutorial]?.last) { endTutorial(true); toast("🎓", "Tutorial done", "The city is yours. Lycka till!"); return; }
+  if (TUTORIAL[st.tutorial]?.last) { endTutorial(true); toast("star", "Tutorial done", "The city is yours. Lycka till!"); return; }
   st.tutorial++;
   showTutorial();
 });

@@ -3,6 +3,7 @@ import * as G from "./world.js";
 import { DISTRICTS, W } from "./map.js";
 import { play, announce } from "./audio.js";
 import { MODEL, KIND_LABEL, MODELS, isLocal } from "./fleet.js";
+import { icon as iconSvg } from "./icons.js";
 
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
 export function createFinale(ctx) {
@@ -83,7 +84,8 @@ function longGoalsHtml() {
   return `<div class="growCard"><div class="chartTitle">🏁 Long goals <span>after the finale</span></div>${goals.map(([t, f]) => `<div class="growRow"><div class="growHead"><b>${t}</b><span>${f >= 1 ? "Done!" : Math.round(Math.min(1, f) * 100) + "%"}</span></div><div class="evBar"><i style="width:${Math.min(100, f * 100)}%"></i></div></div>`).join("")}</div>`;
 }
 
-function toast(icon, title, sub) {
+function toast(pic, title, sub) {
+  const icon = /^[a-z]+$/.test(pic) ? iconSvg(pic, 28) : pic; // a name from the icon set, or an event's own emoji
   const box = ctx.$("toasts");
   const t = document.createElement("div");
   t.className = "toast";

@@ -1022,3 +1022,66 @@ body.photo > *:not(#scene):not(#photoBar):not(.photoFlash):not(#overlay):not(scr
 .landLegend { position: fixed; top: calc(var(--bar-h, 64px) + 64px); left: 50%; transform: translateX(-50%); z-index: 9; display: flex; gap: 14px; align-items: center; padding: 8px 14px; border-radius: 12px; font: 700 13px var(--font-body); }
 .landLegend span { display: flex; align-items: center; gap: 6px; }
 .landLegend i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+
+/* ---------------------------------------------------------------- the Lines tab: overview rows and line pages
+   A working surface: rows you scan dozens of times an hour. Same plates, paper and brass as the rest;
+   numbers line up, states read by word and colour together, nothing moves on its own. */
+.linesHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 2px 2px 0; }
+.linesHead h4, .lpVehHead h4 { margin: 0; font: 400 16px var(--font-display); color: var(--navy); }
+.linesHead h4 span, .lpVehHead h4 span { font: 700 12.5px var(--font-body); color: var(--muted); margin-left: 6px; font-variant-numeric: tabular-nums; }
+.btn.small { padding: 5px 9px 4px; font-size: 13px; border-radius: 8px; }
+.btn.small kbd { font: 700 10.5px var(--font-sign); background: rgb(255 255 255 / 0.5); border-radius: 4px; padding: 0 4px; }
+.btn.iconBtn { padding: 6px 7px 5px; }
+.lineList { display: flex; flex-direction: column; gap: 5px; }
+.lineRow {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) 10px; align-items: center; gap: 9px;
+  width: 100%; text-align: left; padding: 8px 10px; cursor: pointer;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); font: inherit;
+}
+.lineRow:hover { border-color: var(--brass); background: #fffaf0; }
+.lineRow:focus-visible, .vrMove:focus-visible, .backBtn:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+.lrBody { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.lrTop { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.lrTop b { flex: 1; min-width: 0; font: 400 15.5px/1.2 var(--font-display); color: var(--navy); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lrSub { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lrSub small { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 700; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lrVeh { display: inline-flex; align-items: center; gap: 3px; font: 800 13.5px var(--font-body); color: var(--navy); font-variant-numeric: tabular-nums; }
+.lrLoad { display: flex; align-items: center; gap: 4px; width: 78px; flex: none; }
+.lrLoad .meter { flex: 1; }
+.lrLoad small { flex: none !important; width: 34px; font: 800 11.5px var(--font-body) !important; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.lrStatus { font: 700 12px/1 var(--font-sign); letter-spacing: 0.05em; text-transform: uppercase; padding: 4px 6px 3px; border-radius: 5px; white-space: nowrap; }
+.lrStatus.ok { background: #dcefe9; color: var(--good); }
+.lrStatus.warn { background: #f8ebc9; color: var(--brass-text); }
+.lrStatus.bad { background: #f6dcd6; color: #8f241b; }
+.lrGo { font: 400 20px/1 var(--font-display); color: var(--brass-lip); }
+.meter { display: block; height: 7px; border-radius: 4px; background: var(--cream-2); overflow: hidden; box-shadow: inset 0 1px 0 rgb(0 0 0 / 0.08); }
+.meter i { display: block; height: 100%; border-radius: 4px; background: var(--verdigris); }
+.meter.warm i { background: var(--brass); }
+.meter.hot i { background: var(--signal); }
+.meter.good i { background: var(--verdigris); }
+
+.linePage { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+.linePage.editing { border-color: var(--brass); box-shadow: inset 0 0 0 1px var(--brass); }
+.backBtn { align-self: flex-start; }
+.lpStats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.lpStats > div { background: var(--cream); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; gap: 1px; }
+.lpStats small { font: 700 11.5px var(--font-sign); letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.lpStats b { font: 400 17px var(--font-display); color: var(--navy); font-variant-numeric: tabular-nums; }
+.lpStats b.ok { color: var(--good); } .lpStats b.warn { color: var(--brass-text); } .lpStats b.bad { color: var(--signal); }
+.lpSettings { flex-wrap: wrap; }
+.lpVehHead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.lpVehHead h4 { flex: 1 1 100%; }
+.vehTable { display: flex; flex-direction: column; }
+.vehRow { display: grid; grid-template-columns: 16px minmax(0, 1fr) 56px auto auto auto; align-items: center; gap: 8px; padding: 7px 2px; border-bottom: 1px solid #efe6d1; }
+.vehRow:last-child { border-bottom: 0; }
+.vehRow .sw { width: 16px; height: 11px; border-radius: 3px; border: 2px solid; }
+.vrName { display: flex; flex-direction: column; min-width: 0; }
+.vrName b { font: 800 13.5px var(--font-body); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vrName small { font-size: 12px; font-weight: 700; color: var(--muted); display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; }
+.vrName small .bad { color: var(--signal); display: inline-flex; align-items: center; gap: 3px; }
+.vrMove { font: 700 12.5px var(--font-body); color: var(--navy); background: var(--cream-2); border: 1px solid var(--line); border-radius: 8px; padding: 5px 6px; max-width: 108px; cursor: pointer; }
+.empty.small { font-size: 13px; padding: 6px; }
+@media (max-width: 720px) { .vehRow { grid-template-columns: 16px minmax(0, 1fr) auto auto auto; } .vrCond { display: none; } }
+
+.withIcon { display: inline-flex; align-items: center; gap: 5px; }
+.withIcon .ic-star { color: var(--brass-text); }

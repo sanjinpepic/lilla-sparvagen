@@ -16,7 +16,7 @@ import {
 import { moreVehicles, TRUST_BROKEN, problemReport as problemsOf } from "../public/js/world.js";
 import { placePier, canPlacePier } from "../public/js/world.js";
 import { setLineHours, lineResting, timeOf as clockOf } from "../public/js/world.js";
-import { weatherOf, RAIN_BIKES, RAIN_PATIENCE, roofFits, useCity, useOf, districtBuilt } from "../public/js/world.js";
+import { weatherOf, RAIN_BIKES, RAIN_PATIENCE, roofFits, useCity, useOf, districtBuilt, canTransfer, transferVehicle, placeBusStop } from "../public/js/world.js";
 import { setJunction, planJunction, setSign, isStreetJunction, trafficLevels as levelsOf, congestionAt as jamAt, updateTraffic as recountTraffic } from "../public/js/world.js";
 
 const run = (st: any, seconds: number) => { for (let i = 0; i < seconds * 20; i++) step(st, 0.05); };
@@ -1596,6 +1596,31 @@ describe("traffic control", () => {
       expect(st.streetSign[busy]).toBe(0);
     }
     expect(dropped).toBeGreaterThan(0);
+  });
+});
+
+describe("moving vehicles between lines", () => {
+  test("a tram moves to another tram line (riders get off first); not onto a bus line", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    const [a, b] = starter(st, 24, 46);
+    const c = placeStation(st, 35, STREET_Y).station;
+    const l1 = createLine(st, [a.id, b.id]).line, l2 = createLine(st, [a.id, c.id]).line;
+    buyVehicle(st, l1.id);
+    run(st, 5);
+    const v = st.vehicles.find((q: any) => q.line === l1.id);
+    v.load = [{ dest: b.id, hop: b.id, t0: 0, fare: 10, hue: 0, purpose: "work" }];
+    const waiting = st.stations.reduce((n: number, s: any) => n + s.waiting.length, 0);
+    expect(canTransfer(st, v.id, l2.id).ok).toBe(true);
+    const r = transferVehicle(st, v.id, l2.id);
+    expect(r.ok).toBe(true);
+    expect(v.line).toBe(l2.id);
+    expect(v.load.length).toBe(0);
+    expect(v.depot).toBe(true);
+    expect(st.stations.reduce((n: number, s: any) => n + s.waiting.length, 0)).toBeGreaterThanOrEqual(waiting); // they wait for the next one
+    const bus = createLine(st, [placeBusStop(st, 24, 40).station.id, placeBusStop(st, 40, 40).station.id]);
+    if (bus.ok) expect(canTransfer(st, v.id, bus.line.id).ok).toBe(false);
+    expect(canTransfer(st, v.id, l2.id).ok).toBe(false); // already there
   });
 });
 

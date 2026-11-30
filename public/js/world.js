@@ -799,6 +799,35 @@ export function buyVehicle(st, lineId, type = "tram") {
   return { ok: true, vehicle: v };
 }
 
+/** Can vehicle vid run on line lineId? Trams and trains on track, buses on bus lines, boats on ferry lines. */
+export function canTransfer(st, vid, lineId) {
+  const v = st.vehicles.find((q) => q.id === vid), l = lineById(st, lineId);
+  if (!v || !l) return { ok: false, reason: "No such vehicle or line." };
+  if (v.line === lineId) return { ok: false, reason: "It already runs on that line." };
+  if (l.broken) return { ok: false, reason: "That line isn't running." };
+  const kind = VEHICLES[v.type]?.kind;
+  if (!!l.ferry !== (kind === "ferry")) return { ok: false, reason: l.ferry ? "Ferry lines need boats." : "Boats only sail between piers." };
+  if (!l.ferry && !!l.bus !== (kind === "bus")) return { ok: false, reason: l.bus ? "Bus lines need buses." : "Buses can't run on track." };
+  return { ok: true };
+}
+/**
+ * Move a vehicle to another line. Whoever's aboard gets off at the nearest stop on the old line to
+ * wait for the next one, and the vehicle rolls out of the new line's depot like a new one.
+ */
+export function transferVehicle(st, vid, lineId) {
+  const c = canTransfer(st, vid, lineId);
+  if (!c.ok) return c;
+  const v = st.vehicles.find((q) => q.id === vid), from = lineById(st, v.line), to = lineById(st, lineId);
+  if (v.load.length && from) {
+    const p = vehiclePosition(st, v);
+    const stop = p && from.stations.map((id) => headOf(st, id)).filter(Boolean).sort((x, y) => Math.abs(x.x - p.x) + Math.abs(x.y - p.y) - (Math.abs(y.x - p.x) + Math.abs(y.y - p.y)))[0];
+    if (stop) for (const q of v.load) if (q.dest !== stop.id) stop.waiting.push({ ...q, t0: st.t });
+  }
+  const n = st.vehicles.filter((q) => q.line === lineId).length;
+  const k = to.stops.length > 1 ? (n * Math.max(1, Math.floor(to.stops.length / 2))) % (to.stops.length - (to.loop ? 1 : 0)) : 0;
+  Object.assign(v, { line: lineId, pos: to.stops[k] ?? 0, dir: 1, dwell: 1, load: [], depot: true, speed: 0, waitJ: null, queued: false, qSm: 0 });
+  return { ok: true, from: from?.number, to: to.number };
+}
 export function sellVehicle(st, vid) {
   const v = st.vehicles.find((q) => q.id === vid);
   if (!v) return { ok: false };

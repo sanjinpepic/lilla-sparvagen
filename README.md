@@ -249,6 +249,12 @@ Vehicles wear as they run (a thin bar under each one in the Lines tab), faster i
 - **Service hours** (clock button on a line): *All day* (the default), *Day only* (the vehicles finish their trip, then rest in the depot from 01:00 to 05:00 and cost nothing to run, but night owls can't use the line), or *Night only*, a **night line** like SL's nattbussar, running 23:00 to 05:00.
 - **Turning it off:** this saves money, but your vehicles will break down.
 
+## The Lines tab
+
+- **The overview:** one row per line: its number, name, end stops, how many vehicles it has, a meter for how full they are, and its state in a word (Running, Packed, Queueing, Breakdown, No depot, No vehicles, Track missing). The heritage ferry the city came with sits under its own heading. *+ New line* picks the Line tool.
+- **A line's page:** click a row. At the top its stops, how it's doing, the timetable and its settings (night service, hours, priority, show on the map); below, its vehicles, one per row, with how many are aboard, a condition meter, a button to ride along, and *Sell*. A new line opens its page straight away, ready to buy a vehicle.
+- **Moving vehicles between lines:** each vehicle's *Move to…* lists the lines it can run on (trams and trains on track, buses on bus lines, boats on ferry lines). Whoever's aboard gets off at the nearest stop to wait for the next one, and it rolls out of the new line's depot.
+
 ## Timetables
 
 Each line can run "a vehicle every N minutes" (20 to 120 game minutes; a game day is 4 real minutes).
