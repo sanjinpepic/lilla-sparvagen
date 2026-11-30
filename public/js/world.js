@@ -3440,6 +3440,22 @@ export function railTripsPerDay(st, l, type) {
   const onMap = (2 * tiles) / Math.max(0.5, VEHICLES[type]?.speed ?? 3) / GAME_HOUR;
   return RAIL_SERVICE_HOURS / (awayHours(st, l, type) + onMap + 1);
 }
+/**
+ * How much your city draws travellers in and out: its size (how much of the map is open), how well
+ * Centralen is served (local lines calling there), and whether a line links the airport and
+ * Centralen (an airport express helps both trains and flights).
+ */
+export function cityPull(st) {
+  const open = (st.open ?? Object.keys(DISTRICTS)).length, all = Object.keys(DISTRICTS).length || 1;
+  const size = 0.7 + 0.45 * (open / all);
+  const central = st.central != null ? groupOf(st, st.central) : null;
+  const local = runningLines(st);
+  const callAt = (g) => local.filter((l) => l.stations.some((id) => groupOf(st, id) === g));
+  const conn = central == null ? 1 : Math.min(1.4, 1 + 0.08 * callAt(central).length);
+  const ap = st.airport != null ? groupOf(st, st.airport) : null;
+  const airLink = central != null && ap != null && callAt(central).some((l) => l.stations.some((id) => groupOf(st, id) === ap));
+  return { size, conn, airLink, link: airLink ? 1.15 : 1 };
+}
 /** What a rail route carries: seats a day, travellers who want to go, and those it takes (each way). */
 export function railLoad(st, l) {
   const d = railDest(l.to);
@@ -3447,7 +3463,8 @@ export function railLoad(st, l) {
   const trains = cut ? [] : st.vehicles.filter((v) => v.line === l.line);
   const seats = Math.round(trains.reduce((a, v) => a + (VEHICLES[v.type]?.cap ?? 0) * railTripsPerDay(st, l, v.type), 0));
   const eraMul = st.mode === "career" ? [0.5, 0.65, 0.85, 1][(st.era ?? 1) - 1] : 1;
-  const demand = Math.round((d?.pop ?? 0.6) * RAIL_DEMAND * eraMul * (d?.regional ? 1.2 : 1));
+  const pull = cityPull(st);
+  const demand = Math.round((d?.pop ?? 0.6) * RAIL_DEMAND * eraMul * (d?.regional ? 1.2 : 1) * pull.size * pull.conn * pull.link);
   return { seats, demand, carried: Math.min(seats, demand), trains: trains.length, cut };
 }
 /** The map edge tiles on a side that have track running off the map. */
@@ -3587,7 +3604,8 @@ export function routeLoad(st, l) {
   const km = airKm(l.to);
   const seats = Math.round((l.planes ?? []).reduce((a, p) => a + AIRCRAFT[p.type].seats * tripsPerDay(p.type, km), 0));
   const eraMul = st.mode === "career" ? [0.4, 0.6, 0.85, 1][(st.era ?? 1) - 1] : 1;
-  const demand = Math.round((AIR_DEST[l.to]?.pop ?? 0.8) * AIR_DEMAND * eraMul);
+  const pull = cityPull(st);
+  const demand = Math.round((AIR_DEST[l.to]?.pop ?? 0.8) * AIR_DEMAND * eraMul * pull.size * pull.link);
   return { km, seats, demand, carried: Math.min(seats, demand), full: seats ? Math.min(1, demand / seats) : 0 };
 }
 /** A link's strength in old-style services: rail by its trains, air by the travellers its planes carry. */

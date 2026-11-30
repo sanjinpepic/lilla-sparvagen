@@ -1388,6 +1388,15 @@ describe("intercity and regional trains", () => {
     expect(load.cut).toBe(true);
     expect(load.seats).toBe(0);
   });
+  test("more people travel when Centralen is well served", () => {
+    const { st, c } = setup();
+    const o: any = G.openRail(st, "vasteras");
+    const before = G.railLoad(st, o.link).demand;
+    const far: any = placeStation(st, 30, STREET_Y + 1);
+    const l2: any = createLine(st, [c.id, far.station.id]);
+    buyVehicle(st, l2.line.id, "tram");
+    expect(G.railLoad(st, o.link).demand).toBeGreaterThan(before);
+  });
   test("a high-speed train is held back unless the line out of town is high-speed", () => {
     const { st } = setup();
     const o: any = G.openRail(st, "vasteras");
