@@ -22,8 +22,45 @@ export function createCityscape(ctx) {
   function hasBody(j) {
     if (j < 0 || j >= W * H) return false;
     const d = DISTRICTS[ctx.st.grid[j]];
-    return !!d && (d.kind === "city" || d.kind === "old" || d.kind === "modern") && ctx.isLot(j) && ctx.st.level[j] > 0 && !ctx.surface(j) && ctx.st.landmark[j] < 0 && !stationAt(ctx.st, j % W, (j / W) | 0);
+    return !!d && (d.kind === "city" || d.kind === "old" || d.kind === "modern") && ctx.isLot(j) && ctx.st.level[j] > 0 && !ctx.surface(j) && ctx.st.landmark[j] < 0 && !stationAt(ctx.st, j % W, (j / W) | 0) && !squareAt(j);
   }
+  // ---- a district's own square (Stortorget, Möllevångstorget): the lot nearest the spot its map
+  // names stays open, paved, for the well or the market stalls (see furniture.js)
+  const squareCache = new WeakMap();
+  function squares() {
+    const st = ctx.st;
+    if (!st) return new Map();
+    let m = squareCache.get(st);
+    if (m && m.districts === DISTRICTS) return m;
+    m = new Map();
+    m.districts = DISTRICTS;
+    for (const [key, d] of Object.entries(DISTRICTS)) {
+      if (!d.square) continue;
+      const [sx, sy] = d.square;
+      let best = -1, bd = 1e9;
+      for (let y = sy - 3; y <= sy + 3; y++) for (let x = sx - 3; x <= sx + 3; x++) {
+        if (x < 0 || y < 0 || x >= W || y >= H) continue;
+        const j = y * W + x, dd = (x - sx) ** 2 + (y - sy) ** 2;
+        if (st.grid[j] === key && st.zone[j] === ZONE.LOT && st.landmark[j] < 0 && dd < bd) { best = j; bd = dd; }
+      }
+      if (best < 0) continue;
+      const tiles = [best];
+      if (d.squareKind === "market") {
+        // a market wants room: take the lot beside it too, if it's the same district's
+        for (const o of [1, -1, W, -W]) { const j = best + o; if (j >= 0 && j < W * H && st.grid[j] === key && st.zone[j] === ZONE.LOT && st.landmark[j] < 0 && Math.abs((j % W) - (best % W)) <= 1) { tiles.push(j); break; } }
+      }
+      for (const j of tiles) m.set(j, { kind: d.squareKind, tiles, key });
+    }
+    squareCache.set(st, m);
+    return m;
+  }
+  const squareAt = (j) => squares().get(j) ?? null;
+  // ---- district looks
+  const GAMLA = ["#c8553d", "#e39b3f", "#f1c75b", "#d27c48", "#b9573d", "#e8b04a", "#a8553a", "#efd9a0", "#d9a06a"];
+  const GAMLA_ROOFS = ["#9d4b33", "#7a3d2c", "#8a4430", "#6fa58f", "#9d4b33"];
+  const WOOD = ["#e3c46c", "#8fa883", "#d8cfb8", "#a9573f", "#c9b48a", "#9fb3c0", "#e6d9a8"]; // landshövdingehus, painted boards
+  const STONE = ["#8a8580", "#9c6b55", "#7d7a75", "#a77a5f"];
+  const BRICK = ["#9c4a35", "#a8573f", "#8e3f2e", "#b5654a", "#c98a6a", "#a04f3a"];
   const AWNINGS = ["#c8352b", "#2f7d5b", "#1f4e8c", "#e0892f", "#7a3d8c", "#d9a21b"];
   const SHOP_FACADES = ["#ece6d8", "#d8dee2", "#e9d7b0", "#c9d6df", "#f2e6cf", "#d7c3a8"];
   function streetSide(i) {
@@ -64,6 +101,7 @@ export function createCityscape(ctx) {
     if (ctx.st.places?.some((q) => q.i === i)) return out; // a council project stands here
     if (onAirfield(x, y)) return out; // runway and terminal
     if (rockPortal(i)) return out; // the granite knoll over a bridge-to-tunnel mouth stands here
+    if (squareAt(i)) return out; // the district's square: paved and open
     const lv = ctx.st.level[i];
     const r = (k) => hash(i * 7 + ctx.st.variant[i], k);
     const tree = (dx, dz, s = 1) => out.push({ t: "tree", dx, dz, s });
@@ -110,7 +148,7 @@ export function createCityscape(ctx) {
     if (shop && (d.kind === "city" || d.kind === "modern")) {
       const floors = 2 + lv + (r(3) < 0.4 ? 1 : 0);
       const h = 0.2 + (floors - 1) * 0.24 + 0.02;
-      out.push({ t: "body", style: "shop", w: 0.98, d: 0.98, h, color: choose(SHOP_FACADES, r(4)), full: true, floors });
+      out.push({ t: "body", style: "shop", w: 0.98, d: 0.98, h, color: choose(d.look === "mollan" ? BRICK : SHOP_FACADES, r(4)), full: true, floors });
       out.push({ t: "flat", w: 1.0, d: 1.0, h: 0.05, y: h, color: "#6d767a" });
       awnings();
       roofSign(h);
@@ -133,11 +171,23 @@ export function createCityscape(ctx) {
       roofSign(h);
       return out;
     }
+    // the landshövdingehus: a stone ground floor and two floors of painted boards over it
+    const landshovding = () => {
+      const h = 0.66, col = choose(WOOD, r(4));
+      out.push({ t: "body", style: "old", w: 0.98, d: 0.98, h, color: col, full: true, floors: 2 });
+      out.push({ t: "body", style: "none", w: 0.99, d: 0.99, h: 0.19, color: choose(STONE, r(5)) });
+      out.push({ t: "flat", w: 1.0, d: 1.0, h: 0.014, y: 0.19, color: "#f1ece0" }); // the white band over the stone
+      for (const [cx, cz] of [[-0.49, -0.49], [0.49, -0.49], [-0.49, 0.49], [0.49, 0.49]]) out.push({ t: "body", style: "none", w: 0.022, d: 0.022, h: h - 0.2, y: 0.2, dx: cx, dz: cz, color: "#f1ece0" }); // corner boards
+      out.push({ t: "flat", w: 1.02, d: 1.02, h: 0.03, y: h, color: "#f1ece0" }); // the eaves
+      out.push({ t: "pitch", w: 1.0, d: 1.0, h: 0.2, y: h + 0.03, color: r(6) < 0.6 ? "#3d3f42" : "#9d4b33", rot: facesNS ? Math.PI / 2 : 0 });
+      if (shop) awnings(0.17, 0.7);
+    };
+    if (d.look === "haga" || (d.look === "majorna" && r(70) < 0.6)) { landshovding(); return out; }
     if (d.kind === "city" || d.kind === "modern") {
       const floors = 2 + lv + (r(3) < 0.4 ? 1 : 0);
       const h = 0.18 + floors * 0.24;
       const modern = d.kind === "modern";
-      out.push({ t: "body", style: modern ? "modern" : "city", w: 0.98, d: 0.98, h, color: choose(FACADES[d.kind], r(4)), full: true, floors });
+      out.push({ t: "body", style: modern ? "modern" : "city", w: 0.98, d: 0.98, h, color: choose(d.look === "mollan" ? BRICK : FACADES[d.kind], r(4)), full: true, floors });
       if (modern || r(6) < 0.18) {
         out.push({ t: "flat", w: 1.0, d: 1.0, h: 0.05, y: h, color: modern ? "#7d878b" : "#5c6569" });
       } else {
@@ -147,6 +197,24 @@ export function createCityscape(ctx) {
           out.push({ t: "body", style: "none", w: 0.08, d: 0.08, h: 0.22, y: h + 0.08, dx: facesNS ? off : 0.18, dz: facesNS ? 0.18 : off, color: "#8a4b3a" });
         }
       }
+    } else if (d.look === "gamlastan") {
+      // three narrow, tall merchant houses per lot, gables to the street; now and then a narrow
+      // gränd runs between two of them down to the next street
+      const grand = r(80) < 0.3 ? (r(81) < 0.5 ? 0 : 1) : -1, gap = 0.07;
+      const ws = [0.33, 0.33, 0.33];
+      if (grand >= 0) { ws[grand] -= gap / 2; ws[grand + 1] -= gap / 2; }
+      let at = -0.495;
+      ws.forEach((w0, k) => {
+        if (grand === k - 1) at += gap;
+        const floors = 3 + Math.min(lv, 2) + (r(40 + k) < 0.4 ? 1 : 0);
+        const h = 0.2 + floors * 0.2;
+        const mid = at + w0 / 2;
+        at += w0;
+        const dx = facesNS ? mid : 0, dz = facesNS ? 0 : mid;
+        out.push({ t: "body", style: "old", w: facesNS ? w0 - 0.006 : 0.98, d: facesNS ? 0.98 : w0 - 0.006, h, dx, dz, color: choose(GAMLA, r(41 + k)), full: true, floors });
+        out.push({ t: "pitch", w: w0, d: 1.0, h: 0.4, y: h, dx, dz, color: choose(GAMLA_ROOFS, r(44 + k)), rot: facesNS ? 0 : Math.PI / 2 });
+      });
+      if (shop) awnings(0.2, 0.86);
     } else if (d.kind === "old") {
       // two narrow gabled houses per lot, gables to the street
       for (const half of [-1, 1]) {
@@ -622,6 +690,7 @@ transformed.z += cos(windT * 0.9 + tph * 0.8) * tk * 0.5;`;
   }
 
   return {
+    squares,
     facadeAt,
     roofSignsAt,
     buildingIndex,

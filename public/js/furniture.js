@@ -76,6 +76,57 @@ export function createFurniture(ctx) {
       p.add(new THREE.BoxGeometry(0.006, 0.05, 0.05), "#ffffff", { y: 0.035, z: 0.042 }); // the board
       return p.merge();
     })(),
+    // a wrought-iron wall lantern, old-town style; its glass is lanternLit
+    lantern: (() => {
+      const p = parts(), iron = "#22262a";
+      p.add(new THREE.BoxGeometry(0.004, 0.004, 0.04), iron, { y: 0.03, z: 0.02 }); // the arm
+      p.add(new THREE.BoxGeometry(0.004, 0.02, 0.004), iron, { y: 0.02, z: 0.003, rx: 0.6 }); // the strut
+      p.add(new THREE.ConeGeometry(0.016, 0.014, 4), iron, { y: 0.024, z: 0.04, ry: Math.PI / 4 }); // its hat
+      p.add(new THREE.BoxGeometry(0.02, 0.003, 0.02), iron, { y: -0.012, z: 0.04 }); // the base
+      return p.merge();
+    })(),
+    lanternLit: (() => { const p = parts(); p.add(new THREE.BoxGeometry(0.016, 0.022, 0.016), "#ffe2a0", { y: 0.004, z: 0.04 }); return p.merge(); })(),
+    // Stortorget's well: an eight-sided stone basin, a pillar and its little roof
+    well: (() => {
+      const p = parts(), stone = "#cfc6b4", dark = "#a89f8e";
+      p.add(new THREE.CylinderGeometry(0.15, 0.16, 0.012, 8), dark, { y: 0.006 }); // the step
+      p.add(new THREE.CylinderGeometry(0.12, 0.125, 0.05, 8), stone, { y: 0.037 });
+      p.add(new THREE.CylinderGeometry(0.105, 0.105, 0.004, 8), "#3f6f86", { y: 0.058 }); // water
+      p.add(new THREE.CylinderGeometry(0.025, 0.03, 0.12, 8), stone, { y: 0.11 });
+      p.add(new THREE.CylinderGeometry(0.045, 0.04, 0.014, 8), dark, { y: 0.172 });
+      p.add(new THREE.ConeGeometry(0.04, 0.05, 8), "#6fa58f", { y: 0.204 }); // copper top
+      p.add(new THREE.SphereGeometry(0.008, 6, 4), "#c9a24a", { y: 0.234 });
+      for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2 + Math.PI / 4; p.add(new THREE.BoxGeometry(0.006, 0.02, 0.006), "#8a9aa0", { x: Math.cos(a) * 0.03, y: 0.075, z: Math.sin(a) * 0.03 }); } // spouts
+      return p.merge();
+    })(),
+    // a market stall: trestle table, produce, four poles; its canopy stripes are stallTop
+    stall: (() => {
+      const p = parts(), wood = "#a07a52";
+      p.add(new THREE.BoxGeometry(0.15, 0.008, 0.08), wood, { y: 0.045 });
+      for (const x of [-0.065, 0.065]) for (const z of [-0.035, 0.035]) p.add(new THREE.BoxGeometry(0.006, 0.045, 0.006), wood, { x, y: 0.022, z });
+      const produce = ["#d9382c", "#e8902a", "#f2d23a", "#6fae3a", "#7a3d6a", "#c8352b", "#9bc24a"];
+      for (let k = 0; k < 6; k++) {
+        p.add(new THREE.BoxGeometry(0.04, 0.012, 0.03), "#c9a77f", { x: -0.05 + (k % 3) * 0.05, y: 0.055, z: k < 3 ? -0.017 : 0.017 }); // crates
+        p.add(new THREE.BoxGeometry(0.034, 0.01, 0.024), produce[(k * 3) % produce.length], { x: -0.05 + (k % 3) * 0.05, y: 0.065, z: k < 3 ? -0.017 : 0.017 });
+      }
+      for (const x of [-0.072, 0.072]) for (const z of [-0.045, 0.045]) p.add(new THREE.BoxGeometry(0.004, 0.13, 0.004), "#d9d2c3", { x, y: 0.065, z });
+      p.add(new THREE.BoxGeometry(0.16, 0.004, 0.1), "#f4f1ea", { y: 0.131 }); // the white canopy under the stripes
+      return p.merge();
+    })(),
+    stallTop: (() => { const p = parts(); for (let k = 0; k < 4; k++) p.add(new THREE.BoxGeometry(0.02, 0.006, 0.104), "#ffffff", { x: -0.06 + k * 0.04, y: 0.134 }); return p.merge(); })(),
+    // the statue on the market square: two workers on a granite plinth, in bronze
+    statue: (() => {
+      const p = parts(), bronze = "#4f6152";
+      p.add(new THREE.BoxGeometry(0.1, 0.07, 0.1), "#9a948a", { y: 0.035 });
+      p.add(new THREE.BoxGeometry(0.11, 0.01, 0.11), "#8a847a", { y: 0.075 });
+      for (const [x, h] of [[-0.018, 0.075], [0.02, 0.068]]) {
+        p.add(new THREE.CapsuleGeometry(0.012, h - 0.03, 2, 6), bronze, { x, y: 0.08 + h / 2 });
+        p.add(new THREE.SphereGeometry(0.011, 6, 4), bronze, { x, y: 0.085 + h });
+      }
+      p.add(new THREE.BoxGeometry(0.006, 0.05, 0.006), bronze, { x: 0.035, y: 0.14, rz: -0.5 }); // a raised arm with a hammer
+      return p.merge();
+    })(),
+    paving: (() => { const p = parts(); p.add(new THREE.BoxGeometry(1.0, 0.01, 1.0), "#cdc4b2", { y: 0.005 }); for (let k = -2; k <= 2; k++) { p.add(new THREE.BoxGeometry(1.0, 0.0105, 0.006), "#bdb3a0", { y: 0.005, z: k * 0.2 }); p.add(new THREE.BoxGeometry(0.006, 0.0105, 1.0), "#bdb3a0", { x: k * 0.2, y: 0.005 }); } return p.merge(); })(),
     // its light panels, both faces: drawn with the lit material, so they glow in their colour at night
     bladeLit: (() => { const p = parts(); p.add(new THREE.BoxGeometry(0.0068, 0.036, 0.036), "#ffffff", { y: 0.035, z: 0.042 }); return p.merge(); })(),
     // the kiosk's window and name board, lit up in the evening
@@ -114,8 +165,8 @@ export function createFurniture(ctx) {
       return p.merge();
     })(),
   };
-  const TINTED = new Set(["bike", "blade", "bladeLit", "roofLit"]);
-  const LIT = new Set(["bladeLit", "kioskLit", "roofLit"]);
+  const TINTED = new Set(["bike", "blade", "bladeLit", "roofLit", "stallTop"]);
+  const LIT = new Set(["bladeLit", "kioskLit", "roofLit", "lanternLit"]);
   GEO.roofLit = colored(new THREE.BoxGeometry(1, 1, 1), "#ffffff"); // scaled to each rooftop sign's face
   // Lit panels: vertex and instance colour, and an emissive glow in that same colour after dark
   const litMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, emissive: "#ffffff", emissiveIntensity: 0 });
@@ -146,6 +197,7 @@ export function createFurniture(ctx) {
       (lists[kind] ??= []).push({ x, y, z, yaw, col });
       if (kind === "blade") (lists.bladeLit ??= []).push({ x, y, z, yaw, col: lighter.set(col).lerp(WHITE, 0.15).getStyle() });
       if (kind === "kiosk") (lists.kioskLit ??= []).push({ x, y, z, yaw, col: null });
+      if (kind === "lantern") (lists.lanternLit ??= []).push({ x, y, z, yaw, col: null });
     };
     const yawTo = (dx, dy) => Math.atan2(dx, dy); // local +Z towards (dx, dy) in tile steps
     const isStreet = (x, y) => x >= 0 && y >= 0 && x < W && y < H && st.zone[y * W + x] === ZONE.STREET;
@@ -195,6 +247,11 @@ export function createFurniture(ctx) {
               else if (roll < 0.42 * busy) put("bin", ...along(u, wall - 0.03), out);
             }
           }
+          // the old towns: a wrought-iron lantern on the wall
+          if (DISTRICTS[st.grid[j]]?.kind === "old" && r(355) < 0.75) {
+            const [lx, lz] = along(-0.4, wall);
+            put("lantern", lx, lz, out, null, LAND_TOP + 0.21);
+          }
           // shops hang a blade sign over the pavement, up on the first floor
           if (shop && f.top > 0.36 && r(350) < 0.7) {
             const [sx, sz] = along(r(351) < 0.5 ? -0.36 : 0.34, wall);
@@ -225,11 +282,36 @@ export function createFurniture(ctx) {
       }
     }
 
+    // the districts' squares: paving, and the well or the market
+    const done = new Set();
+    for (const [j, sq] of ctx.squares?.() ?? []) {
+      const [px, pz] = toWorld(j % W, (j / W) | 0);
+      put("paving", px, pz, 0);
+      if (done.has(sq.tiles[0])) continue;
+      done.add(sq.tiles[0]);
+      const cs = sq.tiles.map((t) => toWorld(t % W, (t / W) | 0));
+      const cx = cs.reduce((a, c) => a + c[0], 0) / cs.length, cz = cs.reduce((a, c) => a + c[1], 0) / cs.length;
+      if (sq.kind === "well") {
+        put("well", cx, cz, 0);
+        for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2; put("bench", cx + Math.cos(a) * 0.33, cz + Math.sin(a) * 0.33, Math.atan2(-Math.cos(a), -Math.sin(a))); }
+      } else if (sq.kind === "market") {
+        put("statue", cx, cz, 0);
+        const alongX = cs.length > 1 && Math.abs(cs[1][0] - cs[0][0]) > 0.5;
+        let n = 0;
+        for (const [tx, tz] of cs) for (const row of [-0.27, 0.27]) for (const u of [-0.3, 0, 0.3]) {
+          const sx = tx + (alongX ? u : row), sz = tz + (alongX ? row : u);
+          if (Math.hypot(sx - cx, sz - cz) < 0.16) continue; // room round the statue
+          put("stall", sx, sz, alongX ? (row < 0 ? 0 : Math.PI) : (row < 0 ? Math.PI / 2 : -Math.PI / 2));
+          (lists.stallTop ??= []).push({ ...lists.stall[lists.stall.length - 1], col: ["#c8352b", "#2f7d5b", "#1f4e8c", "#e0892f", "#d9a21b"][n++ % 5] });
+        }
+      }
+    }
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), pos = new THREE.Vector3(), c = new THREE.Color();
     // halos: in front of each blade sign (both faces) and each kiosk window
     const hp = [], hc = [];
     for (const it of lists.bladeLit ?? []) { c.set(it.col); for (const sg of [-1, 1]) { hp.push(it.x + Math.sin(it.yaw) * 0.059 + Math.cos(it.yaw) * sg * 0.012, it.y + 0.049, it.z + Math.cos(it.yaw) * 0.059 - Math.sin(it.yaw) * sg * 0.012); hc.push(c.r, c.g, c.b); } }
     for (const it of lists.roofLit ?? []) { c.set(it.col); hp.push(it.x, it.y, it.z); hc.push(c.r, c.g, c.b); }
+    for (const it of lists.lanternLit ?? []) { hp.push(it.x + Math.sin(it.yaw) * 0.04, it.y + 0.004, it.z + Math.cos(it.yaw) * 0.04); hc.push(1, 0.85, 0.55); }
     for (const it of lists.kioskLit ?? []) { hp.push(it.x + Math.sin(it.yaw) * 0.08, it.y + 0.08, it.z + Math.cos(it.yaw) * 0.08); hc.push(1, 0.92, 0.75); }
     if (hp.length) {
       const g = new THREE.BufferGeometry();

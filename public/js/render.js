@@ -244,7 +244,7 @@ export function createRenderer(canvas) {
   });
   // street furniture (bikes, benches, kiosks, signs): see furniture.js
   const furnitureKit = createFurniture({
-    get st() { return st; }, get vcMat() { return vcMat; }, get world() { return world; }, get facadeAt() { return cityscapeKit.facadeAt; }, get roofSignsAt() { return cityscapeKit.roofSignsAt; }, get glowTex() { return glowTex; }
+    get st() { return st; }, get vcMat() { return vcMat; }, get world() { return world; }, get facadeAt() { return cityscapeKit.facadeAt; }, get roofSignsAt() { return cityscapeKit.roofSignsAt; }, get squares() { return cityscapeKit.squares; }, get glowTex() { return glowTex; }
   });
   // the city at work: construction sites and bulldozers: see construction.js
   const worksKit = createConstruction({
