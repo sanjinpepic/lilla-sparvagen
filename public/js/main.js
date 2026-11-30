@@ -278,7 +278,7 @@ let stopMode = "bus"; // what the Bus stop tool places: a bus stop, or a ferry p
 let tunnelMode = "new"; // the Tunnel tool: dig a new tunnel, or sink existing street track
 let stationLevel = "street"; // the Station tool, where a tile has track on several levels: which one first
 const stationPref = () => (stationLevel === "under" ? G.UNDER : stationLevel === "high" ? G.ABOVE : G.SURFACE);
-let trackLevel = "ground"; // the Track tool: street track, railway (ground), high-speed (fast), or up on a viaduct (high)
+let trackLevel = "street"; // the Track tool: street track (where everyone starts), railway (ground), high-speed (fast), or up on a viaduct (high)
 let roadMode = "street"; // the Road tool: street, oneway, boulevard, highway, or tram (a street with track)
 const ROAD_KINDS = [["street", "Street"], ["oneway", "One-way"], ["boulevard", "Boulevard"], ["promenade", "Promenade"], ["highway", "Highway"], ["tram", "Tram street"]];
 /** What the Track or Tunnel tool builds: "surface", "elevated" or "tunnel". */
@@ -1370,6 +1370,7 @@ function updateHud(force = false) {
   }
   // trend: change over the last game hour
   moneyTrail.push([st.t, st.money]);
+  markAfford();
   while (moneyTrail.length > 2 && moneyTrail[0][0] < st.t - GAME_HOUR) moneyTrail.shift();
   const delta = moneyTrail.length > 1 ? st.money - moneyTrail[0][1] : 0;
   const trendEl = $("trend");
@@ -1806,7 +1807,7 @@ const extrasKit = createExtras({
 });
 const { photoMode, whatsNew, showUnit, closeUnit } = extrasKit;
 // build menus: see buildMenus.js
-const { openCat, closeCat, showSub, homeOf, syncToolButtons, revealTutTarget } = createBuildMenus({
+const { openCat, closeCat, showSub, homeOf, syncToolButtons, revealTutTarget, markAfford } = createBuildMenus({
   get $() { return $; }, get SUB_OF() { return SUB_OF; },
   get catOpen() { return catOpen; }, set catOpen(v) { catOpen = v; }, get kr() { return kr; },
   get menuLock() { return menuLock; }, get st() { return st; }, get stopMode() { return stopMode; }, get tunnelMode() { return tunnelMode; }, get stationLevel() { return stationLevel; }, get trackLevel() { return trackLevel; }, get roadMode() { return roadMode; },

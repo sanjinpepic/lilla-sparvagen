@@ -201,7 +201,7 @@ export function createSeasonal(ctx) {
         }
       }
       // and on every district square
-      for (const [j, sq] of ctx.squares?.() ?? []) if (j === sq.tiles[0]) { const [x, z] = toWorld(j % W, (j / W) | 0); trees.push([x + 0.3, LAND_TOP + 0.01, z - 0.3, 0]); }
+      for (const [j, sq] of ctx.squares?.() ?? []) if (j === sq.tiles[0] && sq.kind !== "market") { const [x, z] = toWorld(j % W, (j / W) | 0); trees.push([x + 0.3, LAND_TOP + 0.01, z - 0.3, 0]); } // (a market square is full of stalls)
       inst(starGeo, litMat, stars, false);
       glow(sp, sc, bigGlow); // a warm halo round each star
       if (anyWire) { const mesh = new THREE.Mesh(wire.merge(), ctx.vcMat); group.add(mesh); }
@@ -243,7 +243,7 @@ export function createSeasonal(ctx) {
 
     if (month === APRIL) {
       const twigs = doorsteps(0.6, 640).filter((_, k) => k % 2 === 0).map((p) => [...p, 1.4]);
-      for (const [j, sq] of ctx.squares?.() ?? []) if (j === sq.tiles[0]) { const [x, z] = toWorld(j % W, (j / W) | 0); twigs.push([x - 0.3, LAND_TOP + 0.01, z + 0.3, 0, 4]); }
+      for (const [j, sq] of ctx.squares?.() ?? []) if (j === sq.tiles[0] && sq.kind !== "market") { const [x, z] = toWorld(j % W, (j / W) | 0); twigs.push([x - 0.3, LAND_TOP + 0.01, z + 0.3, 0, 4]); }
       instScaled(paskGeo, ctx.vcMat, twigs);
     }
 
@@ -281,14 +281,16 @@ export function createSeasonal(ctx) {
 
     if (month === DEC) {
       // the Lucia procession: up and down beside each square (or the old town's first block)
-      const spots = [...(ctx.squares?.() ?? [])].filter(([j, sq]) => j === sq.tiles[0]).map(([j]) => j);
+      const sqs = new Map([...(ctx.squares?.() ?? [])]);
+      const spots = [...sqs].filter(([j, sq]) => j === sq.tiles[0]).map(([j]) => j);
       if (!spots.length) for (let i = 0; i < W * H; i++) if (DISTRICTS[st.grid[i]]?.kind === "old" && st.zone[i] === ZONE.LOT && isOpenDistrict(st, st.grid[i])) { spots.push(i); break; }
       const walks = [];
       for (const j of spots) {
         const tx = j % W, ty = (j / W) | 0, s = SIDES.find(([, dx, dy]) => isStreet(tx + dx, ty + dy));
         const [wx, wz] = toWorld(tx, ty);
         const [dx, dy] = s ? [s[1], s[2]] : [0, 1];
-        walks.push({ x: wx + dx * 0.3, z: wz + dy * 0.3, ax: dx ? 0 : 1, az: dx ? 1 : 0 });
+        const edge = sqs.get(j)?.kind === "market" ? 0.45 : 0.3; // round the stalls on a market square
+        walks.push({ x: wx + dx * edge, z: wz + dy * edge, ax: dx ? 0 : 1, az: dx ? 1 : 0 });
       }
       if (walks.length) {
         const n = walks.length;
@@ -321,6 +323,8 @@ export function createSeasonal(ctx) {
 
   const dm = new THREE.Matrix4(), dq = new THREE.Quaternion(), dp = new THREE.Vector3(), dUp = new THREE.Vector3(0, 1, 0), dOne = new THREE.Vector3(1, 1, 1);
   /** Every frame: a new month redoes the lot; dancers go round (by day), bulbs twinkle. */
+  let life = 1; // the Street life setting: off hides the crowds (lights and decorations stay)
+  function setLife(v) { life = v; }
   function update(t, hour) {
     const st = ctx.st;
     if (!st) return;
@@ -331,7 +335,7 @@ export function createSeasonal(ctx) {
       else build();
     }
     if (dancers.mesh) {
-      const out = hour >= 9 && hour < 22;
+      const out = hour >= 9 && hour < 22 && life > 0;
       dancers.mesh.visible = out;
       if (out) {
         for (const d of dancers) {
@@ -345,7 +349,7 @@ export function createSeasonal(ctx) {
     flameMat.size = 0.22 + Math.sin(t * 11) * 0.02 + Math.sin(t * 17.3) * 0.012; // the flames flicker
     // Lucia: early in the morning and in the evening, slowly up and down in a line, singing
     if (procession) {
-      const out = (hour >= 6.5 && hour < 9) || (hour >= 16 && hour < 20);
+      const out = life > 0 && ((hour >= 6.5 && hour < 9) || (hour >= 16 && hour < 20));
       for (const mm of [procession.lucia, procession.singers, procession.candles]) mm.visible = out;
       if (out) {
         const arr = procession.candles.geometry.attributes.position.array;
@@ -368,5 +372,5 @@ export function createSeasonal(ctx) {
   }
   /** How dark it is: 0 by day, 1 at night. */
   function setGlow(g) { glowMat.opacity = Math.min(1, g * 1.2); bigGlow.opacity = g; flameMat.opacity = 0.35 + g * 0.65; candleMat.opacity = 0.5 + g * 0.5; gownMat.emissiveIntensity = g * 0.45; litMat.emissiveIntensity = 0.25 + g * 0.9; }
-  return { build, update, setGlow, get month() { return month; } };
+  return { build, update, setGlow, setLife, get month() { return month; } };
 }

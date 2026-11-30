@@ -1262,3 +1262,7 @@ h2.withIcon { display: flex; align-items: center; gap: 8px; }
 .netMap { max-height: 68vh; overflow: auto; border-radius: 10px; background: #fbf8f1; border: 1px solid rgba(29, 35, 41, 0.12); }
 .netMap svg { display: block; max-width: 100%; height: auto; }
 .linesHead .lhBtns { display: flex; gap: 6px; }
+
+/* a build tile you can't afford one of right now */
+.catPanel .tool.tile.dear { opacity: 0.5; }
+.catPanel .tool.tile.dear .price { color: #c0392b; }

@@ -65,6 +65,26 @@ function fillPrices() {
   const P = G.PRICES;
   const price = { sink: "the difference", viaduct: `${ctx.kr(P.viaduct)}/tile`, track: `${ctx.kr(P.track)}/tile`, station: ctx.kr(P.station), depot: ctx.kr(P.depot), tunnel: `${ctx.kr(P.tunnel)}/tile`, bus: ctx.kr(P.busStop), pier: ctx.kr(P.pier), road: `${ctx.kr(P.road)}/tile`, streettrack: `${ctx.kr(P.street)}/tile`, fast: `${ctx.kr(P.highspeed)}/tile`, tramstreet: `${ctx.kr(P.road + P.street)}/tile`, oneway: `${ctx.kr(G.ROAD_TYPES[1].cost)}/tile`, boulevard: `${ctx.kr(G.ROAD_TYPES[2].cost)}/tile`, highway: `${ctx.kr(G.ROAD_TYPES[3].cost)}/tile`, promenade: `${ctx.kr(G.ROAD_TYPES[4].cost)}/tile`, lane: "150 kr/tile", carfree: "300 kr/tile", bike: "120 kr/tile", normal: "free", lights: ctx.kr(G.TRAFFIC_CONTROLS.lights.cost), priority: ctx.kr(G.TRAFFIC_CONTROLS.priority.cost), roundabout: ctx.kr(G.TRAFFIC_CONTROLS.roundabout.cost), zone30: `${ctx.kr(G.TRAFFIC_CONTROLS.zone30.cost)}/tile`, nothrough: `${ctx.kr(G.TRAFFIC_CONTROLS.nothrough.cost)}/tile`, nosign: "free" };
   document.querySelectorAll(".catPanel .price").forEach((el) => (el.textContent = price[el.dataset.price] ?? ""));
+  markAfford();
+}
+/** What one of each tile costs (one tile of a way), for greying out what you can't afford. */
+function unitCost(key) {
+  const P = G.PRICES, T = G.TRAFFIC_CONTROLS, R = G.ROAD_TYPES;
+  return { viaduct: P.viaduct, track: P.track, station: P.station, depot: P.depot, tunnel: P.tunnel, bus: P.busStop, pier: P.pier, road: P.road, streettrack: P.street, fast: P.highspeed, tramstreet: P.road + P.street,
+    oneway: R[1].cost, boulevard: R[2].cost, highway: R[3].cost, promenade: R[4].cost, lane: 150, carfree: 300, bike: 120,
+    lights: T.lights.cost, priority: T.priority.cost, roundabout: T.roundabout.cost, zone30: T.zone30.cost, nothrough: T.nothrough.cost }[key] ?? 0;
+}
+let affordMoney = null;
+/** Grey out the tiles you can't afford one of right now (called as the money changes). */
+function markAfford() {
+  if (!ctx.st) return;
+  const m = Math.floor(ctx.st.money / 100);
+  if (m === affordMoney) return;
+  affordMoney = m;
+  document.querySelectorAll(".catPanel .tool.tile").forEach((b) => {
+    const cost = unitCost(b.querySelector(".price")?.dataset.price);
+    b.classList.toggle("dear", cost > 0 && ctx.st.money < cost);
+  });
 }
 /** A tutorial step pointing at a tool inside a build menu: open the menu there, and light up its button. */
 function revealTutTarget() {
@@ -83,5 +103,6 @@ function revealTutTarget() {
     homeOf,
     syncToolButtons,
     revealTutTarget,
+    markAfford,
   };
 }

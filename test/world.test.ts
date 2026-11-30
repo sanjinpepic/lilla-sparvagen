@@ -1399,6 +1399,27 @@ describe("intercity and regional trains", () => {
   });
 });
 
+describe("old saves", () => {
+  test("a save from before road types, high-speed track and real intercity trains loads and runs", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    expect(buildTrack(st, lPath(40, STREET_Y, 46, STREET_Y)).ok).toBe(true);
+    const a: any = placeStation(st, 40, STREET_Y), b: any = placeStation(st, 46, STREET_Y);
+    const l: any = createLine(st, [a.station.id, b.station.id]);
+    buyVehicle(st, l.line.id, "tram");
+    const o = JSON.parse(serialize(st));
+    for (const k of ["roadType", "roadDir", "fast"]) delete o[k];
+    o.links = [{ id: 1, to: "goteborg", mode: "rail", services: 2, carried: 0, opened: 0 }]; // old-style services
+    const back: any = deserialize(JSON.stringify(o));
+    expect(back.roadType.length).toBe(W * H);
+    expect(back.fast.length).toBe(W * H);
+    expect(G.roadTypeAt(back, idx(43, STREET_Y)).id).toBe("street");
+    expect(G.linkUnits(back, back.links[0])).toBe(2);
+    run(back, 30);
+    expect(back.vehicles.length).toBe(1);
+  });
+});
+
 describe("the fleet", () => {
   test("every vehicle arrives in some era, and the Swedish stock is there", () => {
     for (const m of MODELS) expect(ERA_OF[m.id]).toBeGreaterThanOrEqual(1);
