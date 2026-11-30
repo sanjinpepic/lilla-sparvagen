@@ -44,7 +44,7 @@ Press **P** (or the ⚠ button, which shows how many serious problems there are)
 A player who reacts to the problems list should hold a steady C or B: people who find a platform full squeeze on later (about one in seven gives up and walks), and riders wait a little longer before giving up than they used to (90 seconds at a stop, 125 at a station, 160 at a hub).
 
 
-Every Sunday night brings a **weekly report**: riders, how happy they were (graded A to E: A from 90%, B from 78%, C from 64%, D from 50%), fares, running costs, building, upkeep, breakdowns, your best line, the station where most people gave up, and a tip for next week.
+Every Sunday night brings a **weekly report**, graded A to E on how happy riders were (A from 90%, B from 78%, C from 64%, D from 50%). On the left, the passengers: riders, happy, gave up, trips without a car, your best line and the station where most people gave up. On the right, the money as a ledger: fares and the council grant in, running costs, building and upkeep out, rewards and refunds, and the week's total under a rule. Then the council's verdict, a tip for next week (*Show me* flies there) and a strip of your grades so far.
 - **Grant:** the council pays a weekly grant, a base sum plus a fifth of your fares. You get all of it when people are happy and none below 50%.
 - **Bad weeks:** a week below 50% happy is a bad week. Two bad weeks in a row, and the council closes your worst line. A new city gets three weeks to settle in first: until then the council only warns.
 - **Debt:** going into debt costs 2% interest a day. Below −30 000 kr, the council sells vehicles to pay for it.
