@@ -14,8 +14,9 @@ export function createNetMap(ctx) {
   const esc = (s) => ctx.esc(s);
 
   /** The diagram as an SVG string. */
-  function svgOf(st) {
-    const lines = st.lines.filter((l) => !l.broken && l.stations.length > 1);
+  function svgOf(st, night = false) {
+    // the night network: the lines that run after 01:00 (all night, or night only), and nothing out of town
+    const lines = st.lines.filter((l) => !l.broken && l.stations.length > 1 && (!night || (l.hours !== "day" && !l.intercity)));
     const head = (id) => G.stationById(st, G.groupOf(st, id));
     const stops = new Map(); // group id -> { x, y, name, lines:Set }
     for (const l of lines) for (const id of l.stations) {
@@ -118,7 +119,7 @@ export function createNetMap(ctx) {
       const kind = l.ferry ? "Ferry" : l.bus ? "Bus" : st.vehicles.find((v) => v.line === l.id) ? G.VEHICLES[st.vehicles.find((v) => v.line === l.id).type]?.kind ?? "" : "";
       return `<g transform="translate(${width - 128} ${y})"><rect width="18" height="12" rx="3" fill="${l.color}"/><text x="9" y="9.5" text-anchor="middle" class="badge">${esc(String(l.number))}</text><text x="24" y="10" class="legend">${esc(kind ? kind[0].toUpperCase() + kind.slice(1) : "")}</text></g>`;
     }).join("");
-    const title = `${G.CITY.name} · ${ctx.st.mode === "career" ? G.yearOf(st) : ""}`.replace(/ · $/, "");
+    const title = `${G.CITY.name}${night ? " · Nattrafik" : ""} · ${ctx.st.mode === "career" ? G.yearOf(st) : ""}`.replace(/ · $/, "");
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" font-family="Nunito, Helvetica, Arial, sans-serif">
   <style>
     .name { font-size: 10px; font-weight: 700; fill: #1d2329; paint-order: stroke; stroke: #fbf8f1; stroke-width: 3px; stroke-linejoin: round; }
@@ -129,8 +130,8 @@ export function createNetMap(ctx) {
     .title { font-size: 20px; font-weight: 800; fill: #1d2329; }
     .sub { font-size: 10px; font-weight: 700; fill: #6b7480; letter-spacing: 0.08em; }
   </style>
-  <rect width="${width}" height="${height}" fill="#fbf8f1"/>
-  <g fill="#d6e8f0">${water}</g>
+  <rect width="${width}" height="${height}" fill="${night ? "#16202b" : "#fbf8f1"}"/>
+  <g fill="${night ? "#22344a" : "#d6e8f0"}">${water}</g>${night ? "<style>.name{fill:#f4f1ea;stroke:#16202b}.title,.legend{fill:#f4f1ea}</style>" : ""}
   <text x="14" y="26" class="title">${esc(title)}</text><text x="14" y="38" class="sub">SPÅRKARTA · LILLA SPÅRVÄGEN</text>
   ${paths}${dots}${badges}
   <text x="${width - 128}" y="48" class="sub">LINES</text>${legend}
@@ -138,11 +139,12 @@ export function createNetMap(ctx) {
   }
 
   /** Show the map in a card, with a download button. */
-  function show() {
-    const svg = svgOf(ctx.st);
-    if (!svg) { ctx.flashHint("No lines to draw yet: build a line first."); return; }
-    ctx.showCard(`<h2 class="withIcon">${icon("map", 24)} Network map</h2>
+  function show(night = false) {
+    const svg = svgOf(ctx.st, night);
+    if (!svg) { if (night) { ctx.flashHint("No lines run at night yet: set a line to run all night, or night only, on its page."); return; } ctx.flashHint("No lines to draw yet: build a line first."); return; }
+    ctx.showCard(`<h2 class="withIcon">${icon(night ? "moon" : "map", 24)} ${night ? "Night network" : "Network map"}</h2>
       <div class="netMap">${svg}</div>`, [
+      { label: night ? "Day network" : "Night network", cls: "ghost", icon: night ? "map" : "moon", keep: true, do: () => show(!night) },
       { label: "Download SVG", cls: "ghost", icon: "save", keep: true, do: () => download(svg) },
       { label: "Close", cls: "dark", do: () => {} },
     ], () => {});

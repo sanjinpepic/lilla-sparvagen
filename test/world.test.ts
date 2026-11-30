@@ -1415,6 +1415,23 @@ describe("intercity and regional trains", () => {
     expect(load.cut).toBe(true);
     expect(load.seats).toBe(0);
   });
+  test("freight: a yard, a goods route to the edge, trains that earn and take lorries off the streets", () => {
+    const { st, c } = setup();
+    expect(G.canOpenFreight(st, "vasteras").ok).toBe(false); // no yard yet
+    expect(G.setYard(st, c.id).ok).toBe(true);
+    const lorries = () => G.tripMatrix(st).filter((p: any) => p.a === c.d).reduce((a: number, p: any) => a + p.goods, 0);
+    const before = lorries();
+    const o: any = G.openFreight(st, "vasteras");
+    expect(o.ok).toBe(true);
+    expect(G.buyFreightTrain(st, o.link.id, "train").ok).toBe(true);
+    expect(G.freightLoad(st, o.link).carried).toBeGreaterThan(0);
+    expect(lorries()).toBeLessThan(before);
+    const m0 = st.freightEarned ?? 0;
+    run(st, 30);
+    expect(st.freightEarned).toBeGreaterThan(m0);
+    // goods trains don't bring passengers
+    expect(G.linkUnits(st, o.link)).toBe(0);
+  });
   test("bulldozing Centralen closes its routes and clears the portal", () => {
     const { st, c } = setup();
     const o: any = G.openRail(st, "vasteras");
@@ -1442,6 +1459,26 @@ describe("intercity and regional trains", () => {
     const quick = G.awayHours(st, o.link, "sj_x2");
     expect(quick).toBeLessThan(slow);
     expect(G.awayHours(st, o.link, "train")).toBe(G.awayHours(st, o.link, "train")); // an ordinary train doesn't care
+  });
+});
+
+describe("rush-hour timetables", () => {
+  test("a line runs more often in the rush, and sizes its fleet for it", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    const [a, b] = starter(st, 30, 46);
+    const { line } = createLine(st, [a.id, b.id]);
+    expect(G.setHeadway(st, line.id, 30).ok).toBe(true);
+    const base = G.fleetNeeded(st, line);
+    expect(G.setRushHeadway(st, line.id, 45).ok).toBe(false); // not less often
+    expect(G.setRushHeadway(st, line.id, 15).ok).toBe(true);
+    expect(G.fleetNeeded(st, line)).toBeGreaterThanOrEqual(base * 2 - 1);
+    st.t = timeAt(1, 8); // Monday, 08:00
+    expect(G.headwayNow(st, line)).toBe(15);
+    st.t = timeAt(1, 12);
+    expect(G.headwayNow(st, line)).toBe(30);
+    st.t = timeAt(6, 8); // Saturday morning: no rush
+    expect(G.headwayNow(st, line)).toBe(30);
   });
 });
 

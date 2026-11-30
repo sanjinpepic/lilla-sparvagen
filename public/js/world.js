@@ -991,6 +991,7 @@ export function bulldoze(st, x, y) {
       // the station lives on: the next platform takes over the waiting crowd (and being Centralen)
       const heir = others[0];
       if (st.central === s.id) st.central = heir.id;
+      if (st.yard === s.id) st.yard = heir.id;
       for (const q of others) q.group = heir.id;
       others.forEach((q, k) => (q.platform = k + 1));
       heir.waiting = s.waiting;
@@ -1001,6 +1002,7 @@ export function bulldoze(st, x, y) {
     } else if (others.length) {
       others.forEach((q, k) => (q.platform = k + 1));
     } else {
+      if (st.yard === s.id) st.yard = null;
       if (st.central === s.id) { st.central = null; emit(st, { type: "news", text: `${s.name} is gone, and with it your Centralen. Make another station Centralen for the trains out of town.` }); }
       for (const v of st.vehicles) v.load = v.load.filter((p) => p.dest !== s.id);
       for (const q of st.stations) q.waiting = q.waiting.filter((p) => p.dest !== s.id);
@@ -1915,6 +1917,7 @@ export function step(st, dt) {
 
   for (const v of st.vehicles) { if (v.resting) continue; const c = VEHICLES[v.type].run * dt; st.money -= c; st.runCost = (st.runCost ?? 0) + c; }
   for (const l of st.links ?? []) { const c = linkRunCost(l) * dt / GAME_HOUR; st.money -= c; st.runCost = (st.runCost ?? 0) + c; }
+  runFreight(st, dt);
 
   const routes = routesNow(st);
   { const t = traffic.get(st); if (!t || st.t - t.at > TRAFFIC_EVERY || t.key !== trafficKey(st)) updateTraffic(st); }
@@ -1959,6 +1962,7 @@ export function step(st, dt) {
     }
     // intercity travellers: arriving at the terminal, and heading to it from everywhere else
     for (const l of st.links ?? []) {
+      if (l.mode === "freight") continue; // goods, not people
       const term = terminalOf(st, l.mode);
       const units = linkUnits(st, l);
       if (!term || !units) continue;
@@ -2964,16 +2968,21 @@ function advanceEra(st) {
 // leave at even gaps instead of bunching up. Fleet sizing tells you how many vehicles that takes.
 export const MINUTE = DAY / 1440; // real seconds per game minute
 export const HEADWAYS = [20, 30, 45, 60, 90, 120]; // game minutes: a game day lasts 4 real minutes
+export const RUSH_HEADWAYS = [10, 15, 20, 30, 45, 60]; // a line can run more often in the rush hours
+/** Weekday rush hours, 07–09 and 16–18:30. */
+export const inRush = (st) => { const c = timeOf(st); return !c.weekend && ((c.hour >= 7 && c.hour < 9) || (c.hour >= 16 && c.hour < 18.5)); };
+/** The gap between departures right now: the rush timetable in the rush, else the everyday one. */
+export const headwayNow = (st, line) => (line.rushHeadway && inRush(st) ? line.rushHeadway : line.headway);
 
 /** At the ends of a timetabled line, wait for the next departure slot. */
 function holdForTimetable(st, v, line, k) {
-  if (!line.headway) { v.held = false; return; }
+  if (!headwayNow(st, line)) { v.held = false; return; }
   const last = line.stops.length - 1;
   const end = line.loop ? k === last : k === 0 || k === last;
   if (!end) return;
   const key = line.loop ? "loop" : k === 0 ? "a" : "b";
   line.departs ??= {};
-  const gap = line.headway * MINUTE;
+  const gap = headwayNow(st, line) * MINUTE;
   const earliest = (line.departs[key] ?? -Infinity) + gap;
   const leave = Math.max(st.t + v.dwell, earliest);
   v.held = leave - st.t > v.dwell + 0.05;
@@ -3008,7 +3017,9 @@ export function mainType(st, line) {
 /** How many vehicles the timetable needs. */
 export function fleetNeeded(st, line) {
   if (!line?.headway || !line.path) return null;
-  return Math.max(1, Math.ceil(roundTrip(st, line) / (line.headway * MINUTE)));
+  // enough for the busier of the two timetables (the extra vehicles rest at the ends outside the rush)
+  const h = Math.min(line.headway, line.rushHeadway ?? Infinity);
+  return Math.max(1, Math.ceil(roundTrip(st, line) / (h * MINUTE)));
 }
 /** Minutes between vehicles with the fleet you have now (no timetable). */
 export function natural(st, line) {
@@ -3020,6 +3031,17 @@ export function setHeadway(st, lineId, minutes) {
   const l = lineById(st, lineId);
   if (!l) return { ok: false };
   l.headway = minutes || null;
+  if (!l.headway || (l.rushHeadway && l.rushHeadway >= l.headway)) l.rushHeadway = null; // a rush timetable only ever runs more often
+  l.departs = {};
+  return { ok: true, needed: fleetNeeded(st, l) };
+}
+/** Run line `lineId` more often in the rush hours: every `minutes` (0 for the same as all day). */
+export function setRushHeadway(st, lineId, minutes) {
+  const l = lineById(st, lineId);
+  if (!l) return { ok: false };
+  if (minutes && !l.headway) return { ok: false, reason: "Set the everyday timetable first." };
+  if (minutes && minutes >= l.headway) return { ok: false, reason: "The rush timetable has to run more often than the everyday one." };
+  l.rushHeadway = minutes || null;
   l.departs = {};
   return { ok: true, needed: fleetNeeded(st, l) };
 }
@@ -3539,7 +3561,7 @@ export function buyTrainFor(st, linkId, type) {
   return buyVehicle(st, l.line, type);
 }
 export function closeRail(st, linkId) {
-  const l = st.links?.find((q) => q.id === linkId && q.mode === "rail");
+  const l = st.links?.find((q) => q.id === linkId && (q.mode === "rail" || q.mode === "freight"));
   if (!l) return { ok: false };
   const line = routeLine(st, l);
   if (line) {
@@ -3551,6 +3573,115 @@ export function closeRail(st, linkId) {
   }
   st.links = st.links.filter((q) => q !== l);
   return { ok: true };
+}
+
+// ---------------------------------------------------------------- freight: goods trains from your freight yard
+// Make a station near the jobs (the harbour, the works, the offices' deliveries) your freight yard,
+// lay railway from it to a map edge, and open a freight route: goods trains carry the district's
+// goods out of town. Each tonne pays, every round trip costs like an intercity trip, and the goods
+// a train takes don't go by lorry: fewer delivery vans clog that district's streets.
+export const YARD_COST = 15000;
+export const FREIGHT_RATE = 30; // kr a tonne
+const FREIGHT_PER_JOB = 22; // tonnes a day of goods for each unit of a district's jobs
+export function setYard(st, id) {
+  const s = headOf(st, id);
+  if (!s || s.portal || s.bus || s.ferry || s.airport) return { ok: false, reason: "That can't be a freight yard." };
+  if (st.yard === s.id) return { ok: false, reason: `${s.name} already is your freight yard.` };
+  if (st.money < YARD_COST) return { ok: false, reason: "Not enough money." };
+  st.money -= YARD_COST;
+  st.spent += YARD_COST;
+  st.yard = s.id;
+  for (const l of st.links ?? []) {
+    const line = l.mode === "freight" ? routeLine(st, l) : null;
+    const portal = line?.stations.map((id) => stationById(st, id)).find((q) => q?.portal);
+    if (line && portal) updateLine(st, line.id, [s.id, portal.id]);
+  }
+  emit(st, { type: "news", text: `${s.name} is your freight yard. Lay railway from it to the edge of the map and open freight routes in the City tab.` });
+  return { ok: true, station: s };
+}
+/** Goods a day the yard's district sends out, and what your freight trains carry of it. */
+export function freightLoad(st, l) {
+  const yard = st.yard != null ? stationById(st, st.yard) : null;
+  const line = routeLine(st, l), cut = !yard || !line || line.broken || !line.stations.includes(yard.id);
+  const trains = cut ? [] : st.vehicles.filter((v) => v.line === l.line);
+  // a goods train carries about three times its seats in tonnes
+  const capacity = Math.round(trains.reduce((a, v) => a + (VEHICLES[v.type]?.cap ?? 0) * 3 * railTripsPerDay(st, l, v.type), 0));
+  const d = yard ? DISTRICTS[yard.d] : null;
+  const built = yard ? districtBuilt(st)[yard.d]?.jobs ?? 1 : 1;
+  const others = (st.links ?? []).filter((q) => q.mode === "freight").length || 1;
+  const demand = d ? Math.round((d.jobs * built * FREIGHT_PER_JOB * eraDemand(st)) / others) : 0;
+  return { capacity, demand, carried: Math.min(capacity, demand), trains: trains.length, cut };
+}
+/** How much of each district's lorry traffic the freight trains take off the streets (0–0.7). */
+export function freightRelief(st) {
+  const out = {};
+  const yard = st.yard != null ? stationById(st, st.yard) : null;
+  if (!yard) return out;
+  let carried = 0, demand = 0;
+  for (const l of st.links ?? []) if (l.mode === "freight") { const f = freightLoad(st, l); carried += f.carried; demand += f.demand; }
+  if (demand > 0) out[yard.d] = Math.min(0.7, (carried / demand) * 0.7);
+  return out;
+}
+export function canOpenFreight(st, to) {
+  const d = railDest(to);
+  if (!d) return { ok: false, reason: "No goods trains go there from here." };
+  if (st.links?.some((l) => l.to === to && l.mode === "freight")) return { ok: false, reason: "You already run goods trains there." };
+  if (st.yard == null || !stationById(st, st.yard)) return { ok: false, reason: "First make a station your freight yard (Station tab)." };
+  if (!edgeTracks(st, d.side).length) return { ok: false, reason: `Lay railway to the ${{ N: "north", S: "south", E: "east", W: "west" }[d.side]} edge of the map first: ${d.name} is that way.` };
+  const fee = Math.round(railRouteFee(to) * 0.6 / 1000) * 1000;
+  if (st.money < fee) return { ok: false, reason: "Not enough money." };
+  return { ok: true, cost: fee };
+}
+export function openFreight(st, to) {
+  const c = canOpenFreight(st, to);
+  if (!c.ok) return c;
+  const d = railDest(to), yard = stationById(st, st.yard);
+  let line = null, made = null;
+  for (const [x, y, lv] of edgeTracks(st, d.side)) {
+    let portal = st.stations.find((q) => q.portal && q.x === x && q.y === y) ?? null;
+    if (!portal) {
+      const money = st.money;
+      const r = placeStation(st, x, y, lv);
+      st.money = money;
+      if (!r.ok) continue;
+      portal = made = r.station;
+      Object.assign(portal, { portal: true, name: `→ ${d.name}`, plenOld: MAX_PLATFORM, res: 0, jobs: 0, fun: 0 });
+    }
+    const lr = createLine(st, [yard.id, portal.id]);
+    if (lr.ok) { line = lr.line; break; }
+    if (made) { st.stations = st.stations.filter((q) => q !== made); made = null; }
+  }
+  if (!line) return { ok: false, reason: `Your railway to the edge doesn't connect to ${yard.name}. Join them with railway.` };
+  st.links ??= [];
+  st.nextLink = (st.nextLink ?? 0) + 1;
+  const l = { id: st.nextLink, to, mode: "freight", line: line.id, carried: 0, opened: st.t };
+  line.intercity = l.id;
+  line.freight = true;
+  line.name = `Goods to ${d.name}`;
+  st.links.push(l);
+  st.money -= c.cost;
+  st.spent += c.cost;
+  emit(st, { type: "link-open", link: l });
+  return { ok: true, link: l, line };
+}
+export function buyFreightTrain(st, linkId, type) {
+  const l = st.links?.find((q) => q.id === linkId && q.mode === "freight");
+  if (!l?.line) return { ok: false, reason: "That route is gone." };
+  if (VEHICLES[type]?.kind !== "train") return { ok: false, reason: "Goods go by train." };
+  return buyVehicle(st, l.line, type);
+}
+/** Paid as the goods go: a little every step, for what the freight trains carry. */
+function runFreight(st, dt) {
+  for (const l of st.links ?? []) {
+    if (l.mode !== "freight") continue;
+    const f = freightLoad(st, l);
+    if (!f.carried) continue;
+    const pay = (f.carried * FREIGHT_RATE * dt) / DAY;
+    st.money += pay;
+    st.earned += pay;
+    st.freightEarned = (st.freightEarned ?? 0) + pay;
+    l.carried = (l.carried ?? 0) + (f.carried * dt) / DAY;
+  }
 }
 
 // ---------------------------------------------------------------- airlines: routes, and the aircraft that fly them
@@ -3625,12 +3756,14 @@ export function routeLoad(st, l) {
 }
 /** A link's strength in old-style services: rail by its trains, air by the travellers its planes carry. */
 export function linkUnits(st, l) {
+  if (l.mode === "freight") return 0;
   if (l.mode === "rail" && l.line != null) return (railLoad(st, l).carried * RAIL_SCALE) / TRAVELLERS_PER_UNIT;
   if (l.mode !== "air") return l.services ?? 0;
   return (routeLoad(st, l).carried * AIR_SCALE) / TRAVELLERS_PER_UNIT;
 }
 /** Running cost an hour: per train on rail, per seat on the planes. */
 export function linkRunCost(l) {
+  if (l.mode === "freight") return 0;
   if (l.mode === "rail" && l.line != null) return 0; // its trains pay their own way, like any vehicle
   if (l.mode !== "air") return LINK_MODES[l.mode].run * (l.services ?? 0);
   return (l.planes ?? []).reduce((a, p) => a + AIRCRAFT[p.type].seats * PLANE_RUN, 0);
@@ -4020,6 +4153,7 @@ export function tripMatrix(st) {
   const cov = coverage(st), serving = stationsServing(st), routes = routesNow(st);
   const own = Math.min(0.95, (st.mode === "career" ? CAR_OWNERSHIP[(st.era ?? 1) - 1] : 0.7) * (oilCrisis(st) ? 0.5 : 1) * (st.history?.carMult ?? 1));
   const hw = highwayPull(st);
+  const relief = freightRelief(st);
   const built = districtBuilt(st), bRes = (d) => built[d]?.res ?? 1, bJobs = (d) => built[d]?.jobs ?? 1;
   const pull = (d) => DISTRICTS[d].jobs * bJobs(d) + (DISTRICTS[d].kind === "park" ? 2 : 0) + 0.5;
   const allPull = ds.reduce((a, d) => a + pull(d), 0) || 1;
@@ -4050,14 +4184,14 @@ export function tripMatrix(st) {
     // and a district of 30 zones puts some people off driving there
     const calmed = 1 - Math.min(0.12, ((calm[a] ?? 0) + (calm[b] ?? 0)) / 160);
     const rest = trips * (1 - walk) * (1 - bikeP) * (1 - transit) * calmed;
-    const goods = (GOODS_PER_JOB * eraDemand(st) * DISTRICTS[a].jobs * bJobs(a) * pull(b)) / allPull / (1 + dist / 25);
+    const goods = ((GOODS_PER_JOB * eraDemand(st) * DISTRICTS[a].jobs * bJobs(a) * pull(b)) / allPull / (1 + dist / 25)) * (1 - (relief[a] ?? 0)); // what the goods trains take, the lorries don't
     // a highway at either end makes the car the easy choice: more of those who can, drive
     const ownP = Math.min(0.95, own * (1 + 0.25 * Math.max(hw[a] ?? 0, hw[b] ?? 0)));
     pairs.push({ a, b, trips, goods, dist, changes, walk: trips * walk, bike: trips * (1 - walk) * bikeP, transit: trips * (1 - walk) * (1 - bikeP) * transit, car: rest * ownP, stranded: rest * (1 - ownP) });
   }
   return pairs;
 }
-const trafficKey = (st) => `${st.lines.length}|${st.stations.length}|${st.vehicles.length}|${st.open?.length}|${st.era}|${st.roadCount ?? 0}|${oilCrisis(st) ? 1 : 0}|${st.weather === "rain" ? 1 : 0}|${(st.levelVer ?? 0) >> 4}`;
+const trafficKey = (st) => `${(st.links ?? []).filter((l) => l.mode === "freight").length}|${st.yard ?? ""}|${st.vehicles.filter((v) => lineById(st, v.line)?.freight).length}|${st.lines.length}|${st.stations.length}|${st.vehicles.length}|${st.open?.length}|${st.era}|${st.roadCount ?? 0}|${oilCrisis(st) ? 1 : 0}|${st.weather === "rain" ? 1 : 0}|${(st.levelVer ?? 0) >> 4}`;
 /** Work out trips and where the cars go. Cheap enough to redo every couple of game hours. */
 export function updateTraffic(st) {
   const pairs = tripMatrix(st);
