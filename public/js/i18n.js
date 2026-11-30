@@ -361,6 +361,7 @@ const SV = {
 };
 // phrases with numbers or names in them
 const SV_PATTERNS = [
+  [/^High-speed track can.t cross a street at level: this way crosses (\d+) street tiles?\. Lay a viaduct \(or a tunnel\) over them, then draw high-speed track up to each end\.$/, "Höghastighetsbanan kan inte korsa en gata i plan: den här vägen korsar $1 gaturutor. Bygg en viadukt (eller en tunnel) över dem, och rita sedan höghastighetsbana fram till varje ände."],
   [/^([\d ]+) car trips a day · (\d+)% busy right now$/, "$1 bilresor om dagen · $2 % trafik just nu"],
   [/^Travellers: ×([\d.]+) · city size ×([\d.]+) · lines at (.+?) ×([\d.]+)( · airport link ×1\.15| · link the airport to Centralen with a line for ×1\.15)?$/, (m, t, sz, c, cn, a) => `Resenärer: ×${t} · stadens storlek ×${sz} · linjer vid ${c} ×${cn}${a ? (a.includes("link the") ? " · koppla flygplatsen till Centralen med en linje för ×1,15" : " · flygplatslänk ×1,15") : ""}`],
   [/^(\d+) more trains? arrives? in later years\.$/, "$1 tåg till kommer senare år."],

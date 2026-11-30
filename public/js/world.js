@@ -398,7 +398,10 @@ export function planTrack(st, tiles, mode = "surface") {
     if (!isOpenTile(st, i)) return { ok: false, cost, reason: closedReason(st, i) };
     if (levels[k] === SURFACE && mode === "surface" && isHighway(st, i)) return { ok: false, cost, reason: "Track can't run along or across a highway: take it over on a viaduct or under in a tunnel." };
     if (kind === "street" && levels[k] === SURFACE && (st.zone[i] !== ZONE.STREET || isWater(st, i))) return { ok: false, cost, reason: "Street track goes along streets. For track through the blocks, use Railway (Train tab), or draw a Tram street in the Roads menu." };
-    if (kind === "fast" && levels[k] === SURFACE && st.zone[i] === ZONE.STREET && !isWater(st, i)) return { ok: false, cost, reason: "High-speed track can't run in or across a street: take it over on a viaduct or under in a tunnel." };
+    if (kind === "fast" && levels[k] === SURFACE && st.zone[i] === ZONE.STREET && !isWater(st, i)) {
+      const n = tiles.filter(([xx, yy]) => inBounds(xx, yy) && st.zone[idx(xx, yy)] === ZONE.STREET && !isWater(st, idx(xx, yy))).length;
+      return { ok: false, cost, reason: `High-speed track can't cross a street at level: this way crosses ${n} street tile${n === 1 ? "" : "s"}. Lay a viaduct (or a tunnel) over them, then draw high-speed track up to each end.` };
+    }
     if (mode === "tunnel" && hasSurfaceTrack(st, i)) under++; // passing under street track
     if (mode === "tunnel") {
       fresh++;
