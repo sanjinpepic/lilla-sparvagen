@@ -135,6 +135,11 @@ export function createTraffic(ctx) {
   const carGroup = new THREE.Group();
   ctx.scene.add(carGroup);
   const carDummy = new THREE.Object3D();
+  // car headlights and tail lights after dark: two glows at each end, placed every frame
+  const CAR_LIGHTS = 1600;
+  const carLightGeo = (n) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setDrawRange(0, 0); return g; };
+  const carHeads = new THREE.Points(carLightGeo(CAR_LIGHTS), ctx.carHeadMat), carTails = new THREE.Points(carLightGeo(CAR_LIGHTS), ctx.carTailMat);
+  for (const p of [carHeads, carTails]) { p.frustumCulled = false; carGroup.add(p); }
   function carMeshesFor(era) {
     if (carSets[era]) return carSets[era];
     const list = [];
@@ -400,6 +405,9 @@ export function createTraffic(ctx) {
     lastCarT = tNow;
     ctx.updateStreetSignals();
     stepStream(cars, dt, CAR_LANE, 0.3, CAR_GAP, 0.55, side, 1.2);
+    const lightsOn = (ctx.lastTime.glow ?? 0) > 0.03;
+    const headPos = carHeads.geometry.attributes.position.array, tailPos = carTails.geometry.attributes.position.array;
+    let nLights = 0;
     for (const car of cars) {
       const m = car.kind.mesh;
       if (m.count >= m.instanceMatrix.count) continue;
@@ -417,6 +425,14 @@ export function createTraffic(ctx) {
       carDummy.rotation.set(0, q.rot, 0);
       carDummy.updateMatrix();
       m.setMatrixAt(m.count++, carDummy.matrix);
+      if (lightsOn && nLights < CAR_LIGHTS - 2) {
+        const fx = Math.cos(q.rot), fz = -Math.sin(q.rot), rx = Math.sin(q.rot), rz = Math.cos(q.rot);
+        for (const sg of [-1, 1]) {
+          headPos.set([wx + fx * 0.13 + rx * sg * 0.04, LAND_TOP + 0.045, wz + fz * 0.13 + rz * sg * 0.04], nLights * 3);
+          tailPos.set([wx - fx * 0.13 + rx * sg * 0.04, LAND_TOP + 0.05, wz - fz * 0.13 + rz * sg * 0.04], nLights * 3);
+          nLights++;
+        }
+      }
       if (Math.abs(wx - camTarget.x) + Math.abs(wz - camTarget.z) < 4) near++;
       // exhaust drifts up and back from the tail pipe
       const fx = Math.cos(carDummy.rotation.y), fz = -Math.sin(carDummy.rotation.y);
@@ -493,6 +509,7 @@ export function createTraffic(ctx) {
     wakeGeo.attributes.position.needsUpdate = true;
     busExhGeo.setDrawRange(0, bk);
     busExhGeo.attributes.position.needsUpdate = true;
+    for (const p of [carHeads, carTails]) { p.geometry.setDrawRange(0, lightsOn ? nLights : 0); p.geometry.attributes.position.needsUpdate = true; }
     const camDist = ctx.camera.position.distanceTo(ctx.controls.target);
     humLevel = Math.min(1, near / 10) * Math.min(1, 7 / Math.max(1, camDist));
   }
@@ -859,6 +876,7 @@ export function createTraffic(ctx) {
   let interp = { prev: null, alpha: 1 };
   function setInterp(prev, alpha) { interp = { prev, alpha: Math.min(1, Math.max(0, alpha)) }; }
 
+  const poolGeo = new THREE.PlaneGeometry(0.72, 0.5).rotateX(-Math.PI / 2);
   function vehicleGroup(v, color) {
     const def = modelOf(v);
     const g = new THREE.Group();
@@ -879,6 +897,13 @@ export function createTraffic(ctx) {
         const lg = new THREE.BufferGeometry();
         lg.setAttribute("position", new THREE.Float32BufferAttribute(geo.lamps.flat(), 3));
         mesh.add(new THREE.Points(lg, ctx.headGlowMat));
+        // a pool of light on the road (or the tunnel floor) ahead of the headlights
+        const lx = geo.lamps.reduce((a, q) => a + q[0], 0) / geo.lamps.length, fw = Math.sign(lx) || 1;
+        const pool = new THREE.Mesh(poolGeo, ctx.poolMat);
+        pool.position.set(lx + fw * 0.36, 0.006, 0);
+        pool.rotation.y = fw > 0 ? 0 : Math.PI;
+        pool.renderOrder = 2;
+        mesh.add(pool);
       }
       if (geo.doors) {
         const d = geo.doors;

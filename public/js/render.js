@@ -86,8 +86,20 @@ export function createRenderer(canvas) {
   const glowMat = (size, color = "#ffd79a") =>
     new THREE.PointsMaterial({ size, map: glowTex, color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
   const lampGlowMat = glowMat(0.9);
-  const headGlowMat = glowMat(0.45, "#fff3c8");
-  const tailGlowMat = glowMat(0.3, "#ff3b30");
+  const headGlowMat = glowMat(0.62, "#fff3c8");
+  const tailGlowMat = glowMat(0.42, "#ff3b30");
+  // cars get their own, smaller lights; and every tram, train and bus throws a pool of light on the
+  // road ahead after dark
+  const carHeadMat = glowMat(0.26, "#fff3c8");
+  const carTailMat = glowMat(0.19, "#ff2a1f");
+  const poolTex = (() => {
+    const cv = document.createElement("canvas"); cv.width = cv.height = 64;
+    const g = cv.getContext("2d"), grd = g.createRadialGradient(10, 32, 2, 18, 32, 50);
+    grd.addColorStop(0, "rgba(255,240,200,0.9)"); grd.addColorStop(0.5, "rgba(255,230,180,0.35)"); grd.addColorStop(1, "rgba(255,230,180,0)");
+    g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(cv);
+  })();
+  const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   const stationGlowMat = glowMat(1.1, "#ffe2b0");
   const cabinMat = new THREE.MeshBasicMaterial({ color: "#22303b" });
   const glowPoints = (pts, mat) => {
@@ -250,6 +262,7 @@ export function createRenderer(canvas) {
   const { kioskGeo, portalGeo, platformGeo, OUTER, curvePlatformGeo, cornerOf, STATION_STYLE, glassMat, straightTier, kioskTier, curveTier, buildDepots, pierModel, busStopModel, busRoutes, airportModel, updatePlanes } = stationsKit;
   // private traffic: see traffic.js
   const trafficKit = createTraffic({
+    get carHeadMat() { return carHeadMat; }, get carTailMat() { return carTailMat; }, get poolMat() { return poolMat; },
     get eventsKit() { return eventsKit; },
     get STATION_STYLE() { return STATION_STYLE; }, get URBAN_KINDS() { return URBAN_KINDS; },
     get airportModel() { return airportModel; }, get allCtl() { return allCtl; },
@@ -504,8 +517,11 @@ export function createRenderer(canvas) {
     windowMat.uniforms.uLit.value = litShare(hour);
     lampGlowMat.opacity = glow;
     stationGlowMat.opacity = glow * 0.9;
-    headGlowMat.opacity = 0.12 + glow * 0.88;
-    tailGlowMat.opacity = 0.1 + glow * 0.8;
+    headGlowMat.opacity = 0.15 + glow * 0.85;
+    tailGlowMat.opacity = 0.12 + glow * 0.88;
+    carHeadMat.opacity = glow * 0.95;
+    carTailMat.opacity = glow * 0.9;
+    poolMat.opacity = Math.max(glow, followKit?.follow?.deep ?? 0) * 0.55; // and always in the tunnels
     cabinMat.color.copy(C("#22303b")).lerp(C("#ffe2a6"), glow * 0.85);
     lastTime = { hour, night, day, glow };
   }
