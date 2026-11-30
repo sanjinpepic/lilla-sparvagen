@@ -1,0 +1,159 @@
+// A bot that plays Grow Stockholm the way a sensible player might, to check pacing and balance.
+// Run: bun test/playtest.ts [weeks]   (not part of `bun test`)
+import { startMode } from "../public/js/modes.js";
+import * as G from "../public/js/world.js";
+import { DISTRICTS } from "../public/js/map.js";
+
+const WEEKS = Number(process.argv[2] ?? 8);
+const st: any = startMode("career", { seed: 11 });
+const log = (...a: any[]) => console.log(...a);
+const HOUR = G.GAME_HOUR;
+
+/** Best vintage-or-newer tram we may buy now. */
+const bestTram = () => ["tram", "vie_ulf", "gbg_m31", "bru_pcc", "sthlm_classic", "lis_28"].find((t) => !G.vehicleLock(st, t))!;
+const bestFast = () => ["sthlm_c30", "sj_x40", "sthlm_c20", "train", "sthlm_cx"].find((t) => !G.vehicleLock(st, t)) ?? bestTram();
+
+function placeAlong(tiles: number[][], every = 7) {
+  const ids: number[] = [];
+  for (let k = 0; k < tiles.length; k += every) {
+    const [x, y] = tiles[k];
+    const r = G.placeStation(st, x, y);
+    if (r.ok) ids.push(r.station.id);
+    else { // try the neighbours along the path
+      for (const d of [1, -1, 2, -2]) { const t = tiles[k + d]; if (!t) continue; const q = G.placeStation(st, t[0], t[1]); if (q.ok) { ids.push(q.station.id); break; } }
+    }
+  }
+  const [lx, ly] = tiles[tiles.length - 1];
+  const end = G.placeStation(st, lx, ly);
+  if (end.ok) ids.push(end.station.id);
+  return [...new Set(ids)];
+}
+
+// ---------------------------------------------------------------- opening: Hornsgatan line + depot
+G.buildTrack(st, G.lPath(24, 44, 66, 44));
+const first = placeAlong(G.lPath(24, 44, 66, 44), 7);
+const l1 = G.createLine(st, first).line;
+for (let k = 0; k < 7; k++) G.buyVehicle(st, l1.id, bestTram());
+G.buildTrack(st, G.lPath(24, 44, 22, 44));
+G.placeDepot(st, 22, 44);
+log(`opening: ${first.length} stations, ${st.vehicles.length} trams, money left ${Math.round(st.money)}`);
+
+// ---------------------------------------------------------------- the bot's habits
+const tried = new Set<string>();
+function expand() {
+  // push a line into the most promising newly opened district that has no station yet
+  const served = new Set(st.stations.map((s: any) => s.d));
+  const targets = st.open.filter((d: string) => !served.has(d) && !tried.has(d));
+  if (!targets.length || st.money < 30000) return;
+  const happyNow = (() => { const w = st.weekStart; const r = st.delivered - w.delivered, l = st.gaveUp - w.gaveUp; return r + l ? r / (r + l) : 1; })();
+  if (happyNow < 0.8 && st.money < 80000) return; // fix what we have first, unless we can afford both
+  const d = targets[0];
+  tried.add(d);
+  const c = G.DISTRICT_CENTERS[d];
+  // start from the nearest existing station
+  const from = [...st.stations].filter((s: any) => !s.ferry && !s.bus).sort((a: any, b: any) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
+  const tx = Math.round(c.x), ty = Math.round(c.y);
+  const path = G.lPath(from.x, from.y, tx, ty);
+  const plan = G.planTrack(st, path);
+  if (!plan.ok || plan.cost > st.money - 8000) { log(`  can't reach ${DISTRICTS[d].name}: ${plan.reason ?? "too dear " + plan.cost}`); return; }
+  G.buildTrack(st, path);
+  const ids = placeAlong(path.slice(1), 7);
+  const r = G.createLine(st, [G.groupOf(st, from.id), ...ids].filter((v, i, a) => a.indexOf(v) === i));
+  if (!r.ok) { log(`  line to ${DISTRICTS[d].name} failed: ${r.reason}`); return; }
+  for (let k = 0; k < 2; k++) G.buyVehicle(st, r.line.id, bestTram());
+  log(`  week ${week + 1}: new line ${r.line.number} to ${DISTRICTS[d].name} (${ids.length} stations, ${plan.cost} kr of track)`);
+}
+function tend() {
+  // more vehicles where they're packed, upgrades where people give up, depots for a growing fleet
+  for (const l of st.lines) {
+    const vs = st.vehicles.filter((v: any) => v.line === l.id);
+    const load = vs.reduce((a: number, v: any) => a + v.load.length, 0) / Math.max(1, vs.reduce((a: number, v: any) => a + G.VEHICLES[v.type].cap, 0));
+    // a line only fits so many vehicles: about one per three tiles of route, both ways
+    const room = Math.max(4, Math.floor((l.path?.length ?? 12) / 2.5));
+    const best = l.stations.length > 6 ? bestFast() : bestTram();
+    if (vs.length > room) { G.sellVehicle(st, vs[vs.length - 1].id); continue; }
+    if (load > 0.6 || vs.length < 4) {
+      if (vs.length < room && st.money > 5000) G.buyVehicle(st, l.id, best);
+      else if (st.money > G.VEHICLES[best].cost + 20000) {
+        // full up: swap the smallest vehicle for a bigger one
+        const small = [...vs].sort((a: any, b: any) => G.VEHICLES[a.type].cap - G.VEHICLES[b.type].cap)[0];
+        if (G.VEHICLES[best].cap > G.VEHICLES[small.type].cap * (st.money > 200000 ? 1.05 : 1.3)) { G.sellVehicle(st, small.id); G.buyVehicle(st, l.id, best); }
+      }
+    }
+  }
+  // upgrade every station where people are giving up, busiest first, while we can afford it
+  for (const s of st.stations.filter(G.isHead).sort((a: any, b: any) => (b.angry ?? 0) - (a.angry ?? 0))) {
+    if ((s.angry ?? 0) <= 1 || (s.tier ?? 0) >= 2) continue;
+    const cost = G.STATION_LEVELS[(s.tier ?? 0) + 1].cost;
+    if (st.money > cost + 20000) G.upgradeStation(st, s.id);
+  }
+  if (st.vehicles.length > st.depots.length * G.DEPOT_CAP && st.money > 12000) {
+    // a new depot on a short siding off a random station
+    for (const s of st.stations) {
+      for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+        const sx = s.x + dx * 2, sy = s.y + dy * 2;
+        const r = G.buildTrack(st, G.lPath(s.x + dx, s.y + dy, sx, sy));
+        if (r.ok && G.placeDepot(st, sx, sy).ok) return;
+      }
+    }
+  }
+}
+
+// the problems list's one-click fixes, as a player would press them (a few at a time)
+let fixesUsed = 0;
+function fixes() {
+  for (const q of G.problemReport(st).list.slice(0, 4)) {
+    if (!q.buy || st.money < q.buy.cost + 15000) continue;
+    const l = G.lineById(st, q.buy.line);
+    const vs = st.vehicles.filter((v: any) => v.line === l?.id);
+    if (!l || vs.length >= Math.max(4, Math.floor((l.path?.length ?? 12) / 2.5)) + 2) continue;
+    for (let k = 0; k < q.buy.n; k++) if (G.buyVehicle(st, q.buy.line, q.buy.type).ok) fixesUsed++;
+  }
+}
+const atCap = () => st.lines.filter((l: any) => st.vehicles.filter((v: any) => v.line === l.id).length >= Math.max(4, Math.floor((l.path?.length ?? 12) / 2.5))).length;
+
+// newer habits: streets for people, and keeping the council's easy promises
+const streetsIn = (d: string, n: number, rule: string) => { const t: number[][] = []; for (let i = 0; i < 96 * 60 && t.length < n; i++) if (st.zone[i] === 1 && st.grid[i] === d && (st.streetRule?.[i] ?? 0) === 0 && !(st.track[i] & G.HAS)) t.push([i % 96, Math.floor(i / 96)]); return t; };
+let lastStreets = -1;
+function streets() {
+  // car-free requests are cheap promises to keep
+  for (const q of st.requests ?? []) if (q.state === "open" && q.kind === "carfree" && st.money > 5000) G.setStreetRule(st, streetsIn(q.d, 4, "carfree"), "carfree");
+  // once a day with money to spare: bike lanes in every open district, bus lanes where lines run on busy streets
+  const day = Math.floor(st.t / G.DAY);
+  if (day === lastStreets || st.money < 150000) return;
+  lastStreets = day;
+  for (const d of st.open) G.setStreetRule(st, streetsIn(d, 3, "bike"), "bike");
+  const tl = G.trafficLevels(st);
+  for (const l of st.lines) {
+    const busy = (l.path ?? []).filter(([x, y]: number[]) => { const i = G.idx(x, y); return st.zone[i] === 1 && !(st.track[i] & G.TUNNEL) && tl.level(i) > 0.25 && (st.streetRule?.[i] ?? 0) === 0; });
+    if (busy.length && st.money > busy.length * 150 + 100000) G.setStreetRule(st, busy, "lane");
+  }
+}
+
+// ---------------------------------------------------------------- play
+let week = 0;
+const seen = { requestsDone: 0, requestsFailed: 0, eras: [] as string[], history: [] as string[], switched: 0 };
+const t0 = Date.now();
+while (week < WEEKS) {
+  const end = (week + 1) * G.WEEK + 0.1;
+  let nextHabit = st.t;
+  while (st.t < end) {
+    G.step(st, 0.05);
+    if (st.t >= nextHabit) { nextHabit = st.t + HOUR * 3; tend(); fixes(); expand(); streets(); }
+    for (const e of st.events) {
+      if (e.type === "request-done") seen.requestsDone++;
+      if (e.type === "request-failed") seen.requestsFailed++;
+      if (e.type === "era") seen.eras.push(`${e.era.year} in week ${week + 1}`);
+      if (e.type === "district-open") log(`  week ${week + 1}: ${e.name} opened`);
+      if (e.type === "history") { seen.history.push(`${e.id} w${week + 1}`); if (e.id === "tramVote") G.decideTramVote(st, true); }
+      if (e.type === "resident") seen.switched++;
+    }
+    st.events.length = 0;
+  }
+  const r = st.weeks[st.weeks.length - 1];
+  log(`week ${String(r.week).padStart(2)} ${G.MONTHS[(G.monthOf(st) + 11) % 12].slice(0, 3)} ${G.yearOf(st)} | grade ${r.grade} happy ${Math.round(r.happy * 100)}% | riders ${r.riders} lost ${r.lost} | fares ${Math.round(r.fares)} run ${r.running} built ${r.built} upkeep ${r.upkeep} grant ${r.grant} | money ${r.money} | open ${st.open.length} lines ${st.lines.length} veh ${st.vehicles.length} depots ${st.depots.length} | breakdowns ${r.breakdowns} trust ${st.trust} ${r.verdict.map((v: any) => v.kind).join(",")} | carFree ${Math.round((st.tripStats?.carFree ?? 0) * 100)}% bike ${Math.round((st.tripStats?.bike ?? 0) * 100)}% people ${(st.residents ?? []).filter((q: any) => ["walk", "ride", "bike"].includes(q.mode)).length}/${(st.residents ?? []).length} | atCap ${atCap()}/${st.lines.length} fixes ${fixesUsed} | why ${JSON.stringify(st.lostWhy ?? {})} waiting ${st.stations.reduce((a: number, q: any) => a + q.waiting.length, 0)}`);
+  st.lostWhy = {};
+  week++;
+}
+log(`history: ${seen.history.join(", ") || "none"} · residents switched ${seen.switched}`);
+log(`eras: ${seen.eras.join("; ") || "still 1904"} · requests done ${seen.requestsDone}, missed ${seen.requestsFailed} · goals ${st.goals.filter((g: any) => g.done).map((g: any) => g.id).join(",")} · ${((Date.now() - t0) / 1000).toFixed(0)}s`);

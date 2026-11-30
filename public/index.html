@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Lilla Spårvägen</title>
+  <meta name="description" content="A cozy little Swedish tram tycoon. Build tram, metro, train and bus lines through Stockholm, Göteborg and Malmö, from the first electric trams of 1904 to today.">
+  <meta name="theme-color" content="#16324f">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%2316324f'/><rect x='14' y='18' width='36' height='26' rx='7' fill='%23f4eddc'/><rect x='18' y='22' width='12' height='9' rx='2' fill='%2316324f'/><rect x='34' y='22' width='12' height='9' rx='2' fill='%2316324f'/><circle cx='22' cy='48' r='4' fill='%23d2a447'/><circle cx='42' cy='48' r='4' fill='%23d2a447'/><path d='M32 18V8M24 8h16' stroke='%23d2a447' stroke-width='3' stroke-linecap='round'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;600;700;800&family=Barlow+Condensed:wght@600;700&display=swap">
+  <link rel="stylesheet" href="/style.css">
+  <script type="importmap">
+    { "imports": {
+      "three": "https://unpkg.com/three@0.160.1/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.1/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <div id="loading" class="loading" role="status" aria-live="polite"><div class="lBox"><b>Lilla Spårvägen</b><span>Laying the track…</span><i></i></div></div>
+  <canvas id="scene"></canvas>
+  <div id="labels" aria-hidden="true"></div>
+
+  <!-- the dashboard: one enamel strip across the top, like a tram's instrument panel -->
+  <header class="topbar">
+    <div class="brand plate" title="Lilla Spårvägen">
+      <span class="brand-tram" aria-hidden="true">
+        <svg viewBox="0 0 40 26" width="34" height="22"><rect x="2" y="4" width="36" height="15" rx="5" fill="#1f5c9e"/><rect x="2" y="12.5" width="36" height="6.5" rx="1" fill="#f4eddc"/><rect x="6" y="6.5" width="28" height="5" rx="1.5" fill="#16324f"/><circle cx="11" cy="21" r="2.4" fill="#1d2a36"/><circle cx="29" cy="21" r="2.4" fill="#1d2a36"/><path d="M20 4V0M16 0h8" stroke="#d2a447" stroke-width="1.8"/></svg>
+      </span>
+      <b>Lilla Spårvägen</b>
+    </div>
+
+    <div class="dash plate" id="timebox">
+      <div class="dial" aria-hidden="true"><div class="sky" id="sky"></div></div>
+      <div class="when">
+        <b id="clock">06:00</b>
+        <span id="dayLabel">Monday · day 1</span>
+      </div>
+      <div class="phase" id="phase">Early birds</div>
+      <div class="demand" title="Expected passengers through today. The marker shows now.">
+        <svg id="demandCurve" viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"></svg>
+      </div>
+      <div class="speed" role="group" aria-label="Game speed">
+        <button class="lever" data-speed="0" type="button" title="Pause (Space)" aria-label="Pause" data-icon="pause" data-icon-size="18"></button>
+        <button class="lever" data-speed="1" type="button" title="Normal speed" aria-label="Normal speed" data-icon="play" data-icon-size="16"></button>
+        <button class="lever" data-speed="2" type="button" title="Fast" aria-label="Fast"><span>2×</span></button>
+        <button class="lever" data-speed="4" type="button" title="Fastest" aria-label="Fastest"><span>4×</span></button>
+      </div>
+      <div class="gauges">
+        <div class="gauge money" id="moneyStat" title="Bank balance, and the change over the last game hour">
+          <span class="gi" data-icon="coin" data-icon-size="20"></span>
+          <div><small>Bank</small><b id="money">40 000 kr</b><i id="trend"></i></div>
+        </div>
+        <div class="gauge" title="Passengers delivered">
+          <span class="gi" data-icon="people" data-icon-size="20"></span>
+          <div><small>Riders</small><b id="riders">0</b></div>
+        </div>
+        <div class="gauge mood" id="moodStat" title="Share of passengers who got where they wanted">
+          <span class="gi" id="moodIcon"></span>
+          <div><small>Mood</small><b id="mood">100%</b></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions plate" role="group" aria-label="Game">
+      <button class="knob" id="undoBtn" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" data-icon="undo"></button>
+      <button class="knob" id="redoBtn" type="button" title="Redo (Ctrl+Y)" aria-label="Redo" data-icon="redo"></button>
+      <button class="knob probBtn" id="problemBtn" type="button" title="Problems: what's wrong, and where (P)" aria-label="Show problems" data-icon="alert"><span class="pbadge" id="problemCount" hidden>0</span></button>
+      <button class="knob" id="helpBtn" type="button" title="Controls (?)" aria-label="Controls" data-icon="help"></button>
+      <div class="vol">
+        <button class="knob" id="muteBtn" type="button" title="Sound and music (M mutes sounds)" aria-label="Sound and music" aria-haspopup="true" aria-expanded="false"></button>
+        <div class="volpop plate" id="volPop" hidden>
+          <label for="volume">Sounds</label>
+          <input type="range" id="volume" min="0" max="100" step="5">
+          <b id="volVal">70%</b>
+          <label for="musicVol">Music</label>
+          <input type="range" id="musicVol" min="0" max="100" step="5">
+          <b id="musVal">45%</b>
+        </div>
+      </div>
+      <button class="knob" id="menuBtn" type="button" title="Menu (Esc)" aria-label="Menu" data-icon="menu"></button>
+    </div>
+  </header>
+
+  <!-- the toolbox: a hotbar along the bottom -->
+  <!-- build menus: a category opens a panel of tools, grouped in tabs -->
+  <div class="catPanel" id="catPanel" hidden>
+    <div class="catGroup" data-cat="transport">
+      <div class="catTabs" role="tablist" aria-label="Transport">
+        <button class="catTab" data-sub="tram" type="button" role="tab" data-icon="tram" data-icon-size="18">Tram &amp; train</button>
+        <button class="catTab" data-sub="metro" type="button" role="tab" data-icon="tunnel" data-icon-size="18">Metro</button>
+        <button class="catTab" data-sub="bus" type="button" role="tab" data-icon="bus" data-icon-size="18">Bus</button>
+        <button class="catTab" data-sub="ferry" type="button" role="tab" data-icon="boat" data-icon-size="18">Ferry</button>
+      </div>
+      <div class="catTiles" data-sub="tram">
+        <button class="tool tile" data-tool="track" type="button" data-tip="Draw double track · Shift for a straight line" data-icon="track" data-icon-size="24"><span class="lbl">Track</span><kbd>2</kbd><span class="price" data-price="track"></span></button>
+        <button class="tool tile" data-tool="station" type="button" data-tip="Open a station on track · next to one makes a platform" data-icon="station" data-icon-size="24"><span class="lbl">Station</span><kbd>4</kbd><span class="price" data-price="station"></span></button>
+        <button class="tool tile" data-tool="depot" type="button" data-tip="Depot: night service for the lines it connects to" data-icon="depot" data-icon-size="24"><span class="lbl">Depot</span><kbd>7</kbd><span class="price" data-price="depot"></span></button>
+      </div>
+      <div class="catTiles" data-sub="metro" hidden>
+        <button class="tool tile" data-tool="tunnel" type="button" data-tip="Dig a tunnel under the city and the water" data-icon="tunnel" data-icon-size="24"><span class="lbl">Tunnel</span><kbd>3</kbd><span class="price" data-price="tunnel"></span></button>
+        <button class="tool tile" data-tool="station" type="button" data-tip="On tunnel track it's an underground station" data-icon="station" data-icon-size="24"><span class="lbl">Station</span><kbd>4</kbd><span class="price" data-price="station"></span></button>
+        <button class="tool tile" data-tool="depot" type="button" data-tip="Depot: night service for the lines it connects to" data-icon="depot" data-icon-size="24"><span class="lbl">Depot</span><kbd>7</kbd><span class="price" data-price="depot"></span></button>
+      </div>
+      <div class="catTiles" data-sub="bus" hidden>
+        <button class="tool tile" data-tool="busstop" data-mode="bus" type="button" data-tip="A bus stop on any street: no track needed" data-icon="bus" data-icon-size="24"><span class="lbl">Bus stop</span><kbd>8</kbd><span class="price" data-price="bus"></span></button>
+        <button class="tool tile" data-tool="road" type="button" data-tip="Draw a road · over water it's a road bridge" data-icon="road" data-icon-size="24"><span class="lbl">Road</span><kbd>9</kbd><span class="price" data-price="road"></span></button>
+      </div>
+      <div class="catTiles" data-sub="ferry" hidden>
+        <button class="tool tile" data-tool="busstop" data-mode="pier" type="button" data-tip="A ferry pier on the shore, next to open water" data-icon="boat" data-icon-size="24"><span class="lbl">Pier</span><kbd>8</kbd><span class="price" data-price="pier"></span></button>
+      </div>
+    </div>
+    <div class="catGroup" data-cat="roads" hidden>
+      <div class="catTabs" role="tablist" aria-label="Roads">
+        <button class="catTab" data-sub="roads" type="button" role="tab" data-icon="road" data-icon-size="18">Roads</button>
+        <button class="catTab" data-sub="rules" type="button" role="tab" data-icon="lane" data-icon-size="18">Street rules</button>
+        <button class="catTab" data-sub="traffic" type="button" role="tab" data-icon="light" data-icon-size="18">Traffic</button>
+      </div>
+      <div class="catTiles" data-sub="roads">
+        <button class="tool tile" data-tool="road" type="button" data-tip="Draw a road · over water it's a road bridge" data-icon="road" data-icon-size="24"><span class="lbl">Road</span><kbd>9</kbd><span class="price" data-price="road"></span></button>
+      </div>
+      <div class="catTiles" data-sub="rules" hidden>
+        <button class="tool tile" data-tool="streets" data-mode="lane" type="button" data-tip="Bus &amp; tram lane: they skip the traffic" data-icon="lane" data-icon-size="24"><span class="lbl">Bus lane</span><kbd>0</kbd><span class="price" data-price="lane"></span></button>
+        <button class="tool tile" data-tool="streets" data-mode="carfree" type="button" data-tip="Car-free street: people stroll, buses and trams still run" data-icon="tree" data-icon-size="24"><span class="lbl">Car-free</span><kbd>0</kbd><span class="price" data-price="carfree"></span></button>
+        <button class="tool tile" data-tool="streets" data-mode="bike" type="button" data-tip="Green bike lanes: more people cycle" data-icon="bike" data-icon-size="24"><span class="lbl">Bike lane</span><kbd>0</kbd><span class="price" data-price="bike"></span></button>
+        <button class="tool tile" data-tool="streets" data-mode="normal" type="button" data-tip="Back to an ordinary street" data-icon="road" data-icon-size="24"><span class="lbl">Normal</span><kbd>0</kbd><span class="price" data-price="normal"></span></button>
+      </div>
+      <div class="catTiles" data-sub="traffic" hidden>
+        <button class="tool tile" data-tool="traffic" data-mode="lights" type="button" data-tip="Traffic lights on a junction: cars take turns · click again to remove" data-icon="light" data-icon-size="24"><span class="lbl">Lights</span><span class="price" data-price="lights"></span></button>
+        <button class="tool tile" data-tool="traffic" data-mode="priority" type="button" data-tip="Lights that turn green for your trams and buses · click again to remove" data-icon="tram" data-icon-size="24"><span class="lbl">Priority</span><span class="price" data-price="priority"></span></button>
+        <button class="tool tile" data-tool="traffic" data-mode="roundabout" type="button" data-tip="A roundabout: no lights, more cars get through · not over track" data-icon="roundabout" data-icon-size="24"><span class="lbl">Roundabout</span><span class="price" data-price="roundabout"></span></button>
+        <button class="tool tile" data-tool="traffic" data-mode="zone30" type="button" data-tip="Drag along streets: cars slow down and go round, more people cycle" data-icon="sign" data-icon-size="24"><span class="lbl">30 zone</span><span class="price" data-price="zone30"></span></button>
+        <button class="tool tile" data-tool="traffic" data-mode="nothrough" type="button" data-tip="Drag along streets: only cars going there come in" data-icon="sign" data-icon-size="24"><span class="lbl">No through</span><span class="price" data-price="nothrough"></span></button>
+        <button class="tool tile" data-tool="traffic" data-mode="nosign" type="button" data-tip="Drag along streets to take the signs away" data-icon="bulldoze" data-icon-size="24"><span class="lbl">No sign</span><span class="price" data-price="nosign"></span></button>
+      </div>
+    </div>
+  </div>
+  <nav class="tools hotbar" aria-label="Tools">
+    <button class="tool" data-tool="look" type="button" data-tip="Look around · click stations, trams, cars and people" data-icon="look" data-icon-size="26"><span class="lbl">Look</span><kbd>1</kbd></button>
+    <button class="tool cat" data-cat="transport" type="button" data-tip="Track, stations, tunnels, bus stops and piers" data-icon="tram" data-icon-size="26" aria-haspopup="true" aria-expanded="false"><span class="lbl">Transport</span><i class="caret" aria-hidden="true">▴</i></button>
+    <button class="tool" data-tool="line" type="button" data-tip="Draw a line through stations" data-icon="line" data-icon-size="26"><span class="lbl">Line</span><kbd>5</kbd></button>
+    <button class="tool cat" data-cat="roads" type="button" data-tip="Roads, bus lanes, car-free streets and traffic" data-icon="road" data-icon-size="26" aria-haspopup="true" aria-expanded="false"><span class="lbl">Roads</span><i class="caret" aria-hidden="true">▴</i></button>
+    <span class="tool-sep" aria-hidden="true"></span>
+    <button class="tool danger" data-tool="bulldoze" type="button" data-tip="Remove track, stations and depots · half refund" data-icon="bulldoze" data-icon-size="26"><span class="lbl">Bulldoze</span><kbd>6</kbd></button>
+  </nav>
+
+  <!-- the timetable board -->
+  <aside class="panel board" id="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab" data-tab="goals" type="button" data-icon="flag" data-icon-size="17"><span>Goals</span></button>
+      <button class="tab" data-tab="lines" type="button" data-icon="route" data-icon-size="17"><span>Lines</span></button>
+      <button class="tab" data-tab="info" type="button" data-icon="pin" data-icon-size="17"><span>Station</span></button>
+      <button class="tab" data-tab="stats" type="button" data-icon="chart" data-icon-size="17"><span>Stats</span></button>
+      <button class="tab" data-tab="city" type="button" data-icon="city" data-icon-size="17"><span>City</span><span class="tabDot" id="cityDot" hidden></span></button>
+      <button class="tab collapse" id="collapseBtn" type="button" aria-label="Hide panel">▾</button>
+    </div>
+    <div class="tab-body" id="tabBody"></div>
+  </aside>
+
+  <div class="problemBox board" id="problemBox" hidden>
+    <div class="pbHead"><b><span data-icon="alert" data-icon-size="18"></span> Problems</b><span class="pbLegend"><i class="g"></i>fine <i class="a"></i>busy <i class="r"></i>full <i class="u"></i>no tram</span><button class="knob small" id="problemClose" type="button" aria-label="Close problems" data-icon="close" data-icon-size="16"></button></div>
+    <div id="problemList"></div>
+  </div>
+  <div class="coach board" id="coach" hidden role="status" aria-live="polite"></div>
+  <div class="modeBar board" id="modeBar" hidden></div>
+  <div class="followBar board" id="followBar" hidden></div>
+  <div class="cabHud" id="cabHud" hidden>
+    <div class="cabFrame"></div>
+    <div class="cabTunnel"></div>
+    <div class="cabDash">
+      <div class="cabGauge"><b id="cabSpeed">0</b><small>km/h</small></div>
+      <div class="cabInfo"><span class="chip" id="cabLine"></span><div><small>Next stop</small><b id="cabNext">—</b></div></div>
+      <div class="cabGauge"><b id="cabLoad">0</b><small>aboard</small></div>
+      <div class="cabStop" id="cabStop"></div>
+    </div>
+    <div class="cabHint">Drag to look around · <kbd>C</kbd> map view · <kbd>Esc</kbd> leave the cab</div>
+  </div>
+
+  <div class="minimap plate" id="minimapBox">
+    <canvas id="minimap" width="256" height="160" aria-label="Map: click to move there"></canvas>
+    <div class="mini-legend"><span id="miniCompass" title="North">N</span></div>
+  </div>
+
+  <div class="hint" id="hint" hidden></div>
+  <div class="cursor-tip" id="tip" hidden></div>
+
+  <footer class="ticker plate" aria-live="polite"><span class="tag"><span data-icon="newspaper" data-icon-size="15"></span>Stockholms Kuriren</span><span class="news" id="news">Welcome to Stockholm. The trams are ready. Are you?</span></footer>
+
+  <div class="toasts" id="toasts"></div>
+  <div class="overlay" id="overlay" hidden><div class="card" id="card"></div></div>
+
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

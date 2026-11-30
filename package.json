@@ -1,0 +1,1 @@
+{ "name": "tram-tycoon", "type": "module", "private": true, "scripts": { "start": "bun src/server.ts", "test": "bun test" } }

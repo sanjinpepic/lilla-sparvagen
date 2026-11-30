@@ -1,0 +1,479 @@
+# Lilla Spårvägen
+
+A cosy 3D tram and train tycoon set in a toy version of Stockholm. Think of it as a small Cities: Skylines that's only about getting people around. The city grows by itself; you plan the network.
+
+## Play
+
+```
+bun start
+```
+
+Then open http://localhost:3458. Every mode saves automatically in the browser.
+
+## Ways to play
+
+The start screen offers four modes, from a ten-minute puzzle to a long campaign:
+
+| Mode | How long | What it is |
+|---|---|---|
+| 🏙️ **Grow Stockholm** | Hours | The career, in three save slots. Pick Stockholm, Göteborg or Malmö, start in 1904 with three districts and vintage trams, and grow through the eras. Later, connect other cities by train and plane. A guided tutorial is offered on your first career. |
+| 🎯 **Challenges** | 4–12 minutes each | 18 puzzles, each with three stars to earn: Morning rush, Bottleneck at Slussen, Midsummer at Skansen, Snowstorm Monday, Kista on a budget, Spread the map, Bunched up (timetables), Worn out (depots), Bridge to Lidingö, Island hopper, Derby day, Nobel night, Night owls, and five about traffic and history: Dagen H, Car-free Gamla stan, Oil crisis 1973, Fewer cars into Kista and Bike city. The game starts paused, so build first, then start the clock. |
+| 📅 **City of the day** | One game week (about 28 minutes at 1×) | A different starting city every day, the same for everyone. Play one week and beat your best score: happy riders count most, profit helps. |
+| 🧪 **Free build** | As long as you like | All of Stockholm, five million kronor, no council. |
+
+## Seeing what's wrong
+
+Press **P** (or the ⚠ button, which shows how many serious problems there are) for the problems view:
+- **Stations:** coloured rings show how full each one is (green, amber, red).
+- **Homes:** red tiles are homes no line reaches.
+- **Missing links:** glowing arcs show busy trips between districts that no line connects.
+- **Vehicles:** red markers float over full ones, and smoke rises from broken-down ones.
+- **To-do list:** a short list ranks the worst problems. Click one to fly there.
+- **One-click fixes:** a packed line or an overflowing station says how many vehicles it needs ("Add 2 to line 3"), and a **Buy** button beside it buys them, the same kind the line already runs.
+
+## Weeks and the council (Grow Stockholm)
+
+A player who reacts to the problems list should hold a steady C or B: people who find a platform full squeeze on later (about one in seven gives up and walks), and riders wait a little longer before giving up than they used to (90 seconds at a stop, 125 at a station, 160 at a hub).
+
+
+Every Sunday night brings a **weekly report**: riders, how happy they were (graded A to E: A from 90%, B from 78%, C from 64%, D from 50%), fares, running costs, building, upkeep, breakdowns, your best line, the station where most people gave up, and a tip for next week.
+- **Grant:** the council pays a weekly grant, a base sum plus a fifth of your fares. You get all of it when people are happy and none below 50%.
+- **Bad weeks:** a week below 50% happy is a bad week. Two bad weeks in a row, and the council closes your worst line. A new city gets three weeks to settle in first: until then the council only warns.
+- **Debt:** going into debt costs 2% interest a day. Below −30 000 kr, the council sells vehicles to pay for it.
+- **Requests:** now and then the council asks for something with a deadline: link two districts, or serve a new place (a hospital, an arena, a school, offices, a shopping centre or a museum) that appears on the map. From 1950, once cars are on the streets, the council also asks you to **cut car trips into a district** by 30% (say, into Gamla stan), or to **make a street car-free** there. Each traffic request shows its progress in the council panel, and its search button flies you there. Deadlines fit the job: 4 to 8 days. A new request comes every 4 days or so, two at a time at most, and only one while trust is low.
+- **Trust:** keeping a promise pays a reward and raises the council's trust by 10; breaking one lowers it by 8. Weeks count too: +7 for an A, +5 for a B, +3 for a C, +1 for a D, and −3 for an E. Low trust creeps back up a little every day (up to 40) as the council forgets. Trust scales the weekly grant from ×0.7 to ×1.5.
+
+## Eras (Grow Stockholm)
+
+| Year | Era | What it brings | To get there |
+|---|---|---|---|
+| 1904 | Electric trams | Vintage trams. The city looks like an old photo. | The start |
+| 1950 | Tunnelbanan | The Cx, MP 89 and PCC, the Malmö Mustang, double-decker buses and flights | 5 districts open, 40 000 riders |
+| 1968 | Pendeltåget | Commuter trains, the C20, M29 and M31, and the city buses | 8 districts, 180 000 riders |
+| 2002 | Spårväg City | Modern low-floor trams, the C30, X2, X40 and X55, and electric buses | 11 districts, 500 000 riders |
+
+Demand grows with the eras too: the 1904 city is less than half as busy as a modern one, and a career city stays a little calmer than a challenge or free build. Careers also pay a bit less per ride, so money stays worth saving. Districts open at most one every 3.5 game days (about two a week).
+
+Each era also makes the city busier.
+
+## Cities
+
+| City | You start in | Landmarks |
+|---|---|---|
+| Stockholm | Södermalm, Gamla stan, Norrmalm | City Hall, the palace, Gröna Lund's wheel, the Globe |
+| Göteborg | Nordstaden, Inom Vallgraven, Haga | The Lipstick tower, the East India House, Liseberg's wheel, Scandinavium |
+| Malmö | Gamla staden, Centrum, Davidshall | Turning Torso, Malmöhus castle, S:t Petri, Malmö Arena |
+
+Each city has its own districts, station names, goals, events, news and boats. Challenges and the city of the day are set in Stockholm.
+
+## Connecting cities
+
+Your Sweden lives at the top of the City tab: a small map with your links.
+- **Centralen:** in the Station tab, make one station your Centralen (20 000 kr). Intercity trains arrive there.
+- **Airport:** build it at the city's airport site (Bromma, Säve or Bulltofta, 90 000 kr) from 1950, then connect it with a line.
+- **Links:** open intercity rail (priced by distance) or flights to another city, and run 1–6 trains or planes on each.
+  - Each service brings travellers to your terminal, who ride your lines into town, and sends people from all over town to the terminal.
+  - Every traveller your network carries pays an intercity fare. Links cost money to run.
+  - Planes visibly land and take off.
+- **More cities:** once a city is linked, **Open operations** there to play it too. Switch between your cities any time. The bank moves with you, and each city keeps its own clock, network and districts.
+
+## Getting around without a car
+
+Every day, people in each district want to get to every other one: to work, to the park, into town. The aim of the game: **every trip possible without a car**.
+
+- **How they go:**
+  - Short hops they walk.
+  - If your network connects the two districts, they ride. Good coverage and fewer changes win more riders.
+  - Otherwise they drive. In 1904 almost nobody owns a car, so most of those trips simply can't be made.
+- **Walking between stops counts:** stops within 3 tiles of each other are a short walk apart. A trip can start at a nearby stop, change by walking from a bus stop to the metro, or end with a short walk. Riders really do walk over to the right stop.
+- **Getting around** (City tab): the share of trips possible without a car, a bar of walk / your network / car / can't go, and the exhaust from cars and lorries. It also lists the **trips that still need a car**, worst first, with why (no stop, not connected, too few stops). Press **Show** to fly there.
+- **Traffic:**
+  - Car trips and goods deliveries fill the streets they use. The city's own bridges carry cars between islands.
+  - Busy streets slow buses and trams that run on the street, worst at rush hour, by up to half their speed.
+  - Tunnels, track on its own land, metros and trains don't feel it.
+  - The weekly report shows how car-free the city is.
+- **Traffic through the eras:**
+  - 1904: horse-drawn wagons and carriages, and the odd early motor car.
+  - 1950: humpback cars, Beetles and delivery trucks.
+  - 1968: boxy saloons, VW vans and lorries, the smokiest of all.
+  - 2002: hatchbacks, estates, SUVs and vans.
+  - Cars puff exhaust and you hear a low engine rumble when the view is busy; in 1904 you hear hooves instead.
+- **Bus and tram lanes** (Streets tool, 0): red lanes with white edges. Buses and trams on them ignore the traffic, while the cars beside them squeeze up.
+- **Car-free streets:** paved, with planters, trees and benches, and people strolling about (busy by day, quiet at night). Cars have to go round them, or can't get there at all, so people need your network. Buses and trams still run, and the stroll draws leisure riders to stations nearby.
+- **Cycling:** short trips are often cycled: common before the car boom, rarer in 1968, popular again by 2002. Cycling counts as a trip without a car. **Bike lanes** (Streets tool, 120 kr a tile) paint green lanes along the kerbs and make cycling to and from the district more popular. Cyclists ride along the kerbs, on car-free streets too.
+- **Traffic view** (<kbd>T</kbd>, or the button in Getting around): busy streets glow amber, jammed ones red. **Show** on a trip that still needs a car flies there and draws an arc from where people live to where they want to go.
+
+## The people
+
+Each open district has a few named residents, such as Astrid from Hammarby, each with a home, a daily trip (to work, school, the park or the shops) and their own way of getting there.
+- **City tab, The people:** who gets there without a car, and who still drives or can't get there at all, with the reason ("no stop near home in Bromma", "your lines don't connect them"). Riders get the line, the station to board at, where to change and any short walk.
+- **Show** flies to their trip and draws an arc from home to where they're going.
+- **When your network connects them,** they leave the car at home (or in 1904, sell the horse), and the paper tells the story.
+
+## History
+
+A career lives through real moments as the eras pass:
+- **Left-hand traffic:** Sweden drove on the left until 1967, so trams, buses and cars keep left in 1904 and 1950.
+- **Dagen H, 3 September 1967:** half a day into the 1968 era, all traffic switches to the right overnight. For a day street vehicles crawl while everyone gets used to it.
+- **The tram vote:**
+  - Stockholm (1967) and Malmö (1973) scrapped their trams for buses. Here it's your choice.
+  - **Scrap them:** the council pays 4 000 kr per tram and trusts you more, but no new trams until 2002. Metros, trains and buses carry on.
+  - **Keep them:** the council is annoyed (trust −20) until 2002, when the city that kept its trams is proven right (+50 000 kr, trust +20).
+  - Göteborg kept its trams, and so it does here.
+- **The oil crisis (1973):** a week into the 1968 era, petrol runs short for three days. Half the cars stay home and more people ride.
+- **Spårväg City (2002):** trams return to the inner city.
+- **Each city's own moments:**
+  - Stockholm: the T-bana's opening day (1950, two days of extra riders) and Citybanan (2002 era, 80 000 kr towards your tunnels).
+  - Göteborg: the Tingstad road tunnel (1968, more people buy cars) and Västlänken (80 000 kr towards tunnels).
+  - Malmö: the Öresund bridge (2000, three days of travellers, trust +10) and the City Tunnel (80 000 kr towards tunnels).
+- **Streets through the eras:**
+  - 1904: cobbles in town, gravel and dirt lanes outside it.
+  - 1950: asphalt in the centre.
+  - From 1968: asphalt with centre lines nearly everywhere.
+  - The old town keeps its cobbles.
+
+## Ferries
+
+Stockholm, Göteborg and Malmö are water cities, so some trips are best by boat. Pick **Transport ▸ Ferry ▸ Pier** (or press **8** twice) to put a **pier** on the shore next to open water (2 500 kr): a red ticket hut, a gangway and a floating pontoon. Link two piers with the Line tool for a ferry line.
+- **The Strömmen ferry:** a Stockholm career starts with an old steam ferry already running between Norrmalm and Södermalm. It doesn't count towards your first line.
+- **A hint:** the first time water splits a busy trip, the paper suggests a ferry, and the problems list says "a ferry needs no bridge" for trips across the water.
+- **History:** the Djurgården ferries (Stockholm, 1904), the hydrofoils to Copenhagen (Malmö) and Älvsnabben (Göteborg, 2002) each come with council money towards piers or a rush of riders.
+- **Routes:** ferries sail over open water and under bridges, from berth to berth, so they link islands with no bridge or tunnel to build. The route shows as a dashed line on the water.
+- **Boats:** the Djurgården steam ferry (from 1904: tall black funnel, lots of smoke), the Waxholm boat (1950: yellow funnel, bigger and quicker) and Göteborg's quick Älvsnabben (2002).
+- **On the water:** boats bob and roll gently, smoke from the funnel, leave a white wake when under way, and sound their horn as they arrive.
+- **Upkeep:** boats are looked after at the boatyard, so no depot is needed.
+
+## Traffic control (Roads ▸ Traffic)
+
+Junctions and streets can be managed, and the cars on the map follow the rules:
+- **Traffic lights** (2 000 kr, on a junction where three or four streets meet): cars take turns, and a busy junction carries a quarter more traffic. Four signal poles show red, amber and green, zebra crossings go over each arm, and people wait at the corners and cross while the cars on their side are stopped.
+- **Lights with transit priority** (3 500 kr): the lights turn green for your trams and buses, so they never wait there in traffic.
+- **Roundabout** (4 000 kr, not over track): no lights, a grassy island, and 60% more cars get through. Cars swing round the island, two at a time from any direction.
+- **30 zone** (40 kr a tile, drag along streets): cars slow down and route round it, more people cycle in the district, and fewer drive there. "30" is painted on the road, with a sign where the zone starts.
+- **No through traffic** (60 kr a tile): only cars going there come in; the rest find another way.
+- **No sign** takes signs away again, and clicking a junction's lights or roundabout again removes it for half back.
+
+**The city's own crossings and lights (from 1950):**
+- **Övergångsställen:** zebra crossings on every arm of the junctions in town districts, and across the street next to every tram stop and bus stop on a street. People cross at the ones by the stops now and then, and cars give way while they do.
+- **The city's traffic lights:** the busiest town junctions get lights as traffic grows (up to 6 in 1950, 14 in 1968 and 24 from 2002). The paper tells you when they go up. They work just like yours, with people crossing on their green. You can't take them down, but you can upgrade them to transit priority or swap them for a roundabout.
+
+## Buses
+
+The Bus stop tool (8) puts stops on any street.
+- **Lines:** a line between bus stops is a bus line. It follows the roads, crosses water on bridges, and needs no track.
+- **On the map:** each bus line shows as a coloured stripe on the street, and buses queue with trams on shared streets.
+- **Upkeep:** buses are serviced at the bus garage, so no depot is needed.
+- **Roads:** the Road tool (9) draws new streets and road bridges. Buses that cross a tunnel stay on the street above it.
+- **Vehicles:**
+  - Stockholm: a 1930s Scania-Vabis with a bonnet, a red Leyland double-decker (1950) and the red SL city bus (1968). From 2002 come the blue SL articulated bus, the SL electric bus and the blue SL double-decker.
+  - Göteborg: the light blue and white GS city bus (1968), and the pale mint ElectriCity bus of line 55 (2002).
+  - Malmö: the green Malmö Lokaltrafik bus (1968), then the Skåne city bus and the 24-metre lime-green MalmöExpressen (2002).
+- **Balance:** buses are cheap to buy and need no track. In return, they cost more per seat to run than a tram of the same era.
+
+## The fleet
+
+Every vehicle is modelled after a real one, toy-sized: rounded bodies, windows with frames, doors with seams and steps, bogies with wheels and springs, single-arm pantographs, mirrors, wipers, destination signs, and head and tail lights.
+
+**Alive on the line:**
+- **Doors:** at each stop the doors slide open onto a lit doorway, then shut just before the vehicle pulls away.
+- **Bus exhaust:** diesel buses puff from the tail pipe: a little while idling, a thick cloud as they pull away, most from the old ones with chrome grilles. Electric buses run clean.
+- **Sparks:** now and then a blue spark flashes where a pantograph, bow or trolley pole meets the wire, more often on frosty winter wires.
+- **Physics:** vehicles pull away smoothly (the push builds up over half a second), dip their nose when braking and squat a little pulling away, and lean out in curves. Buses lean and bounce the most. The X2 tilts *into* bends, like the real tilting train.
+- **Street traffic:** cars on a street keep their distance and drive at one pace: the slowest sets it, so a horse and cart holds everyone up. Each car brakes for the one ahead in its lane.
+- **Junctions:** cars and cyclists take turns at crossings. Traffic along one street holds the crossing while it's busy, the cross street waits at the stop line, and as soon as someone is waiting the next ones let it clear. Nobody drives into a crossing without room to get out the other side (the yellow box), so the grid never locks up.
+- **No teleporting:** when the traffic is worked out again every two game hours, cars and cyclists already out there stay where they are; only the number on each street changes, and newcomers join as they turn round at a street's end, where there's a gap.
+
+| Kind | Swedish | From abroad |
+|---|---|---|
+| Trams | Stockholm A25 "Mustang", the Lidingöbanan train (motor car and trailer) and A32. Malmö Mustang (green, 1946). Göteborg M4 (1902), M25, M29, M31, M32 Sirio and M33 Flexity | Lisbon Remodelado, Melbourne W-class, Brussels PCC 7000 and T4000, Vienna ULF, Amsterdam 15G, Paris Citadis |
+| Metro | SL Cx (green), C20 (stainless), C30 (with LED strips beside the windscreen, red at the back) | Amsterdam M5, Paris MP 89 |
+| Trains | X60 Pendeltåg, SJ Rc6 with coaches, SJ X2 (tilts in bends), SJ X40 double-decker, SJ X55, Skåne's purple Pågatåg X61, Öresundståg | Desiro AM08, Dutch Sprinter, RER MI 09 |
+| Buses | Stockholm, Göteborg and Malmö buses (see Buses above) | |
+| Ferries | Djurgården steam ferry, Waxholm boat, Göteborg's Älvsnabben (see Ferries above) | |
+
+In a career, each one arrives in its era:
+- **1950:** the Cx, the MP 89, the Malmö Mustang, Göteborg's M25, the Lidingöbanan train and the Waxholm boat.
+- **1968:** the C20, M29, M31, X60, Rc6 and the 1968 city buses.
+- **2002:** the C30, M5, X2, X40, X55, X61, Öresundståg, M32, M33, ULF and the modern buses.
+
+**Choosing:**
+- **Shop:** it opens on the kind your line runs and shows your city's own vehicles first, tagged **Local**. **New** marks what just arrived. Cards show the price per seat.
+- **Handling:** some vehicles drive differently. The MP 89 is quick off the mark, the X2 takes bends faster and the Rc6 is slow to get going.
+
+## Tutorial
+
+On your first career, a coach walks you through the basics in 13 steps:
+1. Look around the map.
+2. Draw track along a glowing street.
+3. Place two stations.
+4. Make a line.
+5. Buy a tram.
+6. Watch people ride.
+7. Open the problems view.
+8. Add a second tram.
+9. Build a depot on a siding.
+10. Getting around without a car: the City tab and the traffic view.
+11. Streets for people: bus lanes and car-free streets.
+12. Learn how the city grows.
+13. Meet the council's Sunday report.
+
+Each step lights up the button to use and moves on by itself once you've done it. Replay it from the menu (Esc).
+
+## Settings and saves
+
+- **Share as a link** (menu, Esc): the whole city goes into the link itself (nothing is uploaded), and the link is copied for you. Whoever opens it gets a copy to look around or keep playing. A small city makes a link of about 20 KB; waiting crowds and riders on board are left out to keep it short.
+- **Save to a file** (menu, Esc) and **Load a city from a file** (main menu): back up a city or send it to a friend. A city from a file or a link goes into an empty slot, or asks before replacing one of yours.
+- **Photo mode** (`K`, or the menu): the interface steps aside. Frame your shot, set the light to any hour, blur the edges for a miniature tilt-shift look (*Miniature* and *Focus*), freeze the moment, and **Save picture**. `Esc` or *Done* to go back.
+- **Achievements** (menu, or the main menu): twelve to unlock across all your games, from Första linjen and Lagom perfect to Kept the trams, Car-free old town, Cykelstaden and Sverige runt.
+- **Settings** (menu, Esc): shadows, picture quality, station signs on or off, interface size, **street life** (full, light or off: cars, wagons, cyclists and strollers), **traffic sound** (normal, quiet or off), **station announcements** (on or off), **line colours** (classic, or colour-blind safe: a palette after Okabe and Ito that keeps lines apart for everyone, and recolours the city's lines) and **language**.
+- **What's new:** after an update, a short card lists what's changed the first time you open a city (and the main menu has a *What's new* button).
+- **Svenska:** switch the language to Swedish in Settings. Menus, panels, tool hints and the tutorial switch over as you play.
+- **Renaming:** click a line's or a station's name in the panel to rename it.
+- **Saves:** careers have three save slots. Other modes keep one save each. When all three are full, **Replace slot N** starts a new career over an old one (it asks first).
+- **Extra slots:** add `?slot=name` to the address for a separate set of saves, for trying things out.
+
+## Upkeep and depots
+
+Vehicles wear as they run (a thin bar under each one in the Lines tab), faster in winter. Below 50% they can **break down**: they stop where they are and block the line for a while, with smoke rising.
+- **Depots:** build them with the Depot tool (7), on straight track or at the end of a siding (6 000 kr). A line gets serviced only if its track connects to a depot.
+- **Capacity:** each depot services up to 8 vehicles a night, the most worn first, so a big fleet needs more than one.
+- **Night service:** each line has a night service toggle (wrench icon, on by default). At 02:00 it fixes worn vehicles for 6% of their price.
+- **Service hours** (clock button on a line): *All day* (the default), *Day only* (the vehicles finish their trip, then rest in the depot from 01:00 to 05:00 and cost nothing to run, but night owls can't use the line), or *Night only*, a **night line** like SL's nattbussar, running 23:00 to 05:00.
+- **Turning it off:** this saves money, but your vehicles will break down.
+
+## Timetables
+
+Each line can run "a vehicle every N minutes" (20 to 120 game minutes; a game day is 4 real minutes).
+- **Even gaps:** vehicles wait at the ends of the line so they leave evenly spaced instead of bunching up.
+- **Fleet size:** the line card shows how many vehicles the timetable needs. **Match fleet** buys or sells to fit.
+
+## Junctions
+
+- **Yellow box:** junctions get a painted yellow box and a signal. A vehicle won't drive into a junction it can't get out of, so crossing traffic never gets stuck behind it. The signal turns red while someone waits.
+- **Priority:** give a line ⭐ priority on its card, and other lines give way to it at junctions.
+- **Busy junctions:** if vehicles keep queueing at one, it shows up in the problems view (P).
+
+## Seasons
+
+Each game week is a month. Grow Stockholm starts in May 1904; City of the day and Free build use today's month.
+
+| Season | Look | Effect |
+|---|---|---|
+| Spring | Blossom in the parks, fresh green grass with flowers, petals drifting by | |
+| Summer | Long light evenings, deep green grass, golden dust in the sun, fireflies over the parks at night | A few fewer commuters |
+| Autumn | Orange trees, yellowing grass, falling leaves | |
+| Winter | Snow on the ground and roofs (the grass under it), short days | A few more riders (nobody cycles in the snow), more wear on vehicles, snowstorms |
+
+**Grass and air:** low-poly grass grows in every park, courtyard and lawn and sways in the wind, and the trees sway too, each on its own beat (a little windier in autumn, blustery in a snowstorm), shadows and all. Overhead is a sky dome, deeper blue above and paler at the horizon, with a glow round the sun: pink and orange at sunrise and sunset, deep blue at night. You see it when you tilt the camera, from the cab, and in photo mode. The distance fades into the horizon's colour, mist lies on the water around sunrise, and the **Nature** setting (full, light or off) turns it down on slower computers.
+
+Seasonal events come at their time of year: Midsummer in June, the Christmas market and the Nobel banquet in December, Pride in August, Culture night in April, the Marathon in June, ice hockey in spring.
+
+## Music
+
+The soundtrack is "Tiny Puzzle BGM Loops Vol.1" by yema7582 (CC0, see `public/music/LICENSE-music.txt`). Loops crossfade to fit the moment:
+
+| Moment | Loop |
+|---|---|
+| Start screen | Tide Pool |
+| Daytime | Glass Maze, Moss Garden and Tea Time, a different one each day |
+| Rush hour | Quiet Gears |
+| Evening | Star Chart |
+| Night | Paper Lanterns or Deep Library |
+| Snowstorm | Rain Window |
+| A live city event, a challenge's final hours | Last Piece |
+| Vehicle shop | Tea Time |
+
+The speaker button has separate **Sounds** and **Music** sliders. If a browser can't play the files, a simple generated soundtrack plays instead.
+
+**Through the eras:** the music sounds like its time: a crackly gramophone in 1904, a warm radio in 1950 and 1968, crisp from 2002.
+
+**Sounds on the line:**
+- **Arrivals:** stops near the view are heard as each vehicle arrives: a tram's bell, the metro's door chime, a train's two-tone and a bus's polite horn.
+- **Cab view:** riding along, you hear a chime and a spoken "Nästa: Slussen" before each stop (a Swedish voice if your browser has one). Turn it off under **Station announcements** in Settings.
+- **Motors:** zoomed in, electric trams, metros and trains hum past, rising in pitch as they speed up (lower and growlier in the old eras). Diesel buses rumble, and electric buses whine quietly. In the cab view you sit right on top of the motor.
+- **Doors:** power doors hiss open and close with a thud, after a warning (three beeps on the metro and trains, two on trams, one on a bus). Buses kneel with a "pssht", and the old trams' doors just clack.
+- **Curves:** tram wheels squeal round tight bends.
+
+**City sounds:**
+- **By the water:** waves lap at the quay, gulls cry by day, and now and then a boat sounds its horn.
+- **Parks and courtyards:** birds sing by day, most in spring, none in the snow.
+- **Setting:** **City sounds** in Settings (normal, quiet or off) covers the motors, doors, curves, gulls and birds.
+
+## The chronicle and the finale (Grow Stockholm)
+
+- **The chronicle** (menu, Esc): every headline your city made, dated, from the first line to the tram vote.
+- **The finale:** a week into the 2002 era, the council runs out of eras to give you. A card sums up your century, and you can keep building.
+- **City portrait:** after the finale, save a picture of your city with its stats as a PNG.
+- **Long goals:** after the finale, the Goals tab sets five more: nine trips in ten without a car, every resident without a car, a million riders, every district on the map, and links to both other cities.
+
+**Build menus:** the toolbar holds Look, **Transport ▴**, Line, **Roads ▴** and Bulldoze. Transport and Roads open a panel of tools in tabs, with prices: *Tram & train* (track, station, depot), *Metro* (tunnel, station, depot), *Bus* (bus stop, road) and *Ferry* (pier); *Roads* (road), *Street rules* (bus lane, car-free, bike lane, normal) and *Traffic* (lights, roundabouts, signs). The number keys still pick tools directly and open their menu.
+
+| Key | Tool | What it does |
+|---|---|---|
+| 1 | Look | Drag to pan, scroll to zoom, right-drag to tilt. Click a station for details. |
+| 2 | Track | Draw double track: it follows your mouse tile by tile, and dragging back undoes. Streets are cheapest (80 kr). Going through a house means buying it out (+180 kr). Water tiles become bridges (700 kr). |
+| 3 | Tunnel | Draw underground (450 kr, 850 kr under water). Houses stay, and you can pass under water and landmarks. The land tile before a tunnel mouth must be straight track: trams run down an open cutting there. A bridge can run straight into a tunnel mouth in the rock. |
+| 4 | Station | Click track, a bend, a bridge or a tunnel. Junctions and tunnel ramps aren't allowed. Stations on tunnels are underground, with a T entrance. Each station serves everyone within 3 tiles. |
+| 5 | Line | Click stations in order, then *Create line*. Click the first station again to make a loop. |
+| 6 | Bulldoze | Gives half your money back. Also removes depots. |
+| 7 | Depot | Build a tram depot on straight track or a siding. Lines connected to it get night service. |
+| 8 | Bus stop | Put a bus stop on any street. Bus stops make bus lines: no track needed. |
+| 0 | Streets | Drag along streets to paint a bus and tram lane (150 kr a tile) or make them car-free (300 kr), or put them back to normal. Press 0 again to switch between the three. |
+| 9 | Road | Draw a road like track. On a lot it buys out the house; over water it builds a road bridge, so buses can reach the islands. Bulldoze takes it away again. |
+
+**Editing lines:** press *Edit* on a line in the Lines panel, then click stations on the map. Stations not on the line get added where they fit best; stations already on it get removed. You can also toggle loop or reverse the order. Vehicles keep running while you edit.
+
+Every track is double track, and vehicles keep right, so trains in opposite directions pass each other. Vehicles going the same way queue behind each other. New vehicles wait in the depot until their first stop is clear.
+
+## A growing Stockholm
+
+The map is shaped like the real city:
+- **Södermalm** is a long island from Långholmen and Hornstull to Danvikstull, with Tantolunden and Vitabergsparken.
+- **Gamla stan** and Riddarholmen sit across the water at Slussen, with Skeppsholmen beside them.
+- **Kungsholmen** lies between Mälaren and Klara sjö.
+- **North of the water:** Norrmalm (with Kungsträdgården), Vasastan (Vasaparken), and Östermalm out to Gärdet.
+- **Further out:** Norra Djurgården and Brunnsviken, Djurgården, Lidingö across Lilla Värtan, and Solna, Kista, Bromma, Hammarby and Liljeholmen.
+
+You start with **Södermalm, Gamla stan and Norrmalm**. The rest of the city lies under clouds:
+- **Opening a district:** stations on a line cover the area around them. When they cover 30% of a district, its neighbours join the map, across the water too.
+- **The reveal:** the clouds lift, the houses grow up in a wave, and the camera can roam further.
+- **Your progress:** the Goals tab shows what opens next and how close you are.
+- **Reaching the goals:** Kista and Lidingö are a long way off, so getting there means growing the network outward district by district.
+
+The bigger map needs a fresh city. A save from the old map is kept in the browser under `lilla.save.v2.old`.
+
+## Days, nights and rush hours
+
+A game day lasts 4 minutes, starting Monday 06:00, and each day plays out like this:
+- **Weekday rushes:** people go from home to work around 08:00 and back home around 17:00.
+- **Middays** are calm and **nights** nearly empty.
+- **Weekends** are slow mornings, then afternoon trips to Djurgården, Gamla stan and the sights.
+- **Day and night look:** the sun crosses the sky and windows light up at dusk. Street lamps, station canopies, tram cabins and headlights glow at night.
+
+The top bar shows the day, the clock, what's happening now ("Morning rush"), and today's demand curve. The Stats tab charts riders and fares per hour.
+
+## Stations: platforms, upgrades and changing lines
+
+- **Platforms:** place a station right beside an existing one, across a parallel track, and it becomes another platform of the same station. Route different lines through different platforms (Edit) so they stop queueing behind each other.
+- **Upgrades:** Stop → Station (6 000 kr) → Hub (18 000 kr). Each level gives more waiting room, faster boarding and more patient passengers. Hubs also reach further and draw more riders.
+- **Changing lines:** passengers change lines at shared stations, up to two changes, so the network works as a whole.
+- **Bridges into tunnels:** a bridge can run straight into a tunnel mouth in the rock, like at Slussen. On land, the tile before a tunnel mouth is a straight ramp down through a cutting.
+
+## Ticket prices and city events (City tab)
+
+- **Base fare (50–200%):**
+  - Dearer tickets earn more per ride but scare riders off faster than cheap ones win them back. On a quiet network, standard fares earn the most.
+  - When trams are packed and people give up, raising prices pays off. Lowering them fills empty seats and reaches goals faster.
+- **Rush-hour extra (0–60%):** commuters have to travel anyway, so this costs fewer riders and spreads the rush.
+- **Cheap night tickets:** 40% off after 22:00 and more night owls.
+- **Forecast:** the panel shows what your settings do to riders and fare income over a day.
+
+The morning paper books **city events** a day or two ahead, in districts your stations reach:
+- **The events:** a concert at the Globe, a football derby, Midsummer at Skansen, the Christmas market in Gamla stan, fashion week, the Kista tech fair, the Nobel banquet at City Hall, Stockholm Pride, an ice hockey final, Culture night and the Stockholm Marathon. Seasonal ones only come at their time of year.
+- **Fans and bonus:** while an event runs, crowds from all over the city travel to it. Bring enough fans by tram and the city pays a bonus. Targets and bonuses grow with your network.
+- **The trip home:** everyone heads home again afterwards.
+- **Snowstorms:** these slow every vehicle down, but more people leave the car at home.
+
+You can see it all on the map:
+- **Venues:** a stage with moving spotlights, market stalls round a Christmas tree, a maypole with ring dancing, a fan zone with floodlights.
+- **Crowds:** they walk from the district's stations to the venue and back.
+- **Decorations:** bunting goes up across the streets.
+- **Weather:** falling snow, and white streets during a storm.
+
+## Riding along
+
+Click any tram or train to follow it. The bar at the top shows the vehicle, its load, its speed and its next stop. Press **C** (or *Cab view*) to sit in the driver's seat: a first-person view down the track with a dashboard. Drag to look around. The view follows the track's own heading a little way ahead, so it turns smoothly through bends and tilts gently on ramps.
+
+**Inside the tunnels:** arched concrete tunnels with rails, lamps every half tile and pools of light on the walls. Underground stations have white tiled walls, a band in the line's colour and platforms with yellow edges. Where a tunnel splits there's a hall with an opening into each branch, and a dead end finishes at a wall with red buffer lamps.
+
+Press **C** again for the map, or **Esc** to stop following.
+
+## Who's that? (click a car, a cyclist or a rider)
+
+In Look mode, click any car, cyclist, delivery van or person waiting at a stop:
+- **Who they are:** a name, where they live and where they're going (work, school, the shops, the park), drawn as an arc on the map, with a marker over them as they go.
+- **Drivers:** how they could go by tram or bus instead, or why they can't yet, and what would win them over ("a stop near home in Solna").
+- **Deliveries:** where the goods come from and go to.
+- **Riders:** where they boarded, where they're heading, and how long they've waited.
+
+## Station looks
+
+Upgrades show on the map, in the style of the district: copper and brick in Gamla stan, steel and glass downtown, timber in the new districts, red wood in the villa suburbs.
+- **Station:** gets full-length canopies, benches, clocks and ticket machines.
+- **Hub:** gets a glass train shed over both tracks and a clock tower.
+- **Underground and bend stations:** get a ticket hall or a station house.
+
+**Underground entrances fit their street.** An underground station under a street keeps the street clear: cars, cyclists and crossings carry on over it. Its way in goes beside the street, to suit what's there:
+- **A park or courtyard:** a kiosk on the grass, with a path out to the street.
+- **A town house** (inner city, old town, modern centre): a doorway in the ground floor, with the blue T on a bracket over the pavement.
+- **Anywhere else, or an upgraded station:** a small square with the entrance building (an upgraded station's bigger hall needs the room).
+- **Under a junction:** the entrance goes on one of the corner plots. With nowhere at all beside it, a small entrance stands in the corner of the pavement.
+
+The people waiting for it gather at the entrance.
+
+New buildings grow up out of the ground when you upgrade.
+
+## Controls
+
+Press `?` in the game for the full sheet.
+
+| Action | Controls |
+|---|---|
+| Camera | Drag or middle-drag to move, right-drag to turn and tilt, scroll to zoom toward the cursor. Also `WASD`/arrows, `Q`/`E` to turn, `Z`/`X` to zoom, `Home` to reset, double-click to fly there, click the minimap to jump. |
+| Building | Keys `1`–`9` and `0` pick tools (`8` again switches bus stop and ferry pier, `0` again cycles street types). `Shift`+drag draws straight track. Right-click cancels. `Ctrl+Z`/`Ctrl+Y` undo and redo. `Enter` (or *Finish line*) finishes a line. |
+| Touch screens | One finger moves the map (or draws, with a building tool), two fingers pinch to zoom and turn the map (or pan, while building). Buttons grow bigger for fingers, and *Finish line* and *Done* buttons replace the keyboard. |
+| Game | `Space` pauses, `,`/`.` change speed, `Tab` switches panels, `F` flies to the selected station, `P` shows problems, `T` the traffic view, `K` photo mode, `M` mutes (the speaker button has a volume slider), `Esc` opens the menu (with the way back to the start screen). |
+| Riding along | Click a vehicle to follow it, `C` for the cab view, drag to look around, `Esc` to stop. |
+
+## Vehicles
+
+Press **🛒 Buy vehicle** on a line. The shop has 46 vehicles inspired by real ones (see The fleet), each in its own livery, with a thin roof stripe in the line's colour so you can tell lines apart from above:
+
+| Type | Vehicles | Trade-off |
+|---|---|---|
+| Vintage trams | Lisbon Remodelado, Stockholm A25, Malmö Mustang, Göteborg M4, Melbourne W-class, Brussels PCC 7000 | Cheap to buy and run, small and slow |
+| Modern trams | Stockholm A32, Göteborg M29 to M33, Vienna ULF, Amsterdam 15G, Brussels T4000, Paris Citadis 402 | Longer means more seats, but costs more to buy and run |
+| Metro | Stockholm Cx, C20 and C30, Amsterdam M5, Paris MP 89 | Big and fast. In a career they arrive from 1950; in other modes, Över vattnet (or the mode) unlocks them |
+| Trains | X60, SJ Rc6, X2, X40 and X55, Pågatåg X61, Öresundståg, Desiro AM08, Sprinter, RER MI 09 | The biggest and fastest, and the priciest to run |
+| Buses | Eleven buses across the three cities | Cheap to start a line with and no track needed, but dearer per seat to run |
+
+The catalog lives in `public/js/fleet.js`: add a vehicle there and it appears in the shop and in 3D.
+
+Open `http://localhost:3458/?sandbox` to play in a separate save slot without touching your city.
+
+## Goals (Grow Stockholm)
+
+| Goal | What to do | Reward |
+|---|---|---|
+| Första linjen | First line with a tram | 3 000 kr |
+| Över vattnet | Link Södermalm with Gamla stan or Norrmalm | 8 000 kr |
+| Under jord | An underground station on a running line | 8 000 kr |
+| Rusningstrafik | Deliver 500 passengers | 10 000 kr |
+| Söndagsutflykt | Reach Djurgården | 8 000 kr |
+| Kista express | Run a train to Kista | 15 000 kr |
+| Bron till Lidingö | Reach Lidingö | 15 000 kr |
+| Spårvägskung | 3 000 000 kr in the bank | You win |
+
+## Code
+
+- `public/js/map.js`: the toy Stockholm map: districts, street grid, courtyards, station names
+- `public/js/world.js`: all the rules: track, tunnels, stations, lines, vehicles and queueing, passengers, money, the growing city, events, problems, weeks and the council, requests, eras, upkeep and saving. It has no graphics, so it can be tested.
+- `public/js/modes.js`: the ways to play: challenges and their stars, the city of the day, free build
+- `public/js/tutorial.js`: the tutorial steps
+- `test/playtest.ts`: a bot that plays the career for a few weeks and reports on pacing (`bun test/playtest.ts 5`)
+- `public/js/render.js`: the three.js diorama (blocks with windows, double track with real curves, bridges, tunnel portals, articulated trams)
+- `public/js/main.js`: tools, panels, news ticker and the game loop
+- `public/js/audio.js`: synthesized bells and coin sounds, and the music player
+- `public/js/icons.js`: the interface's icon set (inline SVG)
+- `public/music/`: the soundtrack (CC0)
+
+## Look and feel
+
+The interface is dressed like Stockholm's old trams and stations:
+- **Materials:** enamel-navy sign plates, the cream and blue of the Djurgården tram livery, brass for whatever you're holding, verdigris green for good news, and signal red for trouble.
+- **Type:** Lilita One for titles and dials, Nunito for reading, and Barlow Condensed for sign labels.
+- **Layout:** a dashboard across the top, a toolbox hotbar along the bottom, and a timetable board on the right. Station names float over the map as little enamel signs.
+
+```
+bun test
+```

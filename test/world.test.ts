@@ -1,0 +1,1551 @@
+import { describe, expect, test } from "bun:test";
+import { W, H, generateMap, LANDMARKS, ZONE } from "../public/js/map.js";
+import { MODELS, consistLength } from "../public/js/fleet.js";
+import { CHALLENGES, startMode, challengeStatus, dailyPlan, weekScore } from "../public/js/modes.js";
+import { GOALS as GOALS_ARRAY } from "../public/js/world.js";
+const GOALS_LIVE = () => GOALS_ARRAY;
+import { yearOf, monthOf, WEEK, updateResidents, drivesRight, oilCrisis, decideTramVote, carsInto, requestProgress, congestionAt, setStreetRule, planStreetRule, DISTRICT_CENTERS, tripMatrix, updateTraffic, carTrips, trafficLevels, walkClose, ERA_OF, makeRequest, tileJobs, ERAS, vehicleLock, nightService, canPlaceDepot, placeDepot, depotsFor, junctionTiles, MONTHS, monthOf, seasonOf, yearOf, SEASONS, setHeadway, fleetNeeded, matchFleet, MINUTE } from "../public/js/world.js";
+import {
+  newGame, lPath, planTrack, buildTrack, placeStation, canPlaceStation, createLine, buyVehicle, updateLine, bestInsertIndex,
+  bulldoze, step, idx, HAS, TUNNEL, PRICES, serialize, deserialize, stationAt, vehiclePosition, bodyPoints, VEHICLES,
+  timeOf, demandAt, phaseOf, DAY, platformsOf, upgradeStation, stationLevel, STATION_LEVELS, routeTable,
+  priceEffect, setPricing, scheduleHappening, EVENT_TYPES, GAME_HOUR, timeAt,
+  tileRes, isOpenTile, growthStatus, coverage, OPEN_AT, NEIGHBOURS, problemReport,
+  closeWeek, WEEK, BANKRUPT, gradeOf,
+} from "../public/js/world.js";
+import { moreVehicles, TRUST_BROKEN, problemReport as problemsOf } from "../public/js/world.js";
+import { placePier, canPlacePier } from "../public/js/world.js";
+import { setLineHours, lineResting, timeOf as clockOf } from "../public/js/world.js";
+import { setJunction, planJunction, setSign, isStreetJunction, trafficLevels as levelsOf, congestionAt as jamAt, updateTraffic as recountTraffic } from "../public/js/world.js";
+
+const run = (st: any, seconds: number) => { for (let i = 0; i < seconds * 20; i++) step(st, 0.05); };
+
+// Södermalm: row 44 is a long street running east-west (Hornsgatan), row 45 runs through blocks.
+// Column 50 crosses from Gamla stan over the water at Slussen (row 39) onto Södermalm.
+const STREET_Y = 44;
+const SLUSSEN_X = 50;
+
+/** Street track between two tiles and stations at both ends. */
+function starter(st: any, x0: number, x1: number, y = STREET_Y) {
+  expect(buildTrack(st, lPath(x0, y, x1, y)).ok).toBe(true);
+  const a = placeStation(st, x0, y), b = placeStation(st, x1, y);
+  expect(a.ok && b.ok).toBe(true);
+  return [a.station, b.station];
+}
+
+describe("map", () => {
+  test("toy Stockholm has its islands, streets, courtyards and parks", () => {
+    const { grid, zone } = generateMap();
+    expect(grid.length).toBe(W * H);
+    for (const d of "TABKVNOUGQSDLHJ") expect(grid.includes(d)).toBe(true);
+    for (const l of LANDMARKS) {
+      expect(grid[l.y * W + l.x]).not.toBe("~");
+      expect(zone[l.y * W + l.x]).toBe(ZONE.LOT);
+    }
+    expect(grid[idx(SLUSSEN_X, 39)]).toBe("~"); // the water at Slussen
+    expect(grid[idx(SLUSSEN_X, 38)]).toBe("G");
+    expect(grid[idx(SLUSSEN_X, 40)]).toBe("S");
+    for (let x = 24; x <= 66; x++) expect(zone[idx(x, STREET_Y)]).toBe(ZONE.STREET);
+    expect(zone[idx(30, 46)]).toBe(ZONE.YARD);
+    expect(zone.includes(ZONE.PARK)).toBe(true);
+    // Södermalm is a proper big island now
+    expect(grid.filter((g: string) => g === "S").length).toBeGreaterThan(400);
+  });
+});
+
+describe("the city grows", () => {
+  test("you start with Södermalm, Gamla stan and Norrmalm; the rest is closed", () => {
+    const st = newGame();
+    expect(st.open.sort()).toEqual(["G", "N", "S"]);
+    // Kungsholmen is closed: no building there, and nobody to carry yet
+    const k = idx(28, 24);
+    expect(st.grid[k]).toBe("K");
+    const plan = planTrack(st, lPath(26, 24, 30, 24));
+    expect(plan.ok).toBe(false);
+    expect(plan.reason).toMatch(/isn't part of your city yet/);
+    expect(tileRes(st, k)).toBe(0);
+    expect(isOpenTile(st, idx(40, 44))).toBe(true);
+  });
+
+  test("covering enough of a district opens its neighbours, across the water too", () => {
+    const st = newGame();
+    st.money = 1e6;
+    buildTrack(st, lPath(24, STREET_Y, 66, STREET_Y));
+    const stops = [24, 31, 38, 45, 52, 59, 66].map((x) => placeStation(st, x, STREET_Y).station);
+    expect(growthStatus(st).next.some((n: any) => n.d === "H" && n.via === "S")).toBe(true);
+    // stations only count once they're on a line
+    run(st, 2);
+    expect(st.open.includes("H")).toBe(false);
+    createLine(st, stops.map((s: any) => s.id));
+    expect(coverage(st).S).toBeGreaterThan(OPEN_AT);
+    run(st, 2);
+    for (const d of ["H", "J", "D", "Q"]) expect(st.open.includes(d)).toBe(true);
+    expect(st.events.some((e: any) => e.type === "district-open" && e.d === "H" && e.via === "S")).toBe(true);
+    // ...and now you can build in Hammarby
+    expect(planTrack(st, lPath(60, 56, 64, 56)).ok).toBe(true);
+    // Lidingö is far away: it needs Östermalm or Djurgården first
+    expect(st.open.includes("L")).toBe(false);
+    expect(NEIGHBOURS.L).toContain("O");
+  });
+});
+
+describe("problems", () => {
+  test("the report points at empty lines, overflowing stations, forgotten homes and missing links", () => {
+    const st = newGame();
+    const [a, b] = starter(st, 24, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    let rep = problemReport(st);
+    expect(rep.list.some((q: any) => q.kind === "line" && /no vehicles/.test(q.text))).toBe(true);
+    // Södermalm and Norrmalm are both open but nothing links them: a desire line
+    expect(rep.desire.some((d: any) => [d.from, d.to].sort().join("") === "NS")).toBe(true);
+    expect(rep.unserved.length).toBeGreaterThan(50); // most homes have no tram yet
+    // a stuck tram: the station overflows and people give up
+    buyVehicle(st, line.id);
+    run(st, 1); // out of the depot (which would reset its dwell), then stuck at its stop
+    st.vehicles[0].dwell = 1e9;
+    run(st, 150);
+    rep = problemReport(st);
+    const worst = rep.stations.find((q: any) => q.id === a.id || q.id === b.id && q.level === 2);
+    expect(worst).toBeTruthy();
+    expect(rep.list[0].sev).toBeGreaterThanOrEqual(rep.list[rep.list.length - 1].sev);
+    expect(rep.list.some((q: any) => q.kind === "station")).toBe(true);
+  });
+});
+
+describe("weeks and the council", () => {
+  test("Sunday night brings a report with a grade, the best line and the council's grant", () => {
+    const st = newGame();
+    const [a, b] = starter(st, 24, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    for (let k = 0; k < 3; k++) buyVehicle(st, line.id);
+    run(st, WEEK + 1);
+    expect(st.weeks.length).toBe(1);
+    const r = st.weeks[0];
+    expect(r.riders).toBeGreaterThan(200);
+    expect(r.grade).toBe(gradeOf(r.happy));
+    expect(r.best.line).toBe(line.id);
+    expect(r.grant).toBeGreaterThan(0);
+    expect(st.events.some((e: any) => e.type === "week")).toBe(true);
+    expect(r.running).toBeGreaterThan(0);
+  });
+
+  test("two bad weeks and the council closes your worst line", () => {
+    const st = newGame();
+    const [a, b] = starter(st, 24, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    buyVehicle(st, line.id);
+    run(st, 2); // out of the depot...
+    st.vehicles[0].dwell = 1e9; // ...and stuck forever: everybody gives up
+    st.money = 1e6;
+    const r1 = closeWeek(st);
+    run(st, 700);
+    const r2 = closeWeek(st);
+    expect(r2.verdict.some((v: any) => v.kind === "warning")).toBe(true);
+    run(st, 700);
+    const r3 = closeWeek(st);
+    expect(r3.verdict.some((v: any) => v.kind === "closed")).toBe(true);
+    expect(st.lines.length).toBe(0);
+    expect(r1.grant).toBe(0);
+  });
+
+  test("debt costs interest, and deep debt makes the council sell vehicles", () => {
+    const st = newGame();
+    const [a, b] = starter(st, 24, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    st.money = -20000; // no vehicles yet, so no fares to dig us out
+    run(st, DAY + 1);
+    expect(st.interestPaid).toBeGreaterThan(0);
+    expect(st.money).toBeLessThan(-20000);
+    st.money = 1e5;
+    for (let k = 0; k < 4; k++) buyVehicle(st, line.id);
+    st.money = BANKRUPT - 5000;
+    const before = st.vehicles.length;
+    const r = closeWeek(st);
+    expect(st.vehicles.length).toBeLessThan(before);
+    expect(r.verdict.some((v: any) => v.kind === "sold")).toBe(true);
+  });
+});
+
+describe("building", () => {
+  test("streets are cheap, houses cost extra to demolish, water needs a bridge", () => {
+    const st = newGame();
+    const street = planTrack(st, lPath(24, STREET_Y, 30, STREET_Y));
+    expect(street.cost).toBe(7 * PRICES.street);
+    expect(street.demolish).toBe(0);
+    const through = planTrack(st, lPath(29, 45, 31, 45)); // block lots
+    expect(through.demolish).toBeGreaterThan(0);
+    const bridge = planTrack(st, lPath(SLUSSEN_X, 37, SLUSSEN_X, 41));
+    expect(bridge.bridges).toBe(1);
+    const before = st.money;
+    buildTrack(st, lPath(SLUSSEN_X, 37, SLUSSEN_X, 41));
+    expect(st.money).toBe(before - bridge.cost);
+    expect(planTrack(st, lPath(SLUSSEN_X, 37, SLUSSEN_X, 41)).cost).toBe(0);
+  });
+
+  test("tunnels keep the houses above them and can pass under landmarks", () => {
+    const st = newGame();
+    const levels = [33, 34, 35, 37].map((x) => st.level[idx(x, 45)]);
+    const plan = planTrack(st, lPath(32, 45, 39, 45), "tunnel");
+    expect(plan.ok).toBe(true);
+    expect(plan.demolish ?? 0).toBe(0);
+    buildTrack(st, lPath(32, 45, 39, 45), "tunnel");
+    expect([33, 34, 35, 37].map((x) => st.level[idx(x, 45)])).toEqual(levels);
+    expect(st.track[idx(35, 45)] & TUNNEL).toBeTruthy();
+    const lm = LANDMARKS.find((l: any) => l.type === "palace");
+    expect(planTrack(st, lPath(lm.x - 1, lm.y, lm.x + 1, lm.y)).ok).toBe(false);
+    expect(planTrack(st, lPath(lm.x - 1, lm.y, lm.x + 1, lm.y), "tunnel").ok).toBe(true);
+    const s = placeStation(st, 35, 45);
+    expect(s.ok).toBe(true);
+    expect(s.station.under).toBe(true);
+  });
+
+  test("stations go on straight track, curves and bridges, but not junctions", () => {
+    const st = newGame();
+    buildTrack(st, lPath(24, STREET_Y, 30, STREET_Y));
+    buildTrack(st, lPath(30, STREET_Y, 30, 48));
+    expect(canPlaceStation(st, 27, STREET_Y).ok).toBe(true);
+    const curve = canPlaceStation(st, 30, STREET_Y);
+    expect(curve.ok).toBe(true);
+    expect(curve.dir).toBe("c");
+    buildTrack(st, lPath(30, STREET_Y, 32, STREET_Y)); // now a T junction
+    expect(canPlaceStation(st, 30, STREET_Y).reason).toMatch(/junction/);
+    expect(canPlaceStation(st, 40, 47).ok).toBe(false); // no track
+    buildTrack(st, lPath(SLUSSEN_X, 37, SLUSSEN_X, 41));
+    const bridge = placeStation(st, SLUSSEN_X, 39); // on the bridge between Gamla stan and Södermalm
+    expect(bridge.ok).toBe(true);
+    expect(["G", "S"]).toContain(bridge.station.d);
+  });
+
+  test("tunnel mouths: straight from a bridge into the rock, or down a straight land ramp", () => {
+    // a bridge running straight into a tunnel, like the metro at Slussen
+    const st0 = newGame();
+    buildTrack(st0, lPath(SLUSSEN_X, 37, SLUSSEN_X, 39)); // Gamla stan out onto the water
+    const intoRock = buildTrack(st0, lPath(SLUSSEN_X, 39, SLUSSEN_X, 43), "tunnel");
+    expect(intoRock.ok).toBe(true);
+    expect(st0.track[idx(SLUSSEN_X, 40)] & TUNNEL).toBeTruthy();
+    // on land, the tile before the mouth is a straight ramp
+    const st = newGame();
+    buildTrack(st, lPath(SLUSSEN_X, 37, SLUSSEN_X, 41));
+    expect(buildTrack(st, lPath(SLUSSEN_X, 41, SLUSSEN_X, 46), "tunnel").ok).toBe(true);
+    expect(st.track[idx(SLUSSEN_X, 42)] & TUNNEL).toBeTruthy();
+    // ...and stations can't sit on that ramp
+    expect(canPlaceStation(st, SLUSSEN_X, 41).ok).toBe(false);
+    // a bend right at the mouth is refused
+    const st2 = newGame();
+    buildTrack(st2, lPath(24, STREET_Y, 30, STREET_Y));
+    const bend = buildTrack(st2, lPath(30, STREET_Y, 30, 47), "tunnel");
+    expect(bend.ok).toBe(false);
+    expect(bend.reason).toMatch(/straight/);
+  });
+
+  test("bulldozing track breaks the line until it is rebuilt", () => {
+    const st = newGame();
+    const [a, b] = starter(st, 24, 32);
+    const line = createLine(st, [a.id, b.id]).line;
+    expect(bulldoze(st, 28, STREET_Y).ok).toBe(true);
+    expect(line.broken).toBe(true);
+    buildTrack(st, lPath(27, STREET_Y, 29, STREET_Y));
+    expect(line.broken).toBe(false);
+  });
+});
+
+describe("lines", () => {
+  test("lines need connected track", () => {
+    const st = newGame();
+    const [a, b] = starter(st, 24, 30);
+    buildTrack(st, lPath(40, STREET_Y, 44, STREET_Y));
+    const c = placeStation(st, 44, STREET_Y).station;
+    expect(createLine(st, [a.id, b.id]).ok).toBe(true);
+    const bad = createLine(st, [b.id, c.id]);
+    expect(bad.ok).toBe(false);
+    expect(bad.reason).toMatch(/No track connects/);
+  });
+
+  test("a line can be extended, shortened and looped without rebuilding it", () => {
+    const st = newGame();
+    buildTrack(st, lPath(24, STREET_Y, 46, STREET_Y));
+    const [a, b, c] = [24, 34, 46].map((x) => placeStation(st, x, STREET_Y).station);
+    const line = createLine(st, [a.id, c.id]).line;
+    buyVehicle(st, line.id);
+    run(st, 5);
+    // the middle station slots in between
+    const at = bestInsertIndex(st, line, b.id);
+    expect(at).toBe(1);
+    const ids = [...line.stations];
+    ids.splice(at, 0, b.id);
+    expect(updateLine(st, line.id, ids, false).ok).toBe(true);
+    expect(line.stations).toEqual([a.id, b.id, c.id]);
+    expect(line.stops.length).toBe(3);
+    // drop the far end
+    expect(updateLine(st, line.id, [a.id, b.id], false).ok).toBe(true);
+    expect(st.vehicles[0].pos).toBeLessThanOrEqual(line.length);
+    run(st, 20);
+    // a disconnected station is refused and the line stays as it was
+    buildTrack(st, lPath(40, 48, 43, 48));
+    const lonely = placeStation(st, 43, 48).station;
+    expect(updateLine(st, line.id, [a.id, b.id, lonely.id], false).ok).toBe(false);
+    expect(line.stations).toEqual([a.id, b.id]);
+  });
+});
+
+describe("running trams", () => {
+  test("passengers ride, pay, and the first goal pays out", () => {
+    const st = newGame();
+    const [a, b] = starter(st, 24, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    expect(buyVehicle(st, line.id, "tram").ok).toBe(true);
+    expect(buyVehicle(st, line.id, "train").ok).toBe(false); // locked
+    const afterBuild = st.money;
+    run(st, 240);
+    expect(st.delivered).toBeGreaterThan(40);
+    expect(st.goals.find((g: any) => g.id === "first").done).toBe(true);
+    expect(st.money).toBeGreaterThan(afterBuild);
+  });
+
+  test("crossing to Gamla stan unlocks trains; an underground stop completes Under jord", () => {
+    const st = newGame();
+    buildTrack(st, lPath(SLUSSEN_X, 33, SLUSSEN_X, STREET_Y));
+    buildTrack(st, lPath(SLUSSEN_X, STREET_Y, 57, STREET_Y));
+    buildTrack(st, lPath(57, STREET_Y, 61, STREET_Y), "tunnel");
+    const a = placeStation(st, SLUSSEN_X, 33).station;
+    const b = placeStation(st, 55, STREET_Y).station;
+    const c = placeStation(st, 60, STREET_Y).station;
+    expect(a.d).toBe("G");
+    expect(c.under).toBe(true);
+    const line = createLine(st, [a.id, b.id, c.id]).line;
+    buyVehicle(st, line.id, "tram");
+    run(st, 3);
+    expect(st.unlocked.train).toBe(true);
+    expect(st.goals.find((g: any) => g.id === "underground").done).toBe(true);
+    expect(buyVehicle(st, line.id, "train").ok).toBe(true);
+  });
+
+  test("vehicles going the same way queue instead of overlapping", () => {
+    const st = newGame();
+    const [a, b] = starter(st, 24, 46);
+    const l1 = createLine(st, [a.id, b.id]).line;
+    const l2 = createLine(st, [a.id, b.id]).line;
+    for (let k = 0; k < 3; k++) { buyVehicle(st, l1.id); buyVehicle(st, l2.id); }
+    let worst = Infinity;
+    for (let i = 0; i < 6000; i++) {
+      step(st, 0.05);
+      const vs = st.vehicles.filter((v: any) => !v.depot).map((v: any) => ({ v, p: vehiclePosition(st, v) }));
+      for (let x = 0; x < vs.length; x++) for (let y = x + 1; y < vs.length; y++) {
+        if (vs[x].v.dir !== vs[y].v.dir) continue; // opposite lanes may pass
+        const d = Math.abs(vs[x].p.x - vs[y].p.x) + Math.abs(vs[x].p.y - vs[y].p.y);
+        worst = Math.min(worst, d);
+      }
+    }
+    expect(worst).toBeGreaterThan(1.0); // a tram is 1.3 tiles long; heads stay well apart
+    expect(st.delivered).toBeGreaterThan(50); // and nobody got stuck
+  });
+
+  test("ignored stations lose passengers to grumpiness", () => {
+    const st = newGame();
+    const [a, b] = starter(st, 24, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    buyVehicle(st, line.id);
+    st.vehicles[0].dwell = 1e9;
+    run(st, 200);
+    expect(st.gaveUp).toBeGreaterThan(0);
+  });
+
+  test("body points follow the line", () => {
+    const st = newGame();
+    const [a, b] = starter(st, 24, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    const v = buyVehicle(st, line.id).vehicle;
+    run(st, 10);
+    const pts = bodyPoints(st, v);
+    expect(pts.length).toBeGreaterThan(3);
+    for (const p of pts) expect(p.y).toBeCloseTo(STREET_Y, 5);
+  });
+});
+
+describe("smooth driving", () => {
+  function oneTram(withBend: boolean) {
+    const st = newGame();
+    st.money = 1e6;
+    buildTrack(st, lPath(24, STREET_Y, 40, STREET_Y));
+    if (withBend) buildTrack(st, lPath(40, STREET_Y, 40, 48));
+    const a = placeStation(st, 24, STREET_Y).station;
+    const b = withBend ? placeStation(st, 40, 48).station : placeStation(st, 40, STREET_Y).station;
+    const line = createLine(st, [a.id, b.id]).line;
+    const v = buyVehicle(st, line.id).vehicle;
+    return { st, line, v };
+  }
+
+  test("trams pull away gently, never jump in speed, and stop exactly on the mark", () => {
+    const { st, line, v } = oneTram(false);
+    const spec = VEHICLES.tram;
+    let prev = 0, maxJump = 0, stoppedAtStop = 0;
+    for (let i = 0; i < 1600; i++) {
+      step(st, 0.05);
+      if (v.depot) continue;
+      const s = v.speed ?? 0;
+      maxJump = Math.max(maxJump, Math.abs(s - prev));
+      if (v.dwell > 0 && line.stops.some((p: number) => Math.abs(p - v.pos) < 1e-9)) stoppedAtStop++;
+      prev = s;
+    }
+    expect(maxJump).toBeLessThan(spec.speed * 0.25); // no instant 0 -> full speed
+    expect(stoppedAtStop).toBeGreaterThan(0);
+  });
+
+  test("vehicles slow down for a bend", () => {
+    const { st, line, v } = oneTram(true);
+    const bend = line.turns[0];
+    expect(bend).toBeGreaterThan(0);
+    let inBend = Infinity, onStraight = 0;
+    for (let i = 0; i < 2400; i++) {
+      step(st, 0.05);
+      if (v.depot || v.dwell > 0) continue;
+      const d = Math.abs(v.pos - bend);
+      if (d < 0.2) inBend = Math.min(inBend, v.speed);
+      if (d > 4 && Math.abs(v.pos - line.stops[0]) > 3) onStraight = Math.max(onStraight, v.speed);
+    }
+    expect(onStraight).toBeGreaterThan(VEHICLES.tram.speed * 0.9);
+    expect(inBend).toBeLessThan(1.5);
+  });
+});
+
+describe("stations with several platforms", () => {
+  test("a station on a parallel track next door becomes platform 2, sharing one crowd", () => {
+    const st = newGame();
+    buildTrack(st, lPath(24, STREET_Y, 46, STREET_Y)); // track A
+    buildTrack(st, lPath(24, 45, 46, 45)); // track B, parallel, through the block
+    const a1 = placeStation(st, 30, STREET_Y).station;
+    const a2 = placeStation(st, 30, 45);
+    expect(a2.joined).toBe(true);
+    expect(a2.station.name).toBe(a1.name);
+    expect(a2.station.group).toBe(a1.id);
+    expect(a2.station.platform).toBe(2);
+    expect(platformsOf(st, a1.id).length).toBe(2);
+    // a stop one tile further along the same track stays its own station
+    const next = placeStation(st, 31, STREET_Y);
+    expect(next.joined).toBe(false);
+    expect(next.station.group).toBe(next.station.id);
+  });
+
+  test("two lines through different platforms don't queue behind each other, and passengers use either", () => {
+    const st = newGame();
+    st.money = 1e6;
+    buildTrack(st, lPath(24, STREET_Y, 46, STREET_Y));
+    buildTrack(st, lPath(24, 45, 46, 45));
+    const p1 = placeStation(st, 35, STREET_Y).station; // the busy station, platform 1
+    const p2 = placeStation(st, 35, 45).station; // platform 2
+    const w1 = placeStation(st, 24, STREET_Y).station, e1 = placeStation(st, 46, STREET_Y).station;
+    const w2 = placeStation(st, 24, 45).station, e2 = placeStation(st, 46, 45).station;
+    const l1 = createLine(st, [w1.id, p1.id, e1.id]).line;
+    const l2 = createLine(st, [w2.id, p2.id, e2.id]).line;
+    for (let k = 0; k < 3; k++) { buyVehicle(st, l1.id); buyVehicle(st, l2.id); }
+    run(st, 90);
+    // everyone waits at the head platform; nobody is stranded on platform 2
+    expect(p2.waiting.length).toBe(0);
+    expect(p1.served).toBeGreaterThan(0);
+    // trips into and out of the shared station happen on both lines
+    const carried = (l: any) => st.vehicles.filter((v: any) => v.line === l.id).reduce((a: number, v: any) => a + v.trips, 0);
+    expect(carried(l1)).toBeGreaterThan(3);
+    expect(carried(l2)).toBeGreaterThan(3);
+  });
+
+  test("bulldozing the first platform hands the station to the next one", () => {
+    const st = newGame();
+    buildTrack(st, lPath(24, STREET_Y, 46, STREET_Y));
+    buildTrack(st, lPath(24, 45, 46, 45));
+    const a = placeStation(st, 30, STREET_Y).station;
+    const b = placeStation(st, 30, 45).station;
+    a.waiting.push({ dest: 999, t0: 0, fare: 10, hue: 0 });
+    bulldoze(st, 30, STREET_Y);
+    expect(b.group).toBe(b.id);
+    expect(b.platform).toBe(1);
+    expect(b.waiting.length).toBe(1);
+  });
+});
+
+describe("upgrades and transfers", () => {
+  test("upgrading a station costs money and makes it roomier, quicker and wider-reaching", () => {
+    const st = newGame();
+    buildTrack(st, lPath(24, STREET_Y, 46, STREET_Y));
+    const s = placeStation(st, 35, STREET_Y).station;
+    st.money = 50000;
+    const resStop = s.res;
+    expect(stationLevel(s).name).toBe("Stop");
+    expect(upgradeStation(st, s.id).ok).toBe(true);
+    expect(stationLevel(s).name).toBe("Station");
+    expect(st.money).toBe(50000 - STATION_LEVELS[1].cost);
+    expect(upgradeStation(st, s.id).ok).toBe(true);
+    expect(stationLevel(s).name).toBe("Hub");
+    expect(s.res).toBeGreaterThan(resStop); // a hub pulls from 4 tiles away
+    expect(stationLevel(s).cap).toBeGreaterThan(STATION_LEVELS[0].cap * 3);
+    expect(upgradeStation(st, s.id).ok).toBe(false); // already a hub
+  });
+
+  test("passengers change lines at a shared station to reach places no single line serves", () => {
+    const st = newGame();
+    st.money = 1e6;
+    // line 1 runs along the street; line 2 starts on a parallel platform right beside line 1's stop
+    buildTrack(st, lPath(24, STREET_Y, 33, STREET_Y));
+    buildTrack(st, lPath(33, 45, 40, 45));
+    buildTrack(st, lPath(40, 45, 40, 48));
+    const west = placeStation(st, 24, STREET_Y).station;
+    const xing = placeStation(st, 33, STREET_Y).station;
+    const xing2 = placeStation(st, 33, 45); // platform 2 of the same station
+    expect(xing2.joined).toBe(true);
+    const south = placeStation(st, 40, 48).station;
+    const l1 = createLine(st, [west.id, xing.id]).line;
+    const l2 = createLine(st, [xing2.station.id, south.id]).line;
+    buyVehicle(st, l1.id); buyVehicle(st, l1.id); buyVehicle(st, l2.id); buyVehicle(st, l2.id);
+    // west can reach south with one change at the shared station
+    const table = routeTable(st);
+    expect(table.get(west.id).get(south.id)).toEqual({ hop: xing.id, board: west.id, changes: 1 });
+    run(st, 200);
+    expect(st.transfers).toBeGreaterThan(0);
+    expect(south.served).toBeGreaterThan(0);
+  });
+});
+
+describe("time of day and traffic", () => {
+  test("the clock starts on Monday morning and runs through the week", () => {
+    const st = newGame();
+    let t = timeOf(st);
+    expect([t.day, t.weekday, Math.round(t.hour)]).toEqual([1, 0, 6]);
+    st.t = DAY * 5; // five days later, still 06:00
+    t = timeOf(st);
+    expect(t.weekday).toBe(5);
+    expect(t.weekend).toBe(true);
+  });
+
+  test("weekdays have morning and evening rushes, nights are quiet, weekends are day trips", () => {
+    const rush = demandAt(8, false), evening = demandAt(17.2, false), midday = demandAt(12.5, false), night = demandAt(3, false);
+    expect(rush.total).toBeGreaterThan(midday.total * 2);
+    expect(evening.total).toBeGreaterThan(midday.total * 2);
+    expect(night.total).toBeLessThan(midday.total / 3);
+    expect(rush.hw).toBeGreaterThan(rush.wh * 5); // mornings go to work
+    expect(evening.wh).toBeGreaterThan(evening.hw * 5); // evenings go home
+    const sat = demandAt(14.5, true), satMorning = demandAt(8, true);
+    expect(sat.fun).toBeGreaterThan(sat.hw + sat.wh);
+    expect(satMorning.total).toBeLessThan(rush.total / 4);
+    expect(phaseOf(8, false).rush).toBe(true);
+    expect(phaseOf(3, false).label).toMatch(/Night/);
+  });
+
+  test("a simulated weekday is busiest at rush hour and keeps an hourly ledger", () => {
+    const st = newGame();
+    const [a, b] = starter(st, 24, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    for (let k = 0; k < 4; k++) buyVehicle(st, line.id);
+    st.money = 1e6;
+    run(st, DAY); // Monday 06:00 to Tuesday 06:00
+    const byHour = new Map(st.hourly.map((h: any) => [h.hour, h.riders]));
+    const at = (h: number) => (byHour.get(h) ?? 0) as number;
+    expect(at(8) + at(9)).toBeGreaterThan(at(2) + at(3) + at(4) + 3);
+    // street trams crawl through evening rush traffic, so evenings carry about as many as midday
+    expect(at(17) + at(18)).toBeGreaterThan((at(12) + at(13)) * 0.8);
+    expect(st.hourly.length).toBeGreaterThan(20);
+  });
+});
+
+describe("ticket prices", () => {
+  test("dearer tickets mean fewer riders but more per ride; rush extras only at rush hour", () => {
+    expect(priceEffect({ fare: 1, peak: 0, night: false }, 12, false)).toEqual({ fareMult: 1, demandMult: 1 });
+    const dear = priceEffect({ fare: 1.5, peak: 0, night: false }, 12, false);
+    expect(dear.fareMult).toBe(1.5);
+    expect(dear.demandMult).toBeLessThan(0.65);
+    expect(dear.fareMult * dear.demandMult).toBeLessThan(1); // on an empty network, standard fares earn most
+    const cheap = priceEffect({ fare: 0.6, peak: 0, night: false }, 12, false);
+    expect(cheap.demandMult).toBeGreaterThan(1.3);
+    expect(priceEffect({ fare: 1, peak: 0.4, night: false }, 8, false).fareMult).toBeCloseTo(1.4);
+    expect(priceEffect({ fare: 1, peak: 0.4, night: false }, 13, false).fareMult).toBe(1);
+    expect(priceEffect({ fare: 1, peak: 0, night: true }, 23, false).demandMult).toBeGreaterThan(1.3);
+    const st = newGame();
+    setPricing(st, { fare: 9, peak: -1 });
+    expect(st.pricing).toEqual({ fare: 2, peak: 0, night: false });
+  });
+
+  test("in the simulation, high fares carry fewer people at a higher price each", () => {
+    const play = (fare: number) => {
+      const st = newGame();
+      const [a, b] = starter(st, 24, 46);
+      const line = createLine(st, [a.id, b.id]).line;
+      for (let k = 0; k < 5; k++) buyVehicle(st, line.id);
+      st.money = 1e6;
+      setPricing(st, { fare });
+      run(st, DAY / 2);
+      return { riders: st.delivered, perRide: st.earned / Math.max(1, st.delivered) };
+    };
+    const normal = play(1), dear = play(2);
+    expect(dear.riders).toBeLessThan(normal.riders * 0.75);
+    expect(dear.perRide).toBeGreaterThan(normal.perRide * 1.6);
+  });
+});
+
+describe("city events", () => {
+  test("the paper books events a day or two ahead in districts the network reaches", () => {
+    const st = newGame();
+    starter(st, 24, 46);
+    const e = scheduleHappening(st, "concert");
+    expect(e).toBeTruthy();
+    expect(e.start).toBeGreaterThan(st.t + GAME_HOUR * 12);
+    expect(st.events.some((ev: any) => ev.type === "event-announced")).toBe(true);
+    // without force, only districts with stations are picked
+    for (let k = 0; k < 30; k++) { st.happenings = []; const f = scheduleHappening(st); if (f) expect(!f.district || f.district === "S").toBe(true); }
+    for (const t of EVENT_TYPES) if (t.district) expect(t.venue).toBeTruthy();
+  });
+
+  test("an event sends crowds to its district, counts the fans and pays a bonus", () => {
+    const st = newGame();
+    const [a, b] = starter(st, 24, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    for (let k = 0; k < 6; k++) buyVehicle(st, line.id);
+    st.money = 1e6;
+    run(st, GAME_HOUR * 4); // to 10:00
+    const quiet = st.stations.find((s: any) => s.id === a.id).waiting.length;
+    // a pretend fair at the east end of Södermalm
+    a.d = "X"; // only b's side counts as the event district
+    st.happenings = [{ uid: 99, type: "market", title: "Test fair", emoji: "🎪", district: b.d, start: st.t + 1, end: st.t + GAME_HOUR * 3, mult: 8, target: 20, reward: 5000, served: 0, started: false, done: false, success: null }];
+    run(st, GAME_HOUR * 1.5);
+    const ev = st.happenings[0];
+    expect(ev.started).toBe(true);
+    const fans = st.stations.find((s: any) => s.id === a.id).waiting.filter((p: any) => p.event === 99).length;
+    expect(fans + ev.served).toBeGreaterThan(5);
+    const before = st.money;
+    run(st, GAME_HOUR * 4); // event over plus the trip home
+    expect(ev.done).toBe(true);
+    expect(ev.served).toBeGreaterThanOrEqual(20);
+    expect(ev.success).toBe(true);
+    expect(st.events.some((x: any) => x.type === "event-end")).toBe(true);
+    expect(quiet).toBeGreaterThanOrEqual(0);
+    expect(st.money).toBeGreaterThan(before); // fares + bonus beat running costs
+  });
+
+  test("a snowstorm slows every vehicle down", () => {
+    const st = newGame();
+    const [a, b] = starter(st, 24, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    buyVehicle(st, line.id);
+    st.money = 1e6;
+    run(st, 20);
+    const top = () => { let m = 0; for (let i = 0; i < 400; i++) { step(st, 0.05); m = Math.max(m, st.vehicles[0].speed); } return m; };
+    const clear = top();
+    st.happenings = [{ uid: 7, type: "snow", title: "Snowstorm", emoji: "❄️", district: null, start: st.t, end: st.t + DAY, slow: 0.6, demand: 1.2, target: 0, reward: 0, served: 0, started: false, done: false, success: null, mult: 0 }];
+    const snowy = top();
+    expect(st.weatherSlow).toBe(0.6);
+    expect(snowy).toBeLessThan(clear * 0.75);
+  });
+
+  test("prices and events survive a save", () => {
+    const st = newGame();
+    starter(st, 24, 46);
+    setPricing(st, { fare: 1.3, night: true });
+    scheduleHappening(st, "derby");
+    const back = deserialize(serialize(st));
+    expect(back.pricing.fare).toBe(1.3);
+    expect(back.happenings.length).toBe(1);
+    expect(timeAt(1, 6)).toBe(0);
+  });
+});
+
+describe("vehicle catalog", () => {
+  test("every model has sane stats and a length that matches its sections", () => {
+    expect(MODELS.length).toBeGreaterThanOrEqual(12);
+    const cities = new Set(MODELS.map((m: any) => m.city));
+    for (const c of ["Stockholm", "Amsterdam", "Brussels", "Paris"]) expect(cities.has(c)).toBe(true);
+    for (const m of MODELS) {
+      const v = VEHICLES[m.id];
+      expect(v.len).toBeCloseTo(consistLength(m), 6);
+      expect(v.len).toBeGreaterThan(0.4);
+      expect(v.cap).toBeGreaterThan(0);
+      expect(v.speed).toBeGreaterThan(1);
+      expect(v.cost).toBeGreaterThan(v.run * 100);
+      expect(m.sections.some((s: any) => s.cab)).toBe(true);
+    }
+    // bigger costs more, roughly: metros and trains carry more than any tram
+    const maxTram = Math.max(...MODELS.filter((m: any) => m.kind === "tram").map((m: any) => m.cap));
+    for (const m of MODELS.filter((m: any) => m.kind === "metro" || m.kind === "train")) expect(m.cap).toBeGreaterThan(maxTram);
+  });
+
+  test("vintage trams are open from the start, metros and trains wait for the unlock", () => {
+    const st = newGame();
+    const [a, b] = starter(st, 24, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    expect(buyVehicle(st, line.id, "lis_28").ok).toBe(true);
+    expect(buyVehicle(st, line.id, "par_citadis").ok).toBe(true);
+    expect(buyVehicle(st, line.id, "sthlm_c20").reason).toMatch(/unlock/);
+    st.unlocked.train = true;
+    st.money = 100000;
+    expect(buyVehicle(st, line.id, "sthlm_c20").ok).toBe(true);
+    expect(buyVehicle(st, line.id, "par_mi09").ok).toBe(true);
+    expect(buyVehicle(st, line.id, "nope").ok).toBe(false);
+    run(st, 120);
+    expect(st.delivered).toBeGreaterThan(20);
+  });
+});
+
+describe("saving", () => {
+  test("a game survives a save and load", () => {
+    const st = newGame();
+    const [a, b] = starter(st, 24, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    buyVehicle(st, line.id);
+    run(st, 30);
+    const copy = deserialize(serialize(st));
+    expect(copy.money).toBeCloseTo(st.money, 5);
+    expect(copy.lines[0].path.length).toBe(st.lines[0].path.length);
+    expect(copy.zone[idx(30, STREET_Y)]).toBe(ZONE.STREET);
+    expect(copy.open).toEqual(st.open);
+    expect(stationAt(copy, 24, STREET_Y).name).toBe(a.name);
+    run(copy, 30);
+    expect(copy.t).toBeGreaterThan(st.t);
+  });
+});
+
+describe("ways to play", () => {
+  test("every challenge sets up a playable city", () => {
+    for (const c of CHALLENGES) {
+      const st: any = startMode("challenge", { id: c.id });
+      expect(st.mode).toBe("challenge");
+      expect(st.money).toBe(c.money);
+      const s = challengeStatus(st);
+      expect(s.state).toBe("playing");
+      expect(c.stars.length).toBe(3);
+      run(st, 2);
+    }
+  });
+
+  test("a decent line wins Morning rush; leaving Slussen alone loses it", () => {
+    const rush: any = startMode("challenge", { id: "rush" });
+    buildTrack(rush, lPath(24, STREET_Y, 66, STREET_Y));
+    const ids = [24, 32, 40, 48, 58, 66].map((x) => placeStation(rush, x, STREET_Y).station.id);
+    const l = createLine(rush, ids).line;
+    for (let k = 0; k < 3; k++) buyVehicle(rush, l.id);
+    while (rush.t < DAY) step(rush, 0.05);
+    const r = challengeStatus(rush);
+    expect(r.state).toBe("won");
+    expect(r.stars).toBeGreaterThanOrEqual(1);
+    // no goal rewards or council inside a challenge
+    expect(rush.goals.every((g: any) => !g.done)).toBe(true);
+    const sl: any = startMode("challenge", { id: "slussen" });
+    expect(sl.lines.length).toBe(3);
+    while (sl.t < DAY) step(sl, 0.05);
+    expect(challengeStatus(sl).state).toBe("lost");
+  });
+
+  test("the city of the day is the same for everyone that day, and different tomorrow", () => {
+    const a = dailyPlan("2026-11-29"), b = dailyPlan("2026-11-29"), c = dailyPlan("2026-11-30");
+    expect(a).toEqual(b);
+    expect(JSON.stringify(a)).not.toBe(JSON.stringify(c));
+    const st: any = startMode("week", { key: "2026-11-29" });
+    expect(st.mode).toBe("week");
+    expect(st.open.sort()).toEqual([...a.start].sort());
+    expect(st.money).toBe(a.money);
+    expect(weekScore({ riders: 1000, happy: 0.9, profit: 4000 })).toBe(Math.round(1000 * 0.81 + 100));
+  });
+
+  test("free build opens everything with deep pockets and no council", () => {
+    const st: any = startMode("free");
+    expect(st.open.length).toBe(15);
+    expect(st.money).toBe(5000000);
+    const [a, b] = starter(st, 24, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    buyVehicle(st, line.id);
+    st.vehicles[0].dwell = 1e9;
+    run(st, 300);
+    closeWeek(st);
+    run(st, 300);
+    const r = closeWeek(st);
+    expect(r.verdict.length).toBe(0);
+    expect(st.lines.length).toBe(1);
+  });
+});
+
+describe("council requests", () => {
+  test("the council asks for links and new places; keeping promises pays and builds trust", () => {
+    const st: any = startMode("career", { seed: 7 });
+    const [a, b] = starter(st, 24, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    expect(buyVehicle(st, line.id, "sthlm_classic").ok).toBe(true);
+    run(st, DAY * 1.6);
+    expect(st.requests.length).toBeGreaterThan(0);
+    // a new place: serve it with a station on the running line
+    const place = makeRequest(st, "place");
+    expect(place.kind).toBe("place");
+    expect(st.places.some((q: any) => q.i === place.place)).toBe(true);
+    expect(tileJobs(st, place.place)).toBeGreaterThan(20);
+    expect(planTrack(st, [[place.x, place.y]]).ok).toBe(false); // can't demolish the new hospital
+    const trust = st.trust;
+    const money = st.money;
+    // pretend a station of the line stands right next to it
+    a.x = place.x + 1; a.y = place.y;
+    run(st, 1.1);
+    expect(place.state).toBe("done");
+    expect(st.trust).toBeGreaterThan(trust);
+    expect(st.money).toBeGreaterThan(money);
+    // a link request that runs out of time costs trust
+    const link = makeRequest(st, "link");
+    expect(link.kind).toBe("link");
+    const t2 = st.trust;
+    st.t = link.deadline + 0.5;
+    run(st, 1.1);
+    expect(link.state).toBe("failed");
+    expect(st.trust).toBeLessThan(t2);
+  });
+});
+
+describe("eras", () => {
+  test("Grow Stockholm starts in 1904 with old trams; growing the city brings the T-bana", () => {
+    const st: any = startMode("career", { seed: 7 });
+    expect(st.era).toBe(1);
+    expect(vehicleLock(st, "sthlm_classic")).toBeNull();
+    expect(vehicleLock(st, "sthlm_cx")).toMatch(/1950/);
+    expect(vehicleLock(st, "tram")).toMatch(/2002/);
+    const [a, b] = starter(st, 24, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    expect(buyVehicle(st, line.id, "sthlm_cx").ok).toBe(false);
+    buyVehicle(st, line.id, "sthlm_classic");
+    // reach the T-bana era: enough districts open and enough riders carried
+    for (const d of ["Q", "D"]) st.open.push(d);
+    st.delivered = ERAS[1].need.riders;
+    run(st, 1.1);
+    expect(st.era).toBe(2);
+    expect(st.events.some((e: any) => e.type === "era" && e.era.year === 1950)).toBe(true);
+    expect(buyVehicle(st, line.id, "sthlm_cx").ok).toBe(true);
+    // other modes aren't held back by eras
+    const free: any = startMode("free");
+    expect(vehicleLock(free, "tram")).toBeNull();
+  });
+});
+
+describe("upkeep", () => {
+  test("vehicles wear out, worn ones break down and block, and the night crew fixes them", () => {
+    const st = newGame();
+    st.money = 1e6;
+    const [a, b] = starter(st, 24, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    buyVehicle(st, line.id); buyVehicle(st, line.id);
+    run(st, 60);
+    const v = st.vehicles[0];
+    expect(v.cond).toBeLessThan(1);
+    expect(v.cond).toBeGreaterThan(0.85);
+    // a very worn line with no night service: breakdowns happen, and a broken vehicle stands still
+    line.service = false;
+    for (const q of st.vehicles) q.cond = 0.05;
+    let broke = false;
+    for (let i = 0; i < 20 * 400 && !broke; i++) { step(st, 0.05); broke = st.vehicles.some((q: any) => q.broken > 0); }
+    expect(broke).toBe(true);
+    const bad = st.vehicles.find((q: any) => q.broken > 0);
+    const pos = bad.pos;
+    run(st, 2);
+    expect(bad.pos).toBe(pos);
+    expect(problemReport(st).list.some((q: any) => q.kind === "breakdown")).toBe(true);
+    // with the service off, the night crew leaves them alone; on, it fixes them for a fee
+    expect(nightService(st).n).toBe(0);
+    line.service = true;
+    // no depot yet: nobody can service them
+    const none = nightService(st);
+    expect(none.n).toBe(0);
+    expect(none.missed).toBe(2);
+    expect(problemReport(st).list.some((q: any) => q.kind === "depot")).toBe(true);
+    // a depot on a siding off the line
+    expect(canPlaceDepot(st, 30, STREET_Y).ok).toBe(true); // straight running track is fine too
+    expect(canPlaceDepot(st, 40, 47).ok).toBe(false); // no track
+    buildTrack(st, lPath(24, STREET_Y, 22, STREET_Y));
+    expect(placeDepot(st, 22, STREET_Y).ok).toBe(true);
+    expect(depotsFor(st, line).length).toBe(1);
+    const money = st.money;
+    const r = nightService(st);
+    expect(r.n).toBe(2);
+    expect(st.money).toBe(money - r.cost);
+    expect(st.vehicles.every((q: any) => q.cond === 1 && !q.broken)).toBe(true);
+  });
+});
+
+describe("timetables", () => {
+  test("a timetable spaces departures evenly, and fleet sizing buys what it needs", () => {
+    const st = newGame();
+    st.money = 1e6;
+    const [a, b] = starter(st, 24, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    const r = setHeadway(st, line.id, 15);
+    expect(r.needed).toBe(fleetNeeded(st, line));
+    expect(r.needed).toBeGreaterThan(0);
+    const m = matchFleet(st, line.id);
+    expect(m.bought).toBe(r.needed);
+    expect(st.vehicles.filter((v: any) => v.line === line.id).length).toBe(r.needed);
+    // record when vehicles leave the western end
+    const leaves: number[] = [];
+    let atEnd = new Set<number>();
+    for (let i = 0; i < 20 * 200; i++) {
+      step(st, 0.05);
+      for (const v of st.vehicles) {
+        const there = !v.depot && Math.abs(v.pos - line.stops[0]) < 1e-6;
+        if (atEnd.has(v.id) && !there) leaves.push(st.t);
+        if (there) atEnd.add(v.id); else atEnd.delete(v.id);
+      }
+    }
+    expect(leaves.length).toBeGreaterThan(3);
+    const gaps = leaves.slice(1).map((t, k) => t - leaves[k]);
+    for (const g of gaps) expect(g).toBeGreaterThan(15 * MINUTE * 0.9);
+    // too many vehicles? match the fleet down
+    for (let k = 0; k < 3; k++) buyVehicle(st, line.id);
+    expect(matchFleet(st, line.id).sold).toBe(3);
+  });
+});
+
+describe("junctions", () => {
+  test("the yellow box keeps traffic flowing, and a priority line waits less", () => {
+    const waits = (prio: boolean) => {
+      const st = newGame();
+      st.money = 1e6;
+      // line A runs along the street; line B comes up from the south and joins it at x=36
+      buildTrack(st, lPath(24, STREET_Y, 48, STREET_Y));
+      buildTrack(st, lPath(36, STREET_Y, 36, 48));
+      const w = placeStation(st, 24, STREET_Y).station, e = placeStation(st, 48, STREET_Y).station;
+      const south = placeStation(st, 36, 48).station;
+      const a = createLine(st, [w.id, e.id]).line, b = createLine(st, [south.id, w.id]).line;
+      for (let k = 0; k < 4; k++) { buyVehicle(st, a.id); buyVehicle(st, b.id); }
+      a.priority = prio;
+      const wait: Record<number, number> = {};
+      for (let i = 0; i < 20 * 240; i++) {
+        step(st, 0.05);
+        for (const v of st.vehicles) if (v.waitJ != null) wait[v.line] = (wait[v.line] ?? 0) + 0.05;
+      }
+      return { a: wait[a.id] ?? 0, b: wait[b.id] ?? 0, delivered: st.delivered, junctions: junctionTiles(st).length };
+    };
+    const plain = waits(false), prio = waits(true);
+    expect(plain.junctions).toBe(1);
+    expect(plain.delivered).toBeGreaterThan(200); // nobody got stuck
+    expect(prio.delivered).toBeGreaterThan(200);
+    expect(prio.a).toBeLessThan(plain.a + 0.01);
+    expect(prio.b).toBeGreaterThan(prio.a);
+  });
+});
+
+describe("seasons", () => {
+  test("each week is a month; winter brings snowstorms, June brings midsummer", () => {
+    const st: any = startMode("career", { seed: 3 });
+    expect(MONTHS[monthOf(st)]).toBe("May");
+    expect(seasonOf(st)).toBe("spring");
+    expect(yearOf(st)).toBe(1904);
+    st.t = WEEK * 7 + 1; // December
+    expect(MONTHS[monthOf(st)]).toBe("December");
+    expect(seasonOf(st)).toBe("winter");
+    expect(yearOf(st)).toBe(1904);
+    st.t = WEEK * 8 + 1;
+    expect(yearOf(st)).toBe(1905);
+    expect(SEASONS.winter.demand).toBeGreaterThan(SEASONS.summer.demand);
+    // only seasonal events in season
+    starter(st, 24, 46);
+    for (const month of [6, 11]) {
+      st.startMonth = month; st.t = 1;
+      const seen = new Set<string>();
+      for (let k = 0; k < 60; k++) { st.happenings = []; const e = scheduleHappening(st); if (e) seen.add(e.type); }
+      if (month === 6) { expect(seen.has("snow")).toBe(false); expect(seen.has("market")).toBe(false); }
+      if (month === 11) expect(seen.has("midsummer")).toBe(false);
+    }
+    expect(dailyPlan("2026-07-15").snow).toBe(false);
+    expect(startMode("challenge", { id: "midsummer" }).startMonth).toBe(5);
+  });
+});
+
+describe("tutorial", () => {
+  test("every step can be completed, in order, by doing what it says", async () => {
+    const { TUTORIAL } = await import("../public/js/tutorial.js");
+    const G = await import("../public/js/world.js");
+    const st: any = startMode("career", { seed: 7 });
+    const ctx = () => ({ st, G, tool: "look", tab: "goals", problems: false });
+    const doneAt = (k: number, extra = {}) => TUTORIAL[k].done?.({ ...ctx(), ...extra }) ?? false;
+    expect(TUTORIAL[0].next).toBe(true);
+    expect(doneAt(1)).toBe(false);
+    const street = TUTORIAL[1].guide(st);
+    expect(street.length).toBeGreaterThan(10);
+    expect(buildTrack(st, street).ok).toBe(true); // draw along the glowing street
+    expect(doneAt(1)).toBe(true);
+    const [x0, y0] = street[0], [x1, y1] = street[street.length - 1];
+    expect(placeStation(st, x0, y0).ok).toBe(true);
+    expect(placeStation(st, x1, y1).ok).toBe(true);
+    expect(doneAt(2)).toBe(true);
+    // (a Stockholm career starts with the old Strömmen ferry: the tutorial is about your own trams)
+    expect(st.lines.some((l: any) => l.ferry)).toBe(true);
+    const [a, b] = st.stations.filter((q: any) => !q.ferry);
+    const mine = createLine(st, [a.id, b.id]).line;
+    expect(doneAt(3)).toBe(true);
+    expect(buyVehicle(st, mine.id, "sthlm_classic").ok).toBe(true);
+    expect(doneAt(4)).toBe(true);
+    run(st, 90);
+    expect(doneAt(5)).toBe(true);
+    expect(doneAt(6, { problems: true })).toBe(true);
+    buyVehicle(st, mine.id, "sthlm_classic");
+    expect(doneAt(7)).toBe(true);
+    const siding = TUTORIAL[8].guide(st);
+    expect(siding.length).toBe(2);
+    const end = mine.path[0];
+    expect(buildTrack(st, [end, ...siding]).ok).toBe(true);
+    expect(placeDepot(st, siding[1][0], siding[1][1]).ok).toBe(true);
+    expect(doneAt(8)).toBe(true);
+    expect(TUTORIAL[TUTORIAL.length - 1].last).toBe(true);
+  });
+});
+
+describe("cities", () => {
+  test("Göteborg and Malmö are real maps you can start a career in", async () => {
+    const { CITY_LIST, setCity, generateMap, LANDMARKS: LM, START_DISTRICTS: SD, W: MW } = await import("../public/js/map.js");
+    const { TUTORIAL } = await import("../public/js/tutorial.js");
+    expect(CITY_LIST.map((c: any) => c.id)).toEqual(["stockholm", "goteborg", "malmo"]);
+    for (const c of CITY_LIST) {
+      const st: any = startMode("career", { city: c.id, seed: 5 });
+      expect(st.city).toBe(c.id);
+      const { grid } = generateMap();
+      for (const d of Object.keys(c.districts)) expect(grid.includes(d)).toBe(true);
+      for (const l of c.landmarks) expect(grid[l.y * MW + l.x]).not.toBe("~");
+      // the start districts touch each other, and each has neighbours to grow into
+      for (const d of c.start) expect(NEIGHBOURS[d].some((q: string) => c.start.includes(q))).toBe(true);
+      expect(GOALS_LIVE().length).toBe(8);
+      expect(EVENT_TYPES.every((e: any) => !e.district || c.districts[e.district])).toBe(true);
+      // the tutorial's first street works here, and a line on it carries people
+      const street = TUTORIAL[1].guide(st);
+      expect(street.length).toBeGreaterThan(10);
+      expect(buildTrack(st, street).ok).toBe(true);
+      const a = placeStation(st, ...street[0]), b = placeStation(st, ...street[street.length - 1]);
+      expect(a.ok && b.ok).toBe(true);
+      const line = createLine(st, [a.station.id, b.station.id]).line;
+      for (let k = 0; k < 3; k++) buyVehicle(st, line.id, "sthlm_classic");
+      run(st, 60);
+      expect(st.delivered).toBeGreaterThan(10);
+      // saves remember the city
+      expect(deserialize(serialize(st)).city).toBe(c.id);
+    }
+    setCity("stockholm");
+  });
+});
+
+describe("connecting cities", () => {
+  test("Centralen + an intercity rail link bring travellers; the airport brings flights", async () => {
+    const W2 = await import("../public/js/world.js");
+    const st: any = startMode("career", { city: "stockholm", seed: 3 });
+    st.money = 2e6;
+    const [a, b] = starter(st, 24, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    for (let k = 0; k < 4; k++) buyVehicle(st, line.id, "sthlm_classic");
+    expect(W2.canOpenLink(st, "goteborg", "rail").reason).toMatch(/Centralen/);
+    expect(W2.setCentral(st, b.id).ok).toBe(true);
+    const r = W2.openLink(st, "goteborg", "rail");
+    expect(r.ok).toBe(true);
+    expect(W2.linkCost(st, "goteborg", "rail")).toBeGreaterThan(W2.linkCost(st, "malmo", "rail") - 100000);
+    const earned0 = st.intercityEarned ?? 0;
+    run(st, 120);
+    expect(r.link.carried).toBeGreaterThan(5);
+    expect(st.intercityEarned).toBeGreaterThan(earned0);
+    expect(W2.setServices(st, r.link.id, 1).ok).toBe(true);
+    expect(r.link.services).toBe(2);
+    // flights need the T-bana era and the airport's district
+    expect(W2.canBuildAirport(st).ok).toBe(false);
+    st.era = 2;
+    st.open.push("K", "B", "A");
+    const ap = W2.buildAirport(st);
+    expect(ap.ok).toBe(true);
+    expect(ap.station.airport).toBe(true);
+    expect(W2.openLink(st, "malmo", "air").ok).toBe(true);
+    expect(W2.openLink(st, "malmo", "air").ok).toBe(false); // only once
+    expect(deserialize(serialize(st)).links.length).toBe(2);
+  });
+});
+
+describe("buses", () => {
+  test("bus stops on streets, bus lines follow the roads with no track, and only buses run them", async () => {
+    const W3 = await import("../public/js/world.js");
+    const st: any = newGame();
+    st.money = 1e6;
+    expect(W3.canPlaceBusStop(st, 30, 45).ok).toBe(false); // a block, not a street
+    const a = W3.placeBusStop(st, 24, STREET_Y), b = W3.placeBusStop(st, 44, STREET_Y);
+    expect(a.ok && b.ok).toBe(true);
+    expect(a.station.bus).toBe(true);
+    const r = createLine(st, [a.station.id, b.station.id]);
+    expect(r.ok).toBe(true);
+    expect(r.line.bus).toBe(true);
+    expect(st.track.some((t: number) => t & HAS)).toBe(false); // no track was needed
+    expect(buyVehicle(st, r.line.id, "tram").ok).toBe(false);
+    expect(buyVehicle(st, r.line.id, "bus_volvo").ok).toBe(true);
+    buyVehicle(st, r.line.id, "bus_volvo");
+    run(st, 90);
+    expect(st.delivered).toBeGreaterThan(10);
+    // tram stations and bus stops don't mix on one line
+    buildTrack(st, lPath(24, 48, 30, 48));
+    const t1 = placeStation(st, 24, 48).station;
+    expect(createLine(st, [a.station.id, t1.id]).ok).toBe(false);
+    // buses get serviced without a depot
+    for (const v of st.vehicles) v.cond = 0.3;
+    expect(W3.nightService(st).n).toBe(2);
+  });
+});
+
+describe("roads", () => {
+  test("a road with a bridge lets a bus cross from Gamla stan to Södermalm; bulldozing removes it", async () => {
+    const W4 = await import("../public/js/world.js");
+    const st: any = newGame();
+    st.money = 1e6;
+    const a = W4.placeBusStop(st, 50, 33), b = W4.placeBusStop(st, 50, STREET_Y);
+    expect(a.ok && b.ok).toBe(true);
+    // no way across the water yet
+    expect(createLine(st, [a.station.id, b.station.id]).ok).toBe(false);
+    const plan = W4.planRoad(st, lPath(50, 33, 50, 40));
+    expect(plan.ok).toBe(true);
+    expect(plan.bridges).toBe(1);
+    expect(plan.demolish).toBeGreaterThan(0);
+    expect(W4.buildRoad(st, lPath(50, 33, 50, 40)).ok).toBe(true);
+    expect(st.road[idx(50, 39)]).toBe(1);
+    const l = createLine(st, [a.station.id, b.station.id]);
+    expect(l.ok).toBe(true);
+    buyVehicle(st, l.line.id, "bus_volvo");
+    run(st, 60);
+    expect(st.delivered).toBeGreaterThan(0);
+    // survives a save, and the bulldozer takes the bridge away again
+    expect(deserialize(serialize(st)).road[idx(50, 39)]).toBe(1);
+    expect(bulldoze(st, 50, 39).ok).toBe(true);
+    expect(st.zone[idx(50, 39)]).not.toBe(ZONE.STREET);
+    expect(l.line.broken).toBe(true);
+  });
+});
+
+describe("the fleet", () => {
+  test("every vehicle arrives in some era, and the Swedish stock is there", () => {
+    for (const m of MODELS) expect(ERA_OF[m.id]).toBeGreaterThanOrEqual(1);
+    for (const id of ["sthlm_cx", "sthlm_c20", "sthlm_c30", "sj_rc6", "sj_x2", "sj_x40", "sj_x55", "gbg_m21", "gbg_m29", "gbg_m32", "gbg_m33", "bus_blue", "bus_dd2"]) expect(MODELS.some((m: any) => m.id === id)).toBe(true);
+  });
+  test("sections that override the livery keep the shape keys they need", () => {
+    for (const m of MODELS) for (const sec of m.sections) {
+      const S = { ...m.shape, ...(sec.shape ?? {}) };
+      if (m.kind === "ferry") { expect(typeof S.boat).toBe("string"); expect(S.wd).toBeGreaterThan(0.2); continue; } // boats have a hull, not a nose
+      expect(S.floor + S.height).toBeGreaterThan(0.2);
+      expect(typeof S.nose).toBe("string");
+    }
+  });
+});
+
+describe("walking between stops, and private traffic", () => {
+  test("people walk between two nearby stops to change lines", () => {
+    const st = newGame();
+    st.money = 1e6;
+    // two separate stations two tiles apart, each on its own line
+    buildTrack(st, lPath(24, STREET_Y, 32, STREET_Y));
+    buildTrack(st, lPath(34, STREET_Y, 46, STREET_Y));
+    const west = placeStation(st, 24, STREET_Y).station, a = placeStation(st, 32, STREET_Y).station;
+    const b = placeStation(st, 34, STREET_Y).station, east = placeStation(st, 46, STREET_Y).station;
+    expect(walkClose(st, a.id, b.id)).toBe(true);
+    const l1 = createLine(st, [west.id, a.id]).line, l2 = createLine(st, [b.id, east.id]).line;
+    for (let k = 0; k < 2; k++) { buyVehicle(st, l1.id); buyVehicle(st, l2.id); }
+    const table = routeTable(st);
+    expect(table.get(west.id).get(east.id)).toEqual({ hop: a.id, board: west.id, changes: 1 });
+    run(st, 200);
+    expect(st.transfers).toBeGreaterThan(0);
+    expect(east.served).toBeGreaterThan(0);
+  });
+
+  test("connecting two districts takes cars off the road", () => {
+    const st = newGame();
+    st.money = 1e6;
+    st.era = 3;
+    const before = updateTraffic(st);
+    const pair = (t: any) => t.pairs.find((p: any) => p.a === "S" && p.b === "N") ?? t.pairs.find((p: any) => p.a === "S");
+    const p0 = pair(before);
+    expect(p0.car + p0.stranded).toBeGreaterThan(0);
+    expect(st.tripStats.carFree).toBeLessThan(0.6);
+    expect(carTrips(st, 3).length).toBeGreaterThan(0);
+    // cars fill streets somewhere
+    const lv = trafficLevels(st);
+    let busy = 0;
+    for (let i = 0; i < lv.flow.length; i++) if (lv.flow[i] > 0) busy++;
+    expect(busy).toBeGreaterThan(10);
+    // a line from Södermalm to the destination district cuts its car trips
+    const c = (d: string) => DISTRICT_CENTERS[d];
+    const sx = Math.round(c(p0.a).x), sy = Math.round(c(p0.a).y), tx = Math.round(c(p0.b).x), ty = Math.round(c(p0.b).y);
+    const path = lPath(sx, sy, tx, ty);
+    expect(buildTrack(st, path, "tunnel").ok).toBe(true);
+    const s1 = placeStation(st, sx, sy).station, s2 = placeStation(st, tx, ty).station;
+    const l = createLine(st, [s1.id, s2.id]).line;
+    buyVehicle(st, l.id);
+    const after = updateTraffic(st);
+    const p1 = after.pairs.find((p: any) => p.a === p0.a && p.b === p0.b);
+    expect(p1.changes).toBe(0);
+    expect(p1.car + p1.stranded).toBeLessThan(p0.car + p0.stranded);
+    expect(st.tripStats.carFree).toBeGreaterThan(before === after ? 0 : 0);
+  });
+});
+
+describe("bus lanes and car-free streets", () => {
+  test("a car-free street empties of cars; a bus lane lets your vehicles ignore the traffic", () => {
+    const st = newGame();
+    st.money = 1e6;
+    st.rushNow = 1.6;
+    let t = updateTraffic(st);
+    let busy = -1;
+    for (let i = 0; i < t.flow.length; i++) if (t.flow[i] > 0 && (busy < 0 || t.flow[i] > t.flow[busy])) busy = i;
+    expect(busy).toBeGreaterThanOrEqual(0);
+    const x = busy % 96, y = Math.floor(busy / 96);
+    expect(congestionAt(st, busy)).toBeLessThan(1);
+    // a lane: no slowdown for buses and street trams
+    expect(planStreetRule(st, [[x, y]], "lane").cost).toBe(150);
+    expect(setStreetRule(st, [[x, y]], "lane").ok).toBe(true);
+    expect(congestionAt(st, busy)).toBe(1);
+    // car-free: the cars find another way (or none)
+    expect(setStreetRule(st, [[x, y]], "carfree").ok).toBe(true);
+    t = updateTraffic(st);
+    expect(t.flow[busy]).toBe(0);
+    // and back to normal
+    expect(setStreetRule(st, [[x, y]], "normal").ok).toBe(true);
+    expect(planStreetRule(st, [[x, y]], "normal").ok).toBe(false);
+    // only streets can be painted
+    expect(planStreetRule(st, [[0, 0]], "lane").ok).toBe(false);
+  });
+});
+
+describe("traffic requests from the council", () => {
+  test("the council asks to cut cars into a district, and for a car-free street", () => {
+    const st: any = startMode("career", { seed: 5 });
+    st.era = 3;
+    st.money = 1e7;
+    updateTraffic(st);
+    const q: any = makeRequest(st, "traffic");
+    expect(q.kind).toBe("traffic");
+    expect(q.target).toBeLessThan(q.base);
+    expect(requestProgress(st, q).now).toBe(q.base);
+    expect(Math.round(carsInto(st, q.d))).toBe(q.base);
+    const c: any = makeRequest(st, "carfree");
+    expect(c.kind).toBe("carfree");
+    expect(requestProgress(st, c).now).toBe(0);
+    // paint three street tiles in that district car-free: promise kept
+    const tiles: number[][] = [];
+    for (let i = 0; i < 96 * 60 && tiles.length < 3; i++) if (st.zone[i] === ZONE.STREET && st.grid[i] === c.d) tiles.push([i % 96, Math.floor(i / 96)]);
+    expect(setStreetRule(st, tiles, "carfree").ok).toBe(true);
+    const money = st.money;
+    run(st, 30);
+    expect(c.state).toBe("done");
+    expect(st.money).toBeGreaterThan(money);
+  });
+});
+
+describe("history in a career", () => {
+  test("left-hand traffic until Dagen H, the tram vote, the oil crisis and the trams' return", () => {
+    const st: any = startMode("career", { seed: 3 });
+    expect(drivesRight(st)).toBe(false); // Sweden kept left until 1967
+    st.era = 3;
+    run(st, 12);
+    expect(st.history.era3At).toBeDefined();
+    st.history.era3At -= DAY;
+    run(st, 12);
+    expect(st.history.dagenH).toBeDefined();
+    expect(drivesRight(st)).toBe(true);
+    st.history.dagenH -= DAY * 2;
+    run(st, 12);
+    expect(st.history.tramVote).toBe("pending");
+    const trust = st.trust;
+    expect(decideTramVote(st, false).ok).toBe(true);
+    expect(st.trust).toBeGreaterThan(trust);
+    expect(vehicleLock(st, "sthlm_classic")).toMatch(/scrapped/);
+    st.history.era3At -= DAY * 6;
+    run(st, 12);
+    expect(oilCrisis(st)).toBe(true);
+    st.era = 4;
+    run(st, 12);
+    expect(st.history.tramsBack).toBeDefined();
+    expect(vehicleLock(st, "tram")).toBeNull();
+  });
+});
+
+describe("cycling", () => {
+  test("bike lanes make cycling more popular, and bikes count as trips without a car", () => {
+    const st = newGame();
+    st.money = 1e6;
+    updateTraffic(st);
+    const before = st.tripStats.bike;
+    expect(before).toBeGreaterThan(0);
+    expect(st.tripStats.carFree).toBeGreaterThanOrEqual(st.tripStats.walk + st.tripStats.bike - 1e-9);
+    const tiles: number[][] = [];
+    for (let i = 0; i < 96 * 60 && tiles.length < 10; i++) if (st.zone[i] === ZONE.STREET && st.grid[i] === "S") tiles.push([i % 96, Math.floor(i / 96)]);
+    expect(setStreetRule(st, tiles, "bike").ok).toBe(true);
+    updateTraffic(st);
+    expect(st.tripStats.bike).toBeGreaterThan(before);
+  });
+});
+
+describe("the people of the city", () => {
+  test("residents drive until a line connects home and work, then the paper hears about it", () => {
+    const st: any = newGame();
+    st.mode = "career";
+    st.era = 4;
+    st.money = 1e7;
+    st.open = undefined; // the whole map, so the test line can go anywhere
+    updateTraffic(st);
+    expect(st.residents.length).toBeGreaterThan(3);
+    const p = st.residents.find((q: any) => (q.mode === "car" || q.mode === "stuck") && Math.abs(q.hx - q.dx) + Math.abs(q.hy - q.dy) > 8);
+    expect(p).toBeDefined();
+    expect(p.why).toMatch(/no stop|connect/);
+    // a tunnel straight from their home to where they're going, with a station at each end
+    const path = lPath(p.hx, p.hy, p.dx, p.dy);
+    expect(buildTrack(st, path, "tunnel").ok).toBe(true);
+    const a = placeStation(st, p.hx, p.hy).station;
+    let b: any = null;
+    for (let k = path.length - 1; k > path.length - 4 && !b; k--) b = placeStation(st, path[k][0], path[k][1]).station ?? null;
+    expect(b).toBeTruthy();
+    const l = createLine(st, [a.id, b.id]).line;
+    expect(buyVehicle(st, l.id, "tram").ok).toBe(true);
+    st.events.length = 0;
+    updateTraffic(st);
+    expect(p.mode).toBe("ride");
+    expect(p.text).toMatch(/line 1/);
+    expect(st.events.some((e: any) => e.type === "resident" && e.resident === p.id)).toBe(true);
+  });
+});
+
+describe("traffic and history challenges", () => {
+  test("Dagen H switches sides mid-challenge; the others start where the calibration says", () => {
+    const d: any = startMode("challenge", { id: "dagenh" });
+    expect(drivesRight(d)).toBe(false);
+    run(d, 15);
+    expect(drivesRight(d)).toBe(true);
+    const g: any = startMode("challenge", { id: "carfreeg" });
+    expect(challengeStatus(g).stars).toBe(0); // no car-free streets yet
+    const o: any = startMode("challenge", { id: "oil" });
+    expect(oilCrisis(o)).toBe(true);
+    const k: any = startMode("challenge", { id: "kistacars" });
+    expect(k.carsBase).toBeGreaterThan(100);
+    expect(challengeStatus(k).stars).toBe(0);
+    const b: any = startMode("challenge", { id: "bikecity" });
+    run(b, 1);
+    expect(challengeStatus(b).value).toBeLessThan(0.07); // paint bike lanes to earn a star
+  });
+});
+
+describe("the finale", () => {
+  test("a week into 2002 the career's finale comes (once)", () => {
+    const st: any = startMode("career", { seed: 4 });
+    st.era = 4;
+    run(st, 12);
+    expect(st.history.finale).toBeUndefined();
+    st.history.eraAt[4] -= DAY * 7.5;
+    run(st, 12);
+    expect(st.history.finale).toBeDefined();
+    const at = st.history.finale;
+    run(st, 12);
+    expect(st.history.finale).toBe(at);
+  });
+});
+
+describe("the calendar", () => {
+  test("the year ticks over after December, also in a later era", () => {
+    const st: any = startMode("career", { seed: 2 });
+    st.era = 3;
+    st.eraAt = WEEK * 5; // the era began a few months in
+    st.t = st.eraAt;
+    const y0 = yearOf(st);
+    let last = y0, rolled = false;
+    for (let k = 1; k <= 14; k++) {
+      st.t = st.eraAt + WEEK * k + 1;
+      const y = yearOf(st);
+      if (monthOf(st) === 0) { expect(y).toBe(last + 1); rolled = true; }
+      expect(y - y0).toBeLessThanOrEqual(2);
+      last = y;
+    }
+    expect(rolled).toBe(true);
+  });
+});
+
+describe("svenska", () => {
+  test("phrases, patterns and the clock translate; unknown text stays as it is", async () => {
+    const I = await import("../public/js/i18n.js");
+    I.setLang("sv");
+    expect(I.tr("Buy vehicle")).toBe("Köp fordon");
+    expect(I.tr("  Lines ")).toBe("  Linjer ");
+    expect(I.tr("12 waiting")).toBe("12 väntar");
+    expect(I.tr("Mon · May 1904")).toBe("mån · maj 1904");
+    expect(I.tr("Something new")).toBe("Something new");
+    expect(I.TUTORIAL_SV.length).toBe(13);
+    I.setLang("en");
+    expect(I.tr("Buy vehicle")).toBe("Buy vehicle");
+  });
+});
+
+describe("a fairer council", () => {
+  test("a packed line says how many vehicles to add, of the kind it already runs", () => {
+    const st: any = newGame();
+    const [a, b] = starter(st, 30, 40);
+    const line = createLine(st, [a.id, b.id]).line;
+    buyVehicle(st, line.id);
+    run(st, 2);
+    const v = st.vehicles.find((q: any) => q.line === line.id);
+    v.depot = false;
+    v.load = Array.from({ length: 60 }, () => ({ to: b.id })); // crammed full
+    const fix = moreVehicles(st, line);
+    expect(fix.n).toBeGreaterThanOrEqual(1);
+    expect(fix.n).toBeLessThanOrEqual(4);
+    expect(fix.type).toBe(v.type);
+    expect(fix.cost).toBeGreaterThan(0);
+    const item = problemsOf(st).list.find((q: any) => q.kind === "line" && q.line === line.id);
+    expect(item?.buy?.n).toBe(fix.n);
+  });
+  test("low trust creeps back up overnight, and a broken promise costs less than a kept one earns", () => {
+    const st: any = newGame();
+    st.mode = "career";
+    st.trust = 0;
+    run(st, DAY);
+    expect(st.trust).toBeGreaterThan(0);
+    expect(st.trust).toBeLessThanOrEqual(40);
+    expect(TRUST_BROKEN).toBeLessThan(10);
+  });
+});
+
+describe("ferries", () => {
+  test("piers on two shores, a boat between them, a route that never touches land", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    // Gamla stan's south shore and Södermalm's north shore, either side of the water at Slussen
+    const spots: any[] = [];
+    for (const [x, y] of [[46, 38], [47, 38], [48, 38], [52, 40], [53, 40], [54, 40], [55, 40], [45, 40], [46, 40]]) {
+      if (canPlacePier(st, x, y).ok) spots.push([x, y]);
+    }
+    const a = spots.find(([x, y]) => st.grid[idx(x, y)] === "G"), b = spots.find(([x, y]) => st.grid[idx(x, y)] === "S");
+    expect(a && b).toBeTruthy();
+    const pa = placePier(st, a[0], a[1]), pb = placePier(st, b[0], b[1]);
+    expect(pa.ok && pb.ok).toBe(true);
+    expect(pa.station.name).toContain("brygga");
+    // a ferry line can't call at a tram station, and the route is water all the way
+    const line = createLine(st, [pa.station.id, pb.station.id]).line;
+    expect(line.ferry).toBe(true);
+    for (const [x, y] of line.path) expect(st.grid[idx(x, y)]).toBe("~");
+    expect(buyVehicle(st, line.id, "tram").ok).toBe(false);
+    expect(buyVehicle(st, line.id, "ferry_steam").ok).toBe(true);
+    const before = st.delivered;
+    run(st, 240);
+    const boat = st.vehicles.find((v: any) => v.line === line.id);
+    expect(boat.depot).toBe(false);
+    expect(st.delivered).toBeGreaterThan(before);
+  });
+});
+
+describe("service hours", () => {
+  test("a day-only line rests overnight at no cost; a night line sleeps by day", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    const [a, b] = starter(st, 30, 40);
+    const line = createLine(st, [a.id, b.id]).line;
+    buyVehicle(st, line.id);
+    run(st, 5);
+    setLineHours(st, line.id, "day");
+    // run to 02:00 (the game starts at 06:00, a day is DAY seconds)
+    const toHour = (h: number) => { while (Math.abs(clockOf(st).hour - h) > 0.05) run(st, 0.5); };
+    toHour(2);
+    expect(lineResting(st, line)).toBe(true);
+    run(st, 20);
+    const v = st.vehicles.find((q: any) => q.line === line.id);
+    expect(v.depot && v.resting).toBe(true);
+    const cost = st.runCost;
+    run(st, 5);
+    expect(st.runCost).toBe(cost); // nothing running, nothing spent
+    toHour(6);
+    run(st, 3);
+    expect(v.resting).toBe(false);
+    expect(v.depot).toBe(false);
+    // a night line is off duty at noon and back out at midnight
+    setLineHours(st, line.id, "night");
+    toHour(12);
+    run(st, 20);
+    expect(v.resting).toBe(true);
+    toHour(23.5);
+    run(st, 3);
+    expect(v.depot).toBe(false);
+  });
+});
+
+describe("physics", () => {
+  test("vehicles pull away smoothly: the push builds up instead of jumping to full", () => {
+    const st: any = newGame();
+    const [a, b] = starter(st, 30, 44);
+    const line = createLine(st, [a.id, b.id]).line;
+    buyVehicle(st, line.id);
+    const v = st.vehicles[0];
+    // wait until it's standing at a stop, about to leave
+    for (let i = 0; i < 2000 && !(v.dwell > 0 && !v.depot); i++) step(st, 0.05);
+    while (v.dwell > 0) step(st, 0.05);
+    const speeds: number[] = [];
+    for (let i = 0; i < 12; i++) { step(st, 0.05); speeds.push(v.speed); }
+    const accel = VEHICLES[v.type].accel ?? 1.3;
+    // first steps gain less than full acceleration would give, then it builds up
+    expect(speeds[1] - speeds[0]).toBeLessThan(accel * 0.05 * 0.6);
+    expect(speeds[8] - speeds[7]).toBeGreaterThan(speeds[1] - speeds[0]);
+  });
+});
+
+describe("traffic control", () => {
+  test("lights and roundabouts go on junctions; trams can't go round a roundabout", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    let j = -1;
+    for (let i = 0; i < 96 * 60 && j < 0; i++) if (isStreetJunction(st, i) && st.open.includes(st.grid[i])) j = i;
+    expect(j).toBeGreaterThanOrEqual(0);
+    const x = j % 96, y = Math.floor(j / 96);
+    expect(setJunction(st, x, y, "lights").ok).toBe(true);
+    expect(st.junctionCtl[j]).toBe("lights");
+    // the same again takes it away, half back
+    const before = st.money;
+    expect(setJunction(st, x, y, "lights").remove).toBe(true);
+    expect(st.junctionCtl[j]).toBeUndefined();
+    expect(st.money).toBeGreaterThan(before);
+    // not a junction: refused
+    expect(planJunction(st, 0, 0, "roundabout").ok).toBe(false);
+    // over track: no roundabout
+    buildTrack(st, lPath(x - 1, y, x + 1, y));
+    expect(planJunction(st, x, y, "roundabout").ok).toBe(false);
+    expect(setJunction(st, x, y, "priority").ok).toBe(true);
+    expect(jamAt(st, j)).toBe(1); // trams and buses always get green
+  });
+  test("a no-through-traffic sign sends cars round; a roundabout carries more", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    recountTraffic(st);
+    // of the ten busiest street tiles, the ones with a way round lose their through traffic
+    const t0 = levelsOf(st);
+    const flow0 = Float32Array.from(t0.flow);
+    const top = [...flow0.keys()].sort((x, y) => flow0[y] - flow0[x]).slice(0, 10);
+    let dropped = 0;
+    for (const busy of top) {
+      setSign(st, [[busy % 96, Math.floor(busy / 96)]], "nothrough");
+      expect(st.streetSign[busy]).toBe(2);
+      recountTraffic(st);
+      if (levelsOf(st).flow[busy] < flow0[busy] * 0.8) dropped++;
+      setSign(st, [[busy % 96, Math.floor(busy / 96)]], "nosign");
+      expect(st.streetSign[busy]).toBe(0);
+    }
+    expect(dropped).toBeGreaterThan(0);
+  });
+});
+
+describe("the Strömmen ferry", () => {
+  test("a Stockholm career starts with an old ferry that runs, but earns no goals", () => {
+    const st: any = startMode("career", { seed: 9 });
+    const ferry = st.lines.find((l: any) => l.ferry);
+    expect(ferry?.heritage).toBe(true);
+    expect(st.vehicles.some((v: any) => v.line === ferry.id && v.type === "ferry_steam")).toBe(true);
+    for (const [x, y] of ferry.path) expect(st.grid[idx(x, y)]).toBe("~");
+    run(st, 60);
+    expect(st.goals.filter((g: any) => g.done).length).toBe(0);
+    expect(st.delivered).toBeGreaterThan(0); // people do ride it
+  });
+});
+
+describe("the city's own traffic lights", () => {
+  test("none in 1904; at busy town junctions in a modern city, and yours take over from them", () => {
+    const old: any = startMode("career", { seed: 3 });
+    recountTraffic(old);
+    expect(Object.keys(old.autoCtl ?? {}).length).toBe(0);
+    const st: any = startMode("free", { seed: 3 });
+    recountTraffic(st);
+    const auto = Object.keys(st.autoCtl ?? {}).map(Number);
+    expect(auto.length).toBeGreaterThan(5);
+    const i = auto[0], x = i % 96, y = Math.floor(i / 96);
+    expect(isStreetJunction(st, i)).toBe(true);
+    expect(planJunction(st, x, y, "lights").ok).toBe(false); // the city's already there
+    expect(setJunction(st, x, y, "priority").ok).toBe(true);
+    expect(st.junctionCtl[i]).toBe("priority");
+    expect(st.autoCtl[i]).toBeUndefined();
+    expect(jamAt(st, i)).toBe(1);
+  });
+});
