@@ -69,6 +69,8 @@ export function createCityscape(ctx) {
     const tree = (dx, dz, s = 1) => out.push({ t: "tree", dx, dz, s });
     const trees = (n, spread = 0.32) => { for (let k = 0; k < n; k++) tree((r(10 + k) - 0.5) * 2 * spread, (r(20 + k) - 0.5) * 2 * spread, 0.8 + r(30 + k) * 0.6); };
     const z = ctx.st.zone[i];
+    // a lawn round a landmark in a park, so the trees don't hide it
+    if ((z === ZONE.PARK || d.kind === "park") && [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => ctx.st.landmark[i + dy * W + dx] >= 0 && Math.abs(((i + dx) % W) - x) <= 1))) return out;
     if (z === ZONE.YARD) { trees(2 + Math.floor(r(1) * 2), 0.28); return out; }
     if (z === ZONE.PARK) { trees(1 + Math.floor(r(1) * 3), 0.36); return out; }
     if (z === ZONE.STREET) {

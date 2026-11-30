@@ -257,7 +257,7 @@ export function createRenderer(canvas) {
   const { buildingIndex, pops, DAYLIGHT, daylightNow, setSeason, buildGrass, setNature, skyU, SKY_TOP, SKY_HZ, hzTmp, updateAir, buildBuildings } = cityscapeKit;
   // landmarks: see landmarks.js
   const landmarksKit = createLandmarks({
-    get plainMat() { return plainMat; }, get world() { return world; }
+    get plainMat() { return plainMat; }, get world() { return world; }, get st() { return st; },
   });
   const { buildLandmarks } = landmarksKit;
   // track geometry (double track): see tracks.js
@@ -476,7 +476,7 @@ export function createRenderer(canvas) {
     buildBuildings();
     buildTrack();
     buildStations();
-    if (landmarksKit.landmarkCity !== CITY.id) buildLandmarks();
+    if (landmarksKit.landmarkKey !== landmarksKit.keyOf()) buildLandmarks();
     if (ambientKit.boatCity !== CITY.id) buildBoats();
     buildClouds();
     computeBounds();
@@ -659,6 +659,7 @@ export function createRenderer(canvas) {
       landmarksKit.wheel.rotation.z = t * 0.22;
       landmarksKit.wheel.children.forEach((c) => { if (c.userData.gondola) c.rotation.z = -landmarksKit.wheel.rotation.z; });
     }
+    landmarksKit.updateSkyline(t); // trains and cars on the skyline's bridges
     for (const g of gulls) {
       const u = g.userData, a = t * u.sp + u.ph;
       g.position.set(u.cx + Math.cos(a) * u.rad, u.h + Math.sin(t * 0.7 + u.ph) * 0.3, u.cz + Math.sin(a) * u.rad);

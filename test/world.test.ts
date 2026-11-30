@@ -1395,6 +1395,39 @@ describe("the people of the city", () => {
   });
 });
 
+describe("landmarks", () => {
+  test("every city has its skyline; older saves get the new landmarks where there's room", () => {
+    for (const c of ["stockholm", "goteborg", "malmo"]) {
+      const st: any = startMode("career", { city: c, seed: 3 });
+      expect(G.CITY.landmarks.length).toBeGreaterThanOrEqual(8);
+      G.CITY.landmarks.forEach((l: any, k: number) => expect(st.landmark[idx(l.x, l.y)]).toBe(k));
+    }
+    const st: any = startMode("career", { city: "stockholm", seed: 3 });
+    // an older save: only the first four landmarks, and track where the Kista tower would go
+    const LM = G.CITY.landmarks;
+    for (let k = 4; k < LM.length; k++) st.landmark[idx(LM[k].x, LM[k].y)] = -1;
+    const kista = LM.find((l: any) => l.type === "kistatower");
+    st.track[idx(kista.x, kista.y)] |= 16;
+    expect(G.fitLandmarks(st)).toBe(LM.length - 5);
+    expect(st.landmark[idx(kista.x, kista.y)]).toBe(-1);
+    expect(G.fitLandmarks(st)).toBe(0);
+  });
+});
+
+describe("Kista on a budget", () => {
+  test("a metro on railway (a tunnel) gets there with stars to spare", () => {
+    const st: any = startMode("challenge", { id: "kista" });
+    expect(buildTrack(st, lPath(44, 33, 39, 4), "tunnel").ok).toBe(true);
+    const a = placeStation(st, 44, 33, G.UNDER), b = placeStation(st, 39, 4, G.UNDER);
+    expect(a.ok && b.ok).toBe(true);
+    const l = createLine(st, [a.station.id, b.station.id]);
+    expect(l.ok).toBe(true);
+    expect(G.lengthenFor(st, l.line.id, "lon_1973").ok).toBe(true);
+    expect(buyVehicle(st, l.line.id, "lon_1973").ok).toBe(true);
+    expect(challengeStatus(st).stars).toBeGreaterThanOrEqual(2);
+  });
+});
+
 describe("traffic and history challenges", () => {
   test("Dagen H switches sides mid-challenge; the others start where the calibration says", () => {
     const d: any = startMode("challenge", { id: "dagenh" });

@@ -308,6 +308,10 @@ const SV = {
   "Railway only": "Bara järnväg",
   "Needs railway: this line runs in the street": "Behöver järnväg: linjen går i gatan",
   "Grand Central": "Centralstation",
+  // ---- skylines
+  "Every city's skyline.": "Varje stads silhuett.",
+  "Stockholm gets Riddarholmen and Katarina churches, the Vasa museum, Kaknäs tower and Kista Science Tower. Göteborg gets Feskekôrka, Masthugget church, the Eriksberg crane, Poseidon, Gothia Towers and Älvsborgsbron. Malmö gets its town hall, the Kockums crane, Ribersborg cold bath house, Hyllie water tower and the Öresund bridge. Göteborg C and Malmö C each look like themselves as the Grand Central.": "Stockholm får Riddarholmskyrkan och Katarina kyrka, Vasamuseet, Kaknästornet och Kista Science Tower. Göteborg får Feskekôrka, Masthuggskyrkan, Eriksbergskranen, Poseidon, Gothia Towers och Älvsborgsbron. Malmö får rådhuset, Kockumskranen, Ribersborgs kallbadhus, Hyllie vattentorn och Öresundsbron. Göteborg C och Malmö C ser ut som sig själva som Centralstation.",
+  "Run a train or the metro from Gamla stan to Kista within three days. They need railway: off the street, in a tunnel or up on a viaduct, crossing streets at level crossings. The less you spend, the more stars.": "Kör tåg eller tunnelbana från Gamla stan till Kista inom tre dagar. De behöver järnväg: utanför gatan, i tunnel eller på viadukt, med plankorsningar över gatorna. Ju mindre du spenderar, desto fler stjärnor.",
 };
 // phrases with numbers or names in them
 const SV_PATTERNS = [

@@ -430,7 +430,7 @@ export function createStations(ctx) {
   // ---------------------------------------------------------------- the Grand Central
   // Modelled on Stockholm Central (1871): a long hall with rows of tall arched windows, a pavilion
   // at each end, a grand entrance with a clock tower in the middle, and copper roofs gone green.
-  // Göteborg and Malmö get their own stone and roofs. The front (+z) faces the city, the tracks behind.
+  // Göteborg C and Malmö C get their own stone, roofs and entrance. The front (+z) faces the city.
   const HALL_STYLE = {
     stockholm: { wall: "#d9b77e", trim: "#f0e2c0", roof: "#6fa58e", base: "#9c8566" },
     goteborg: { wall: "#cdb48c", trim: "#efe6d2", roof: "#55646d", base: "#8d7a62" },
@@ -468,20 +468,52 @@ export function createStations(ctx) {
     p.add(new THREE.BoxGeometry(0.22, 0.24, 0.01), WIN, { y: 0.18, z: 0.402 });
     p.add(new THREE.CylinderGeometry(0.11, 0.11, 0.01, 12, 1, false, 0, Math.PI).rotateX(Math.PI / 2), WIN, { y: 0.3, z: 0.402 });
     p.add(new THREE.BoxGeometry(0.44, 0.08, 0.01), c.trim, { y: 0.5, z: 0.402 }); // the name board
-    p.add(new THREE.BoxGeometry(0.24, 0.3, 0.24), c.wall, { y: 0.9 });
-    p.add(new THREE.CylinderGeometry(0.075, 0.075, 0.012, 18).rotateX(Math.PI / 2), "#f6f2e6", { y: 0.93, z: 0.125 }); // the clock
-    p.add(new THREE.BoxGeometry(0.006, 0.05, 0.004), "#20262b", { y: 0.945, z: 0.133 });
-    p.add(new THREE.BoxGeometry(0.04, 0.006, 0.004), "#20262b", { x: 0.016, y: 0.93, z: 0.133 });
-    p.add(new THREE.ConeGeometry(0.2, 0.3, 4).rotateY(Math.PI / 4), c.roof, { y: 1.2 });
-    p.add(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 4), "#c9a24a", { y: 1.41 }); // the spire
-    // out front: the T-bana sign and a bus shelter
+    const clock = (y, z, r = 0.075) => {
+      p.add(new THREE.CylinderGeometry(r, r, 0.012, 18).rotateX(Math.PI / 2), "#f6f2e6", { y, z });
+      p.add(new THREE.BoxGeometry(0.006, r * 0.66, 0.004), "#20262b", { y: y + r * 0.2, z: z + 0.008 });
+      p.add(new THREE.BoxGeometry(r * 0.53, 0.006, 0.004), "#20262b", { x: r * 0.21, y, z: z + 0.008 });
+    };
+    let clockAt = [0, 0.93, 0.14];
+    if (cityId === "goteborg") {
+      // Göteborg C (1858): no tower, a pediment with the clock over the entrance, flags on the roof
+      p.add(new THREE.CylinderGeometry(0.34, 0.34, 0.8, 3).rotateX(-Math.PI / 2).scale(1, 0.42, 1), c.trim, { y: 0.82 });
+      clock(0.8, 0.41, 0.06);
+      clockAt = [0, 0.8, 0.42];
+      for (const sx of [-1.24, 1.24]) {
+        p.add(new THREE.CylinderGeometry(0.006, 0.006, 0.3, 4), "#d9dcdc", { x: sx, y: 1.0 });
+        p.add(new THREE.BoxGeometry(0.1, 0.06, 0.004), sx < 0 ? "#1f5fae" : "#f2c84a", { x: sx + 0.05, y: 1.1 });
+      }
+    } else if (cityId === "malmo") {
+      // Malmö C (1891): brick with white stone bands, a stepped gable with the clock and a little lantern,
+      // and the new glass hall at the east end
+      for (let k = 0; k < 4; k++) p.add(new THREE.BoxGeometry(0.5 - k * 0.11, 0.1, 0.08), k % 2 ? c.trim : c.wall, { y: 0.79 + k * 0.1, z: 0.36 });
+      clock(0.86, 0.405, 0.065);
+      clockAt = [0, 0.86, 0.42];
+      p.add(new THREE.CylinderGeometry(0.05, 0.05, 0.12, 8), c.trim, { y: 1.22, z: 0.36 });
+      p.add(new THREE.ConeGeometry(0.07, 0.14, 8), c.roof, { y: 1.35, z: 0.36 });
+      for (const y of [0.16, 0.42]) p.add(new THREE.BoxGeometry(2.21, 0.02, 0.712), c.trim, { y });
+      p.add(new THREE.BoxGeometry(0.42, 0.34, 0.2), "#8fb3c4", { x: 0.98, y: 0.17, z: 0.5 });
+      p.add(new THREE.BoxGeometry(0.46, 0.02, 0.24), "#e6e9ea", { x: 0.98, y: 0.35, z: 0.5 });
+    } else {
+      // Stockholm Central: the clock tower with its pyramid roof and spire
+      p.add(new THREE.BoxGeometry(0.24, 0.3, 0.24), c.wall, { y: 0.9 });
+      clock(0.93, 0.125);
+      p.add(new THREE.ConeGeometry(0.2, 0.3, 4).rotateY(Math.PI / 4), c.roof, { y: 1.2 });
+      p.add(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 4), "#c9a24a", { y: 1.41 }); // the spire
+    }
+    // out front: Stockholm's T-bana sign, elsewhere a street clock; and a bus shelter
     p.add(new THREE.CylinderGeometry(0.014, 0.014, 0.5, 6), "#4b5560", { x: 0.62, y: 0.25, z: 0.56 });
-    p.add(new THREE.BoxGeometry(0.12, 0.12, 0.02), "#1d5fae", { x: 0.62, y: 0.52, z: 0.56 });
-    p.add(new THREE.BoxGeometry(0.07, 0.016, 0.022), "#ffffff", { x: 0.62, y: 0.55, z: 0.56 });
-    p.add(new THREE.BoxGeometry(0.016, 0.07, 0.022), "#ffffff", { x: 0.62, y: 0.52, z: 0.56 });
+    if (cityId === "stockholm" || !HALL_STYLE[cityId]) {
+      p.add(new THREE.BoxGeometry(0.12, 0.12, 0.02), "#1d5fae", { x: 0.62, y: 0.52, z: 0.56 });
+      p.add(new THREE.BoxGeometry(0.07, 0.016, 0.022), "#ffffff", { x: 0.62, y: 0.55, z: 0.56 });
+      p.add(new THREE.BoxGeometry(0.016, 0.07, 0.022), "#ffffff", { x: 0.62, y: 0.52, z: 0.56 });
+    } else {
+      p.add(new THREE.CylinderGeometry(0.06, 0.06, 0.03, 14).rotateX(Math.PI / 2), "#2b3238", { x: 0.62, y: 0.54, z: 0.56 });
+      for (const dz of [-0.016, 0.016]) p.add(new THREE.CylinderGeometry(0.05, 0.05, 0.002, 14).rotateX(Math.PI / 2), "#f6f2e6", { x: 0.62, y: 0.54, z: 0.56 + dz });
+    }
     p.add(new THREE.BoxGeometry(0.46, 0.02, 0.16), "#59636b", { x: -0.8, y: 0.26, z: 0.56 });
     for (const dx of [-0.2, 0.2]) p.add(new THREE.CylinderGeometry(0.01, 0.01, 0.26, 5), "#4b5560", { x: -0.8 + dx, y: 0.13, z: 0.6 });
-    const out = { geo: p.merge(), glow: [[0, 0.3, 0.42], [-0.7, 0.26, 0.37], [0.7, 0.26, 0.37], [0, 0.93, 0.14]] };
+    const out = { geo: p.merge(), glow: [[0, 0.3, 0.42], [-0.7, 0.26, 0.37], [0.7, 0.26, 0.37], clockAt] };
     hallCache.set(cityId, out);
     return out;
   }

@@ -145,6 +145,7 @@ function historyCard(id, extra = null) {
 }
 function startGame(state, fresh, quiet = false) {
   G.useCity(state.city ?? "stockholm");
+  G.fitLandmarks(state);
   const tag = document.querySelector(".ticker .tag");
   if (tag) tag.lastChild.textContent = G.CITY.paper ?? `${G.CITY.name}s Kuriren`;
   if (fresh && !quiet) news(`Welcome to ${G.CITY.name}. The trams are ready. Are you?`);

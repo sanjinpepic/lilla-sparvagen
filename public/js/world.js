@@ -3149,6 +3149,25 @@ function checkArrivals(st) {
 // ---------------------------------------------------------------- cities
 /** Switch the rules to another city's map (goals, events, neighbours). */
 export function useCity(id) { return setCity(id); }
+/**
+ * Older saves: put the city's newer landmarks on the map where their tile is still free (no
+ * street, track, station or council project there). Where it isn't, that landmark just isn't built.
+ */
+export function fitLandmarks(st) {
+  if (!st?.landmark) return 0;
+  const have = new Set(Array.from(st.landmark).filter((k) => k >= 0));
+  let added = 0;
+  LANDMARKS.forEach((l, k) => {
+    if (have.has(k) || !inBounds(l.x, l.y)) return;
+    const i = idx(l.x, l.y);
+    if (st.grid[i] === "~" || st.zone[i] !== ZONE.LOT || st.landmark[i] >= 0 || st.road?.[i]) return;
+    if (bitsAt(st, i, SURFACE) & HAS || bitsAt(st, i, ABOVE) & HAS) return;
+    if (st.stations.some((s) => s.x === l.x && s.y === l.y) || st.places?.some((q) => q.i === i)) return;
+    st.landmark[i] = k;
+    added++;
+  });
+  return added;
+}
 export { CITY, CITIES };
 export { CITY_LIST } from "./map.js";
 onCity((c) => {

@@ -70,9 +70,11 @@ Each era also makes the city busier.
 
 | City | You start in | Landmarks |
 |---|---|---|
-| Stockholm | Södermalm, Gamla stan, Norrmalm | City Hall, the palace, Gröna Lund's wheel, the Globe |
-| Göteborg | Nordstaden, Inom Vallgraven, Haga | The Lipstick tower, the East India House, Liseberg's wheel, Scandinavium |
-| Malmö | Gamla staden, Centrum, Davidshall | Turning Torso, Malmöhus castle, S:t Petri, Malmö Arena |
+| Stockholm | Södermalm, Gamla stan, Norrmalm | City Hall with its three crowns, the palace, Riddarholmen church, Katarina church, Gröna Lund's wheel, the Vasa museum's masts, Kaknäs tower, the Globe, Kista Science Tower |
+| Göteborg | Nordstaden, Inom Vallgraven, Haga | The Lipstick tower, the East India House, Feskekôrka, Masthugget church, the Eriksberg crane, Poseidon at Götaplatsen, Gothia Towers, Scandinavium's saddle roof, Liseberg's wheel; Älvsborgsbron over the river mouth |
+| Malmö | Gamla staden, Centrum, Davidshall | Turning Torso, Malmöhus castle, S:t Petri, the town hall on Stortorget, the Kockums crane, Ribersborg cold bath house, Hyllie water tower, Malmö Arena; the Öresund bridge off towards Copenhagen |
+
+Landmarks stand on their own tiles: you can't build through them, only tunnel under, and they draw day-trippers. The bridges on the skyline stand out in the sea past the edge of the map, with railings, lamps and traffic: on the Öresund bridge the trains run inside the steel truss under the motorway, out of a tunnel mouth at the Limhamn shore. Older saves get the newer landmarks wherever their tile is still free. Each city's Grand Central looks like its own: Stockholm Central's clock tower, Göteborg C's pediment and clock, Malmö C's brick gable and glass hall.
 
 Each city has its own districts, station names, goals, events, news and boats. Challenges and the city of the day are set in Stockholm.
 

@@ -72,7 +72,7 @@ function savePhoto() {
 
 // ---------------------------------------------------------------- what's new
 // Shown once after an update, the first time you enter a city (and any time from the main menu).
-const NEWS_ID = "2026-12-railway";
+const NEWS_ID = "2026-12-skylines";
 function whatsNew(force, back = () => {}) {
   let seen = null;
   try { seen = localStorage.getItem("lilla.news"); } catch {}
@@ -82,6 +82,7 @@ function whatsNew(force, back = () => {}) {
   try { localStorage.setItem("lilla.news", NEWS_ID); } catch {}
   const item = (t, d) => `<li><b>${tr(t)}</b> ${tr(d)}</li>`; // whole sentences with markup: translated here, not on screen
   ctx.showCard(`<h2>What's new</h2><ul class="newsList">
+    ${item("Every city's skyline.", "Stockholm gets Riddarholmen and Katarina churches, the Vasa museum, Kaknäs tower and Kista Science Tower. Göteborg gets Feskekôrka, Masthugget church, the Eriksberg crane, Poseidon, Gothia Towers and Älvsborgsbron. Malmö gets its town hall, the Kockums crane, Ribersborg cold bath house, Hyllie water tower and the Öresund bridge. Göteborg C and Malmö C each look like themselves as the Grand Central.")}
     ${item("Railway and street track.", "Track in a street is tram track; off the street, in tunnels and on viaducts it's railway. Metros and trains run on railway only, crossing streets at level crossings where booms come down and cars wait. Long trains take bends slowly, so straight railway pays.")}
     ${item("Platform length.", "A platform runs 1 to 6 tiles along the track. Trams fit on one tile, metros need two or three, long-distance trains four: lengthen platforms on a station's card, or with one click from the shop.")}
     ${item("Interchanges and the Grand Central.", "Where trams, buses, metro or trains meet at one station, it becomes an interchange. Bring trains, the metro and trams or buses together and a Hub can become the city's Grand Central, after Stockholm Central.")}

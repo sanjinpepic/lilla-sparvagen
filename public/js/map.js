@@ -53,6 +53,11 @@ const STOCKHOLM = {
     { type: "wheel", x: 65, y: 37, name: "Ferris wheel" },
     { type: "globe", x: 62, y: 57, name: "The big white ball" },
     { type: "palace", x: 49, y: 34, name: "The palace" },
+    { type: "kaknas", x: 64, y: 10, name: "Kaknäs tower" },
+    { type: "riddarholmen", x: 44, y: 35, name: "Riddarholmen church" },
+    { type: "vasa", x: 62, y: 33, name: "The Vasa museum" },
+    { type: "kistatower", x: 28, y: 2, name: "Kista Science Tower" },
+    { type: "katarina", x: 46, y: 51, name: "Katarina church" },
   ],
   names: {
     G: ["Gamla stan", "Riddarholmen", "Slottsbacken", "Järntorget", "Stortorget"],
@@ -146,9 +151,16 @@ const GOTEBORG = {
   landmarks: [
     { type: "wheel", x: 70, y: 44, name: "Liseberg's wheel" },
     { type: "lipstick", x: 52, y: 26, name: "The Lipstick tower" },
-    { type: "palace", x: 50, y: 34, name: "The East India House" },
-    { type: "globe", x: 73, y: 34, name: "Scandinavium" },
+    { type: "eastindia", x: 50, y: 34, name: "The East India House" },
+    { type: "scandinavium", x: 73, y: 34, name: "Scandinavium" },
+    { type: "feskekorka", x: 36, y: 31, name: "Feskekôrka" },
+    { type: "masthugg", x: 36, y: 25, name: "Masthugget church" },
+    { type: "gantry", x: 21, y: 19, name: "The Eriksberg crane", color: "#c63a2b" },
+    { type: "poseidon", x: 63, y: 41, name: "Poseidon at Götaplatsen" },
+    { type: "gothia", x: 70, y: 37, name: "Gothia Towers" },
   ],
+  // out past the edge of the map, on the skyline: Älvsborgsbron over the river mouth
+  skyline: [{ type: "suspension", x: -3.5, y: 21, len: 12, along: "y", name: "Älvsborgsbron" }],
   names: {
     N: ["Centralstationen", "Nordstan", "Brunnsparken", "Lilla Bommen", "Drottningtorget", "Stenpiren"],
     I: ["Domkyrkan", "Kungsportsplatsen", "Grönsakstorget", "Stora Torget", "Domkyrkoplan"],
@@ -233,10 +245,16 @@ const MALMO = {
   parks: [[32, 36, 36, 40], [52, 38, 54, 40], [10, 20, 12, 24], [70, 28, 72, 31]],
   landmarks: [
     { type: "torso", x: 22, y: 8, name: "Turning Torso" },
-    { type: "palace", x: 31, y: 19, name: "Malmöhus castle" },
-    { type: "tower", x: 47, y: 19, name: "S:t Petri church" },
-    { type: "globe", x: 38, y: 52, name: "Malmö Arena" },
+    { type: "malmohus", x: 31, y: 19, name: "Malmöhus castle" },
+    { type: "stpetri", x: 47, y: 19, name: "S:t Petri church" },
+    { type: "arena", x: 38, y: 52, name: "Malmö Arena" },
+    { type: "radhus", x: 43, y: 17, name: "The town hall" },
+    { type: "gantry", x: 32, y: 13, name: "The Kockums crane", color: "#d9d4c7", big: true },
+    { type: "kallbad", x: 8, y: 25, name: "Ribersborg cold bath house" },
+    { type: "watertower", x: 40, y: 58, name: "Hyllie water tower" },
   ],
+  // out past the edge of the map, on the skyline: the Öresund bridge, off towards Copenhagen
+  skyline: [{ type: "cablestay", x: 5.5, y: 44, len: 40, name: "Öresundsbron" }],
   names: {
     G: ["Stortorget", "Lilla torg", "Gustav Adolfs torg", "S:t Petri", "Södergatan"],
     C: ["Malmö C", "Centralplan", "Hamnen", "Universitetet", "Jörgen Kocksgatan"],
