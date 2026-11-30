@@ -516,6 +516,7 @@ The interface is dressed like Stockholm's old trams and stations:
 - **Materials:** enamel-navy sign plates, the cream and blue of the Djurgården tram livery, brass for whatever you're holding, verdigris green for good news, and signal red for trouble.
 - **Type:** Lilita One for titles and dials, Nunito for reading, and Barlow Condensed for sign labels.
 - **Layout:** a dashboard across the top, a toolbox hotbar along the bottom, and a timetable board on the right. Station names float over the map as little enamel signs.
+- **Menus:** grouped and plain, like a timetable board: the pause menu in labelled groups, settings in three sections with brass switches, figures as small labelled tiles, bars with their words beside them, and one hand-drawn icon set everywhere (no emoji), so it looks the same on every computer.
 
 ```
 bun test

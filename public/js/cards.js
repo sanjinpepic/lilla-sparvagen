@@ -36,39 +36,51 @@ const HOW = () => `<ol>
 </ol>`;
 
 function helpCard() {
+  const k = (...keys) => keys.map((x) => `<kbd>${x}</kbd>`).join("");
+  const row = (keys, what) => `<dt>${keys}</dt><dd>${what}</dd>`;
   showCard(`<h2>Controls</h2>
     <div class="keys">
       <div><h4>Camera</h4><dl>
-        <dt>Drag / middle-drag</dt><dd>Move</dd>
-        <dt>Right-drag</dt><dd>Turn and tilt</dd>
-        <dt>Scroll</dt><dd>Zoom towards the cursor</dd>
-        <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows</dt><dd>Move</dd>
-        <dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Turn</dd>
-        <dt><kbd>Z</kbd> <kbd>X</kbd> / <kbd>+</kbd> <kbd>−</kbd></dt><dd>Zoom</dd>
-        <dt>Double-click</dt><dd>Fly there</dd>
-        <dt>U</dt><dd>Homes and shops view</dd>
-        <dt>Click a vehicle</dt><dd>Follow it · <kbd>C</kbd> cab view · <kbd>V</kbd> window seat · <kbd>Esc</kbd> stop</dd>
-        <dt><kbd>Home</kbd></dt><dd>Back to the city centre</dd>
-        <dt>Minimap</dt><dd>Click or drag to jump</dd>
+        ${row("Drag", "Move the map")}
+        ${row("Right-drag", "Turn and tilt")}
+        ${row("Scroll", "Zoom to the cursor")}
+        ${row(k("W", "A", "S", "D"), "Move (arrows too)")}
+        ${row(k("Q", "E"), "Turn")}
+        ${row(k("Z", "X"), "Zoom (+ and − too)")}
+        ${row("Double-click", "Fly there")}
+        ${row(k("Home"), "Back to the centre")}
+        ${row("Minimap", "Click or drag to jump")}
       </dl></div>
       <div><h4>Building</h4><dl>
-        <dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Tools</dd>
-        <dt><kbd>Shift</kbd> + drag</dt><dd>Straight track</dd>
-        <dt>Drag back</dt><dd>Shorten what you're drawing</dd>
-        <dt>Right-click</dt><dd>Cancel</dd>
-        <dt><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></dt><dd>Undo / redo</dd>
-        <dt><kbd>Enter</kbd></dt><dd>Finish a line or an edit</dd>
-        <dt><kbd>Esc</kbd></dt><dd>Cancel, or open the menu</dd>
+        ${row(k("1") + "–" + k("6"), "Tools")}
+        ${row(k("Shift") + " drag", "Straight track")}
+        ${row("Drag back", "Shorten what you draw")}
+        ${row("Right-click", "Cancel")}
+        ${row(k("Ctrl", "Z"), "Undo")}
+        ${row(k("Ctrl", "Y"), "Redo")}
+        ${row(k("Enter"), "Finish a line or edit")}
+        ${row(k("Esc"), "Cancel, or the menu")}
+      </dl></div>
+      <div><h4>Riding and views</h4><dl>
+        ${row("Click a vehicle", "Follow it")}
+        ${row(k("C"), "The driver's cab")}
+        ${row(k("V"), "A window seat")}
+        ${row(k("Esc"), "Stop following")}
+        ${row(k("P"), "Problems")}
+        ${row(k("T"), "Traffic")}
+        ${row(k("U"), "Homes and shops")}
+        ${row(k("K"), "Photo mode")}
       </dl></div>
       <div><h4>Game</h4><dl>
-        <dt><kbd>Space</kbd></dt><dd>Pause / resume</dd>
-        <dt><kbd>,</kbd> <kbd>.</kbd></dt><dd>Slower / faster</dd>
-        <dt><kbd>Tab</kbd></dt><dd>Next panel</dd>
-        <dt><kbd>F</kbd></dt><dd>Fly to the selected station</dd>
-        <dt><kbd>M</kbd></dt><dd>Mute / unmute (speaker button: volume)</dd>
-        <dt><kbd>?</kbd></dt><dd>This sheet</dd>
+        ${row(k("Space"), "Pause and resume")}
+        ${row(k(",", "."), "Slower, faster")}
+        ${row(k("Tab"), "Next panel")}
+        ${row(k("F"), "Fly to the station")}
+        ${row(k("M"), "Mute")}
+        ${row(k("?"), "This sheet")}
       </dl></div>
     </div>`, [{ label: "Got it", cls: "dark", do: () => {} }], () => {});
+  ctx.$("card").classList.add("wide");
 }
 
 /** The start screen: four ways to play. */
