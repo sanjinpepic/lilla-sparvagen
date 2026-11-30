@@ -774,6 +774,7 @@ window.addEventListener("keydown", (e) => {
   else if (k === "m") toggleMute();
   else if (k === "p") toggleProblems();
   else if (k === "t") toggleTrafficView();
+  else if (k === "u") toggleLandUse();
   else if (k === "k") photoMode(!extrasKit.photo);
   else if (k === "f" && selected) { const s = G.stationById(st, selected); if (s) R.flyTo(s.x, s.y, 9); }
   else if (k === "tab") { e.preventDefault(); const tabs = ["goals", "lines", "info", "stats", "city"]; setTab(tabs[(tabs.indexOf(tab) + (e.shiftKey ? 4 : 1)) % 5]); }
@@ -852,7 +853,7 @@ syncMute();
 
 // panels: see panels.js
 const { setTab, renderPanel, whenOf, toggleTrafficView, syncEventMarkers } = createPanels({
-  get $() { return $; }, get GAME_HOUR() { return GAME_HOUR; }, get R() { return R; },
+  get $() { return $; }, get GAME_HOUR() { return GAME_HOUR; }, get R() { return R; }, get toggleLandUse() { return toggleLandUse; },
   get applyEdit() { return applyEdit; }, get checkpoint() { return checkpoint; },
   get doBulldoze() { return doBulldoze; }, get editing() { return editing; }, get esc() { return esc; },
   get finishLine() { return finishLine; }, get flashHint() { return flashHint; },
@@ -1562,6 +1563,22 @@ const { openCat, closeCat, showSub, homeOf, syncToolButtons, revealTutTarget } =
   get menuLock() { return menuLock; }, get st() { return st; }, get stopMode() { return stopMode; },
   get streetMode() { return streetMode; }, get tool() { return tool; }, get trafficMode() { return trafficMode; }
 });
+
+/** The land-use view (U): homes orange, shops and offices blue, parks green, with a little legend. */
+function toggleLandUse(on = !R.landUseOn) {
+  R.setLandUse(on);
+  play("click");
+  let leg = document.getElementById("landLegend");
+  if (on && !leg) {
+    leg = document.createElement("div");
+    leg.id = "landLegend";
+    leg.className = "landLegend board";
+    leg.innerHTML = `<b>Homes and shops</b><span><i style="background:#f29a3a"></i>Homes</span><span><i style="background:#3d7fd1"></i>Shops and offices</span><span><i style="background:#59b36b"></i>Parks</span><kbd>U</kbd>`;
+    document.body.appendChild(leg);
+  }
+  if (leg) leg.hidden = !on;
+  renderPanel();
+}
 
 // ---------------------------------------------------------------- boot (last, once every piece above exists)
 R.setWorksSound((name) => play(name, 120)); // boings, poofs and toots from the building sites

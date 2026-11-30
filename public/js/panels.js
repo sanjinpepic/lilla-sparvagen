@@ -176,6 +176,7 @@ function infoHtml() {
       <span>People nearby</span><b>${s.res}</b>
       <span>Jobs and sights nearby</span><b>${s.jobs}</b>
       <span>Passengers dropped off</span><b>${s.served}</b>
+      ${s.grown?.storeys ? `<span>Grown round it</span><b>+${s.grown.homes} homes · +${s.grown.jobs} jobs<small class="muted"> (${s.grown.storeys} new storeys${s.grown.shops ? `, ${s.grown.shops} new shop${s.grown.shops > 1 ? "s" : ""}` : ""})</small></b>` : `<span>Grown round it</span><b class="muted">Nothing yet: busy stations grow the town round them</b>`}
     </div>
     ${next ? `<div class="upgrade"><b>Upgrade to ${next.name}</b><ul>${next.perks.map((p) => `<li>${ctx.esc(p)}</li>`).join("")}</ul>
       <button class="btn dark" data-act="upgrade" data-station="${s.id}" ${ctx.st.money < next.cost ? "disabled" : ""}>Upgrade · ${ctx.kr(next.cost)}</button></div>`
@@ -342,6 +343,7 @@ function tripsHtml() {
   return `<div class="tripsBox">
       <div class="chartTitle">Getting around <span>${t.trips.toLocaleString("sv-SE")} trips a day</span></div>
       <button class="btn ${trafficView ? "dark" : "ghost"} trafficBtn" data-act="trafficView" type="button">${trafficView ? "Hide traffic" : "Show traffic on the map"} <kbd>T</kbd></button>
+      <button class="btn ${ctx.R.landUseOn ? "dark" : "ghost"} trafficBtn" data-act="landUse" type="button">${ctx.R.landUseOn ? "Hide homes and shops" : "Homes and shops"} <kbd>U</kbd></button>
       <div class="carFree"><b>${Math.round(t.carFree * 100)}%</b><span>of trips possible without a car<small>walking, cycling, or on your network (short walks between stops count)</small></span></div>
       <div class="tripBar">${seg("walk", "walk", "Walk")}${seg("bike", "bike", "Bike")}${seg("transit", "ride", "Your network")}${seg("car", "car", era === 1 ? "Horse and cart" : "Car")}${seg("stranded", "stuck", "Can't make the trip")}</div>
       <div class="exhaust">${t.horses ? "No exhaust yet: the wagons are pulled by horses." : `Exhaust from cars and lorries: <b>${(t.co2 ?? 0).toFixed(1)} t CO₂</b> a day`}</div>
@@ -592,6 +594,8 @@ ctx.$("tabBody").addEventListener("click", (e) => {
     play("click");
   } else if (act === "trafficView") {
     toggleTrafficView();
+  } else if (act === "landUse") {
+    ctx.toggleLandUse();
   } else if (act === "resetPrices") { G.setPricing(ctx.st, { ...G.DEFAULT_PRICING }); play("click"); }
   else if (act === "focusEvent") {
     const ev = ctx.st.happenings?.find((q) => q.uid === Number(b.dataset.event));

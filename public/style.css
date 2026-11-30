@@ -1017,3 +1017,8 @@ body.photo > *:not(#scene):not(#photoBar):not(.photoFlash):not(#overlay):not(scr
 /* menu tiles always say what they are (the hotbar may hide its labels to fit) */
 .catTiles .tool.tile .lbl { display: block; font-size: 11px; letter-spacing: 0.03em; }
 @media (max-width: 620px) { .catPanel { width: calc(100vw - 24px); } }
+
+/* the land-use view's legend */
+.landLegend { position: fixed; top: calc(var(--bar-h, 64px) + 18px); left: 50%; transform: translateX(-50%); z-index: 9; display: flex; gap: 14px; align-items: center; padding: 8px 14px; border-radius: 12px; font: 700 13px var(--font-body); }
+.landLegend span { display: flex; align-items: center; gap: 6px; }
+.landLegend i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }

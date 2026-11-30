@@ -903,7 +903,11 @@ function grow(st, s, n) {
     }
     st.level[i]++;
     st.levelVer = (st.levelVer ?? 0) + 1;
-    emit(st, { type: "grow", i, level: st.level[i], use: useOf(st, i), homes: Math.round(tileRes(st, i) - homes0), jobs: Math.round(tileJobs(st, i) - jobs0) });
+    const dHomes = Math.round(tileRes(st, i) - homes0), dJobs = Math.round(tileJobs(st, i) - jobs0);
+    s.grown ??= { homes: 0, jobs: 0, storeys: 0, shops: 0 };
+    s.grown.homes += Math.max(0, dHomes); s.grown.jobs += Math.max(0, dJobs); s.grown.storeys++;
+    if (st.level[i] === 1 && useOf(st, i)) s.grown.shops++;
+    emit(st, { type: "grow", i, level: st.level[i], use: useOf(st, i), homes: dHomes, jobs: dJobs, station: s.id });
   }
 }
 
