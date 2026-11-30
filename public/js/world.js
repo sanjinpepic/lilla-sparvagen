@@ -2715,7 +2715,20 @@ export function makeRequest(st, kind = null) {
   const id = st.nextRequest;
   const cars = st.mode !== "career" || (st.era ?? 1) >= 2; // traffic requests once cars are on the streets
   const roll = r();
-  const want = kind ?? (cars && roll < 0.22 ? "traffic" : cars && roll < 0.34 ? "carfree" : r() < 0.5 ? "place" : "link");
+  const want = kind ?? (cars && roll < 0.22 ? "traffic" : cars && roll < 0.34 ? "carfree" : cars && roll < 0.42 ? "promenade" : r() < 0.5 ? "place" : "link");
+  if (want === "promenade") {
+    // a busy town district asks for a fine street: a promenade or a boulevard
+    const cands = open.filter((d) => ["city", "modern"].includes(DISTRICTS[d]?.kind) && avenueIn(st, d) < AVENUE && streetsIn(st, d) >= 8);
+    if (cands.length) {
+      const d = cands[Math.floor(r() * cands.length)], name = DISTRICTS[d].name;
+      const req = { id, kind: "promenade", d, emoji: "🌳", title: `Give ${name} an avenue`,
+        text: `${name} wants a fine street to stroll down: at least ${AVENUE} tiles of promenade or boulevard. Roads menu. The houses along it will grow, too.`,
+        created: st.t, deadline: st.t + DAY * 5, reward: 7000, state: "open" };
+      st.requests = [...(st.requests ?? []), req];
+      emit(st, { type: "request-new", request: req });
+      return req;
+    }
+  }
   if (want === "traffic") {
     // the district with the most cars driving in, town centres first
     const cands = open.filter((d) => DISTRICTS[d] && DISTRICTS[d].kind !== "park").map((d) => ({ d, n: carsInto(st, d) })).filter((q) => q.n >= 60);
@@ -2744,7 +2757,7 @@ export function makeRequest(st, kind = null) {
       return req;
     }
   }
-  if (want === "link" || want === "traffic" || want === "carfree") {
+  if (want === "link" || want === "traffic" || want === "carfree" || want === "promenade") {
     // two open districts that no line links yet, the nearer the likelier
     const pairs = [];
     for (const a of open) for (const b of open) {
@@ -2806,10 +2819,18 @@ export function carFreeIn(st, d) {
   if (st.streetRule) for (let i = 0; i < W * H; i++) if (st.streetRule[i] === 2 && st.grid[i] === d) n++;
   return n;
 }
+const AVENUE = 4; // tiles of promenade or boulevard the council counts as an avenue
+/** Tiles of promenade or boulevard in a district. */
+export function avenueIn(st, d) {
+  let n = 0;
+  if (st.roadType) for (let i = 0; i < W * H; i++) if ((st.roadType[i] === 2 || st.roadType[i] === 4) && st.zone[i] === ZONE.STREET && st.grid[i] === d) n++;
+  return n;
+}
 const streetsIn = (st, d) => { let n = 0; for (let i = 0; i < W * H; i++) if (st.zone[i] === ZONE.STREET && st.grid[i] === d) n++; return n; };
 /** How far along an open request is, for the panel: { now, goal, text }. */
 export function requestProgress(st, q) {
   if (q.kind === "traffic") { const now = Math.round(carsInto(st, q.d)); return { now, goal: q.target, frac: Math.max(0, Math.min(1, (q.base - now) / Math.max(1, q.base - q.target))), text: `${now} car trips a day, need ${q.target} or fewer` }; }
+  if (q.kind === "promenade") { const now = avenueIn(st, q.d); return { now, goal: AVENUE, frac: Math.min(1, now / AVENUE), text: `${now} of ${AVENUE} tiles of promenade or boulevard` }; }
   if (q.kind === "carfree") { const now = carFreeIn(st, q.d); return { now, goal: CARFREE_STREET, frac: Math.min(1, now / CARFREE_STREET), text: `${now} of ${CARFREE_STREET} car-free tiles` }; }
   return null;
 }
@@ -2819,7 +2840,7 @@ function runRequests(st) {
   st.trust ??= 50;
   for (const q of st.requests ?? []) {
     if (q.state !== "open") continue;
-    const ok = q.kind === "link" ? linked(st, q.a, q.b) : q.kind === "traffic" ? carsInto(st, q.d) <= q.target : q.kind === "carfree" ? carFreeIn(st, q.d) >= CARFREE_STREET : servedTile(st, q.x, q.y);
+    const ok = q.kind === "link" ? linked(st, q.a, q.b) : q.kind === "traffic" ? carsInto(st, q.d) <= q.target : q.kind === "carfree" ? carFreeIn(st, q.d) >= CARFREE_STREET : q.kind === "promenade" ? avenueIn(st, q.d) >= AVENUE : servedTile(st, q.x, q.y);
     if (ok) {
       q.state = "done";
       st.kept = (st.kept ?? 0) + 1;

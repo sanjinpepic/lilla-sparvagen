@@ -1320,6 +1320,18 @@ describe("what roads do to the city", () => {
     expect(G.buildRoad(st, tiles.slice(0, 3), "street").ok).toBe(true);
     expect(st.history.highwayGone).toBe(3);
   });
+  test("the council can ask for an avenue, and it's kept by building one", () => {
+    const st: any = newGame();
+    st.money = 1e7;
+    st.mode = "career";
+    st.era = 3;
+    const q = G.makeRequest(st, "promenade");
+    expect(q.kind).toBe("promenade");
+    const tiles: number[][] = [];
+    for (let i = 0; i < st.grid.length && tiles.length < 4; i++) if (st.grid[i] === q.d && st.zone[i] === ZONE.STREET) tiles.push([i % W, (i / W) | 0]);
+    for (const t of tiles) expect(G.buildRoad(st, [t], "promenade").ok).toBe(true);
+    expect(G.requestProgress(st, q).frac).toBe(1);
+  });
 });
 
 describe("the fleet", () => {
