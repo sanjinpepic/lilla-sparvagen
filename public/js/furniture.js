@@ -88,6 +88,29 @@ export function createFurniture(ctx) {
       return p.merge();
     })(),
     // a blade sign over the pavement, white so its instance colour paints it; hung on a bracket
+    // old guild signs, in gilt on a wrought bracket: the baker's pretzel, the café's cup, the barber's bowl
+    pretzel: (() => {
+      const p = parts(), gilt = "#c9a24a";
+      p.add(new THREE.BoxGeometry(0.004, 0.004, 0.08), "#22262a", { y: 0.064, z: 0.04 });
+      p.add(new THREE.TorusGeometry(0.018, 0.005, 5, 12), gilt, { x: 0, y: 0.036, z: 0.058, ry: Math.PI / 2 });
+      for (const sg of [-1, 1]) p.add(new THREE.TorusGeometry(0.011, 0.005, 5, 10), gilt, { y: 0.032, z: 0.058 + sg * 0.012, ry: Math.PI / 2 });
+      return p.merge();
+    })(),
+    cup: (() => {
+      const p = parts();
+      p.add(new THREE.BoxGeometry(0.004, 0.004, 0.08), "#22262a", { y: 0.064, z: 0.04 });
+      p.add(new THREE.CylinderGeometry(0.016, 0.012, 0.024, 10), "#f4f1ea", { y: 0.036, z: 0.06 });
+      p.add(new THREE.TorusGeometry(0.008, 0.003, 4, 8), "#f4f1ea", { y: 0.037, z: 0.078, ry: Math.PI / 2 });
+      p.add(new THREE.CylinderGeometry(0.022, 0.022, 0.003, 12), "#c9a24a", { y: 0.023, z: 0.06 }); // the saucer
+      return p.merge();
+    })(),
+    bowl: (() => {
+      const p = parts();
+      p.add(new THREE.BoxGeometry(0.004, 0.004, 0.08), "#22262a", { y: 0.064, z: 0.04 });
+      p.add(new THREE.SphereGeometry(0.022, 10, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), "#c9a24a", { y: 0.04, z: 0.06 });
+      p.add(new THREE.BoxGeometry(0.002, 0.016, 0.002), "#22262a", { y: 0.05, z: 0.06 });
+      return p.merge();
+    })(),
     blade: (() => {
       const p = parts();
       p.add(new THREE.BoxGeometry(0.004, 0.004, 0.07), "#555555", { y: 0.064, z: 0.035 }); // bracket
@@ -282,7 +305,10 @@ export function createFurniture(ctx) {
           // shops hang a blade sign over the pavement, up on the first floor
           if (shop && f.top > 0.36 && r(350) < 0.7) {
             const [sx, sz] = along(r(351) < 0.5 ? -0.2 : 0.16, wall); // clear of the lamps on the corners and the span pole in the middle
-            put("blade", sx, sz, out, SIGNS[Math.floor(r(352) * SIGNS.length)], LAND_TOP + 0.26);
+            const g = r(353); // now and then an old guild sign instead (more of them in the old towns)
+            const guild = DISTRICTS[st.grid[j]]?.kind === "old" ? 0.55 : 0.2;
+            if (g < guild) put(g < guild / 3 ? "pretzel" : g < (guild * 2) / 3 ? "cup" : "bowl", sx, sz, out, null, LAND_TOP + 0.26);
+            else put("blade", sx, sz, out, SIGNS[Math.floor(r(352) * SIGNS.length)], LAND_TOP + 0.26);
           }
         }
         continue;

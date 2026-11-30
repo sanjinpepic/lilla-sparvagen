@@ -719,7 +719,8 @@ canvas.addEventListener("pointerup", (e) => {
     extendDrawing(d.tiles, tile);
     const tiles = e.shiftKey ? G.lPath(d.start.x, d.start.y, tile.x, tile.y) : d.tiles;
     const plan = planRoadMode(tiles);
-    if (plan.ok && plan.cost) checkpoint(roadMode === "tram" ? "tram street" : (ROAD_KINDS.find((q) => q[0] === roadMode)?.[1] ?? "road").toLowerCase());
+    const kindName = roadMode === "tram" ? "tram street" : (ROAD_KINDS.find((q) => q[0] === roadMode)?.[1] ?? "road").toLowerCase();
+    if (plan.ok && plan.cost) checkpoint(plan.converted && !plan.fresh ? `rebuild as ${kindName}` : kindName);
     const res = buildRoadMode(tiles);
     if (res.ok) { if (res.cost) play("build"); R.rebuildTrack(); markBuildings(true); R.rebuildStations(); buildMinimapBase(); renderPanel(); if (res.trackFailed) flashHint(`The street is built, but not its track: ${res.trackFailed}`); }
     else { if (plan.ok && plan.cost) history.pop(); updateUndoButtons(); play("error"); flashHint(res.reason); }

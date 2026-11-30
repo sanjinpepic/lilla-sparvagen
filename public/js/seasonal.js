@@ -249,6 +249,14 @@ export function createSeasonal(ctx) {
 
     if (month === OCT || month === NOV) {
       const torches = doorsteps(0.5, 650);
+      // and either side of the café tables (the cafés are the shops that set tables out)
+      for (let i = 0; i < W * H; i++) {
+        if (st.zone[i] !== ZONE.LOT || !st.level[i] || useOf(st, i) !== 1 || hash(i, 91) > 0.45 || !isOpenDistrict(st, st.grid[i])) continue;
+        const tx = i % W, ty = (i / W) | 0, s = SIDES.find(([, dx, dy]) => isStreet(tx + dx, ty + dy) && !stationAt(st, tx + dx, ty + dy));
+        if (!s) continue;
+        const [, dx, dy] = s, [wx, wz] = toWorld(tx, ty);
+        for (const u of [-0.2, 0.2]) torches.push([wx + dx * 0.55 + (dx ? 0 : u), LAND_TOP + CURB, wz + dy * 0.55 + (dy ? 0 : u), 0]);
+      }
       inst(marschGeo, ctx.vcMat, torches);
       flames = { pts: torches.map(([x, y, z]) => [x, y + 0.05, z]) };
       const g = new THREE.BufferGeometry();

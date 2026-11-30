@@ -855,17 +855,36 @@ export function createTraffic(ctx) {
     for (const z of [-0.46, 0.46]) p.add(new THREE.BoxGeometry(0.03, 0.82, 0.03), steel, { y: 0.41, z });
     p.add(new THREE.BoxGeometry(0.04, 0.04, 0.96), steel, { y: 0.8 });
     p.add(new THREE.BoxGeometry(0.012, 0.12, 0.5), "#1f4e8c", { x: 0.012, y: 0.7 });
-    p.add(new THREE.BoxGeometry(0.013, 0.02, 0.3), "#f4f1ea", { x: 0.013, y: 0.7 }); // the arrow's shaft
-    for (const sg of [-1, 1]) p.add(new THREE.BoxGeometry(0.013, 0.02, 0.08), "#f4f1ea", { x: 0.013, y: 0.7 + sg * 0.022, z: 0.12, rx: sg * 0.7 });
     for (const z of [-LANE, LANE]) { p.add(new THREE.BoxGeometry(0.03, 0.08, 0.04), "#22262a", { y: 0.58, z }); p.add(new THREE.BoxGeometry(0.032, 0.022, 0.022), "#4cdc6a", { x: 0.002, y: 0.6, z }); }
     return p.merge();
   })();
+  const boardTex = new Map(); // destination name -> its painted board
   function portalModel(s, wx, wz, vertical) {
+    const g = new THREE.Group();
     const m = new THREE.Mesh(portalGeo, ctx.vcMat);
-    m.position.set(wx, (s.high ? ELEV : s.under ? -0.6 : 0) + LAND_TOP, wz);
-    m.rotation.y = vertical ? Math.PI / 2 : 0;
     m.castShadow = true;
-    return m;
+    g.add(m);
+    // the destination painted on the board, both faces
+    const name = String(s.name ?? "").replace(/^→\s*/, "");
+    if (!boardTex.has(name)) {
+      const cv = document.createElement("canvas"); cv.width = 256; cv.height = 64;
+      const c2 = cv.getContext("2d");
+      c2.fillStyle = "#1f4e8c"; c2.fillRect(0, 0, 256, 64);
+      c2.fillStyle = "#f4f1ea"; c2.font = "700 34px Nunito, Arial, sans-serif"; c2.textAlign = "center"; c2.textBaseline = "middle";
+      c2.fillText(name, 128, 34, 240);
+      const t = new THREE.CanvasTexture(cv); t.anisotropy = 4;
+      boardTex.set(name, t);
+    }
+    const mat = new THREE.MeshBasicMaterial({ map: boardTex.get(name) });
+    for (const sg of [-1, 1]) {
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.12), mat);
+      plane.position.set(sg * 0.0195, 0.7, 0);
+      plane.rotation.y = sg * Math.PI / 2;
+      g.add(plane);
+    }
+    g.position.set(wx, (s.high ? ELEV : s.under ? -0.6 : 0) + LAND_TOP, wz);
+    g.rotation.y = vertical ? Math.PI / 2 : 0;
+    return g;
   }
   let nextEntrances = new Set();
   function buildStations() {

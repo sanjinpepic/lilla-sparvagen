@@ -528,7 +528,15 @@ function peopleHtml() {
     </div>`;
 }
 let peopleOpen = false;
+let citySub = "town"; // the City tab: the town itself, or out of town (trains and flights)
 function cityHtml() {
+  const out = (ctx.st.mode === "career" || ctx.st.mode === "free");
+  const seg = (id, label) => `<button class="seg${citySub === id ? " active" : ""}" data-act="citySub" data-sub="${id}" type="button">${label}</button>`;
+  const head = out ? `<div class="shopTabs">${seg("town", "Town")}${seg("out", "Out of town")}</div>` : "";
+  if (out && citySub === "out") return head + regionHtml();
+  return head + townHtml();
+}
+function townHtml() {
   const p = { ...G.DEFAULT_PRICING, ...(ctx.st.pricing ?? {}) };
   const fc = priceForecast(p);
   const ticket = Math.round(36 * fc.now.fareMult);
@@ -536,7 +544,7 @@ function cityHtml() {
   const active = evs.filter((e) => e.started && !e.done);
   const coming = evs.filter((e) => !e.started).sort((a, b) => a.start - b.start);
   const past = evs.filter((e) => e.done).reverse();
-  return `${tripsHtml()}${peopleHtml()}${regionHtml()}<div class="priceBox">
+  return `${tripsHtml()}${peopleHtml()}<div class="priceBox">
       <div class="chartTitle">Ticket prices <span>typical ride now ${ctx.kr(ticket)}</span></div>
       <label class="slider"><span>Base fare</span><input type="range" min="50" max="200" step="5" value="${Math.round(p.fare * 100)}" data-price="fare"><b>${Math.round(p.fare * 100)}%</b></label>
       <label class="slider"><span>Rush-hour extra</span><input type="range" min="0" max="60" step="5" value="${Math.round(p.peak * 100)}" data-price="peak"><b>+${Math.round(p.peak * 100)}%</b></label>
@@ -741,6 +749,9 @@ ctx.$("tabBody").addEventListener("click", (e) => {
     ctx.checkpoint("rail route");
     const r = G.openRail(ctx.st, b.dataset.to);
     if (r.ok) { play("goal"); ctx.R.rebuildStations(); ctx.syncLabels(true); ctx.news(`New trains to ${r.line.name}! The timetable is printed, the platform clock wound.`); ctx.trainCard(r.link.id); } else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
+  } else if (act === "citySub") {
+    citySub = b.dataset.sub;
+    play("click");
   } else if (act === "netMap") {
     ctx.netMap.show();
     return;
