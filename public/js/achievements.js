@@ -1,5 +1,5 @@
 // achievements (kept across all your games)
-import { DISTRICTS } from "./map.js";
+import { DISTRICTS, ZONE } from "./map.js";
 import * as Modes from "./modes.js";
 import { play } from "./audio.js";
 import { icon } from "./icons.js";
@@ -7,6 +7,7 @@ import * as G from "./world.js";
 import { MODEL } from "./fleet.js";
 
 // helpers for the checks: what a city runs, and how much of something it has
+const countRoad = (s, t) => { let n = 0; if (s.roadType) for (let i = 0; i < s.roadType.length; i++) if (s.roadType[i] === t && s.zone[i] === ZONE.STREET) n++; return n; };
 const running = (s) => s.vehicles.filter((v) => !s.lines.find((l) => l.id === v.line)?.heritage);
 const baseIds = (s) => new Set(running(s).map((v) => G.VEHICLES[v.type]?.base ?? v.type));
 const countries = (s) => new Set([...baseIds(s)].map((id) => MODEL[id]?.city === "Sweden" || ["Stockholm", "Göteborg", "Malmö"].includes(MODEL[id]?.city) ? "Sweden" : MODEL[id]?.flag ?? MODEL[id]?.city));
@@ -29,6 +30,9 @@ const ACHIEVEMENTS = [
   { id: "keptTrams", icon: "heart", title: "Kept the trams", text: "Keep your trams in the tram vote, and see them proven right in 2002.", check: (s) => s.history?.tramVote === "kept" && !!s.history?.tramsBack },
   { id: "carfreeOld", icon: "tree", title: "Car-free old town", text: "Make 6 tiles of an old town car-free.", check: (s) => { if (!s.streetRule) return false; let n = 0; for (let i = 0; i < s.streetRule.length; i++) if (s.streetRule[i] === 2 && DISTRICTS[s.grid[i]]?.kind === "old") n++; return n >= 6; } },
   { id: "cityForPeople", icon: "walk", title: "A city for people", text: "Make 80% of all trips possible without a car.", check: (s) => (s.tripStats?.carFree ?? 0) >= 0.8 && (s.tripStats?.trips ?? 0) > 1500 },
+  { id: "avenyn", icon: "walk", title: "Avenyn", text: "Build 6 tiles of promenade.", check: (s) => countRoad(s, 4) >= 6 },
+  { id: "motorvag", icon: "car", title: "Motorvägen", text: "Build 5 tiles of highway. The council cheers; the neighbours don't.", check: (s) => countRoad(s, 3) >= 5 },
+  { id: "rivningen", icon: "bulldoze", title: "Rivningen", text: "Tear down 3 tiles of highway: rebuild them as streets, boulevards or promenades.", check: (s) => (s.history?.highwayGone ?? 0) >= 3 },
   { id: "bikeCity", icon: "bike", title: "Cykelstaden", text: "Get 10% of trips cycled.", check: (s) => (s.tripStats?.bike ?? 0) >= 0.1 },
   { id: "everyone", icon: "smile", title: "Everyone gets there", text: "Every resident of a city gets there without a car (at least 15 of them).", check: (s) => (s.residents ?? []).length >= 15 && s.residents.every((p) => ["walk", "ride", "bike"].includes(p.mode)) },
   { id: "era4", icon: "calendar", title: "Spårväg City", text: "Reach 2002 in a career.", check: (s) => s.mode === "career" && (s.era ?? 1) >= 4 },

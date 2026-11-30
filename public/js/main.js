@@ -348,6 +348,7 @@ function tileHelp(t, mode) {
   if (t === "station") return `${TOOL_HINTS.station} On a tile with track on more than one level, click again for a platform on the other level.`;
   if (t === "depot") return TOOL_HINTS.depot ?? "";
   if (t === "busstop") return mode === "pier" ? "Link two piers with the Line tool for a ferry. Drag a pier to move it." : "Link stops with the Line tool for a bus line. Drag a stop to move it.";
+  if (t === "road" && mode === "highway") return "No stops, cyclists or track: trams and trains cross over or under it. Draw it like track.";
   if (t === "road") return mode === "tram" ? "Draw it like track; on a lot it buys out the house." : "Draw it like track. Over a street of another kind it rebuilds it; on a lot it buys out the house.";
   if (t === "streets") return "Drag along streets. Shift for a straight line.";
   if (t === "traffic") return SIGN_MODES.has(trafficMode) ? "Drag along streets. Shift for a straight line." : "Click a junction where three or four streets meet. Click it again to take it away.";

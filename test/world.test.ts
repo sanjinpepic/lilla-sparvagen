@@ -1297,6 +1297,31 @@ describe("road and track types", () => {
   });
 });
 
+describe("what roads do to the city", () => {
+  const besideStreet = (st: any) => { for (let x = 30; x < 60; x++) { const i = idx(x, STREET_Y + 1); if (st.zone[i] === ZONE.LOT) return [x, i]; } return [0, -1]; };
+  test("houses beside a highway hardly grow; beside a boulevard or promenade they grow faster", () => {
+    const st: any = newGame();
+    st.money = 1e7;
+    const [x, i] = besideStreet(st);
+    expect(G.lotAppeal(st, i)).toBe(1);
+    expect(G.buildRoad(st, lPath(x - 1, STREET_Y, x + 1, STREET_Y), "promenade").ok).toBe(true);
+    expect(G.lotAppeal(st, i)).toBeGreaterThan(1);
+    expect(G.buildRoad(st, lPath(x - 1, STREET_Y, x + 1, STREET_Y), "highway").ok).toBe(true);
+    expect(G.lotAppeal(st, i)).toBeLessThan(0.5);
+  });
+  test("a highway puts more people in cars, and tearing it down is counted", () => {
+    const st: any = newGame();
+    st.money = 1e7;
+    const cars = () => G.tripMatrix(st).reduce((a: number, p: any) => a + p.car, 0);
+    const before = cars();
+    const tiles = lPath(30, STREET_Y, 46, STREET_Y).filter(([x, y]: number[]) => !(st.track[idx(x, y)] & HAS));
+    expect(G.buildRoad(st, tiles, "highway").ok).toBe(true);
+    expect(cars()).toBeGreaterThan(before);
+    expect(G.buildRoad(st, tiles.slice(0, 3), "street").ok).toBe(true);
+    expect(st.history.highwayGone).toBe(3);
+  });
+});
+
 describe("the fleet", () => {
   test("every vehicle arrives in some era, and the Swedish stock is there", () => {
     for (const m of MODELS) expect(ERA_OF[m.id]).toBeGreaterThanOrEqual(1);

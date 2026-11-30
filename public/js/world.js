@@ -1578,8 +1578,8 @@ function grow(st, s, n) {
   const r = st.rand;
   const tiles = catchmentTiles(s.x, s.y, stationLevel(s).radius);
   for (let k = 0; k < n; k++) {
-    if (r() > 0.07) continue;
     const i = tiles[Math.floor(r() * tiles.length)];
+    if (r() > 0.07 * lotAppeal(st, i)) continue; // a boulevard draws new building, a highway's noise keeps it away
     const d = DISTRICTS[st.grid[i]];
     if (!d || d.kind === "park" || !isOpenDistrict(st, st.grid[i]) || st.landmark[i] >= 0 || st.zone[i] !== ZONE.LOT || hasSurfaceTrack(st, i) || stationAt(st, i % W, (i / W) | 0) || st.level[i] >= 3) continue;
     const homes0 = tileRes(st, i), jobs0 = tileJobs(st, i);
@@ -1588,7 +1588,8 @@ function grow(st, s, n) {
     if (st.use && (!st.level[i] || r() < 0.2)) {
       const byStation = Math.abs((i % W) - s.x) + Math.abs(((i / W) | 0) - s.y) <= 1;
       const short = (s.jobs ?? 0) / Math.max(1, (s.res ?? 0) + (s.jobs ?? 0)) < shopShare(d) * 0.9;
-      st.use[i] = (byStation ? r() < 0.75 : short) ? 1 : 0;
+      const promenade = lotAppeal(st, i) > 1 && r() < 0.4; // shops and cafés like a promenade
+      st.use[i] = (byStation ? r() < 0.75 : short || promenade) ? 1 : 0;
     }
     st.level[i]++;
     st.levelVer = (st.levelVer ?? 0) + 1;
@@ -3535,6 +3536,35 @@ export const ROAD_TYPES = [
 export const isBoulevard = (st, i) => st.roadType?.[i] === 2 || st.roadType?.[i] === 4;
 export const roadTypeAt = (st, i) => ROAD_TYPES[st.roadType?.[i] ?? 0] ?? ROAD_TYPES[0];
 export const isHighway = (st, i) => st.zone[i] === ZONE.STREET && st.roadType?.[i] === 3;
+/**
+ * How keen a lot is to grow, from the streets beside it: a highway's noise keeps people away
+ * (0.3), a boulevard or a promenade draws them (1.6). The strongest neighbour decides; the noise wins.
+ */
+export function lotAppeal(st, i) {
+  if (!st.roadType) return 1;
+  const x = i % W, y = (i / W) | 0;
+  let noisy = false, fine = false;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const nx = x + dx, ny = y + dy;
+    if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+    const j = idx(nx, ny);
+    if (st.zone[j] !== ZONE.STREET) continue;
+    if (st.roadType[j] === 3) noisy = true;
+    else if (st.roadType[j] === 2 || st.roadType[j] === 4) fine = true;
+  }
+  return noisy ? 0.3 : fine ? 1.6 : 1;
+}
+const hwCache = new WeakMap();
+/** Each district's highway tiles, as a share of 10 (a highway makes driving there easy). */
+function highwayPull(st) {
+  const c = hwCache.get(st);
+  if (c && c.k === st.roadCount) return c.m;
+  const m = {};
+  if (st.roadType) for (let i = 0; i < W * H; i++) if (st.roadType[i] === 3 && st.zone[i] === ZONE.STREET) m[st.grid[i]] = (m[st.grid[i]] ?? 0) + 1;
+  for (const k in m) m[k] = Math.min(1, m[k] / 10);
+  hwCache.set(st, { k: st.roadCount, m });
+  return m;
+}
 const OPP_BIT = { [N]: S, [S]: N, [E]: WEST, [WEST]: E };
 const bitOf = (dx, dy) => (dx > 0 ? E : dx < 0 ? WEST : dy > 0 ? S : N);
 /** May a car on (or into) tile i move by (dx, dy)? Not against a one-way street. */
@@ -3595,6 +3625,7 @@ export function buildRoad(st, tiles, type = "street") {
       st.zone[i] = ZONE.STREET;
       st.road[i] = 1;
     }
+    if (st.roadType[i] === 3 && t !== 3) { st.history ??= {}; st.history.highwayGone = (st.history.highwayGone ?? 0) + 1; } // a highway torn down
     st.roadType[i] = t;
     st.roadDir[i] = t === 1 ? roadDirAt(tiles, k) : 0;
     if (t === 3 && st.streetRule) st.streetRule[i] = 0; // a highway has no bus lanes or strollers
@@ -3754,6 +3785,7 @@ export function tripMatrix(st) {
   const ds = (st.open ?? Object.keys(DISTRICTS)).filter((d) => DISTRICTS[d] && DISTRICT_CENTERS[d]);
   const cov = coverage(st), serving = stationsServing(st), routes = routesNow(st);
   const own = Math.min(0.95, (st.mode === "career" ? CAR_OWNERSHIP[(st.era ?? 1) - 1] : 0.7) * (oilCrisis(st) ? 0.5 : 1) * (st.history?.carMult ?? 1));
+  const hw = highwayPull(st);
   const built = districtBuilt(st), bRes = (d) => built[d]?.res ?? 1, bJobs = (d) => built[d]?.jobs ?? 1;
   const pull = (d) => DISTRICTS[d].jobs * bJobs(d) + (DISTRICTS[d].kind === "park" ? 2 : 0) + 0.5;
   const allPull = ds.reduce((a, d) => a + pull(d), 0) || 1;
@@ -3785,7 +3817,9 @@ export function tripMatrix(st) {
     const calmed = 1 - Math.min(0.12, ((calm[a] ?? 0) + (calm[b] ?? 0)) / 160);
     const rest = trips * (1 - walk) * (1 - bikeP) * (1 - transit) * calmed;
     const goods = (GOODS_PER_JOB * eraDemand(st) * DISTRICTS[a].jobs * bJobs(a) * pull(b)) / allPull / (1 + dist / 25);
-    pairs.push({ a, b, trips, goods, dist, changes, walk: trips * walk, bike: trips * (1 - walk) * bikeP, transit: trips * (1 - walk) * (1 - bikeP) * transit, car: rest * own, stranded: rest * (1 - own) });
+    // a highway at either end makes the car the easy choice: more of those who can, drive
+    const ownP = Math.min(0.95, own * (1 + 0.25 * Math.max(hw[a] ?? 0, hw[b] ?? 0)));
+    pairs.push({ a, b, trips, goods, dist, changes, walk: trips * walk, bike: trips * (1 - walk) * bikeP, transit: trips * (1 - walk) * (1 - bikeP) * transit, car: rest * ownP, stranded: rest * (1 - ownP) });
   }
   return pairs;
 }
