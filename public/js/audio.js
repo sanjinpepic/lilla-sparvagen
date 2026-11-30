@@ -373,6 +373,13 @@ function brownBuffer(sec = 2, gainK = 3.5) {
   seamless(d);
   return buf;
 }
+/** White-ish noise for rain: a hiss with a little crackle of drops in it. */
+function rainBuffer(sec = 3) {
+  const len = Math.floor(ctx.sampleRate * sec), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * 0.5 + (Math.random() < 0.0009 ? (Math.random() * 2 - 1) * 2.2 : 0);
+  seamless(d);
+  return buf;
+}
 function looped(buf) { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.start(); return s; }
 function filt(type, freq, q = 1) { const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; return f; }
 function gainNode(v = 0) { const g = ctx.createGain(); g.gain.value = v; return g; }
@@ -409,7 +416,12 @@ function makeScape() {
   swellLfo.connect(swellDepth).connect(swell.gain);
   looped(brownBuffer(3, 4)).connect(filt("bandpass", 520, 0.6)).connect(swell).connect(water).connect(out);
   swellLfo.start();
-  return { out, whine, w1, w2, wf, diesel, d1, squeal, water, nextGull: 0, nextBird: 0, nextHorn: 0 };
+  // rain: a soft hiss over the city; in the cab, a duller drumming on the roof
+  const rain = gainNode(0), roof = gainNode(0);
+  const rainSrc = looped(rainBuffer());
+  rainSrc.connect(filt("highpass", 900, 0.5)).connect(filt("lowpass", 6500, 0.5)).connect(rain).connect(out);
+  rainSrc.connect(filt("bandpass", 1300, 0.9)).connect(roof).connect(out);
+  return { out, whine, w1, w2, wf, diesel, d1, squeal, water, rain, roof, nextGull: 0, nextBird: 0, nextHorn: 0 };
 }
 /** An oscillator gliding through `freqs`, with a quick attack and a decay, into the city mix. */
 function chirp(at, dur, freqs, { type = "sine", vol = 0.03, cut = 0 } = {}) {
@@ -469,7 +481,7 @@ export function setSoundscape(s, era = 4) {
   if (!scape) scape = makeScape();
   const now = ctx.currentTime, k = isMuted() ? 0 : cityVol;
   const set = (node, v, tc = 0.25) => node.gain.setTargetAtTime(v, now, tc);
-  if (!s || !k) { for (const n of [scape.whine, scape.diesel, scape.squeal, scape.water]) set(n, 0); return; }
+  if (!s || !k) { for (const n of [scape.whine, scape.diesel, scape.squeal, scape.water, scape.rain, scape.roof]) set(n, 0); return; }
   // motors: older electric motors growl lower; in the cab you sit right on top of it
   const cab = s.cab ? 1.4 : 1;
   const base = era === 1 ? 140 : era === 2 ? 180 : era === 3 ? 220 : 260;
@@ -483,8 +495,11 @@ export function setSoundscape(s, era = 4) {
   set(scape.squeal, k * s.squeal * 0.012, s.squeal > 0 ? 0.08 : 0.2);
   // the harbour: waves, gulls by day, a boat's horn now and then
   set(scape.water, k * Math.min(1, s.water * 1.6) * 0.05, 0.8);
+  const wet = s.rain ?? 0;
+  set(scape.rain, k * wet * (s.cab ? 0.018 : 0.05), 1.2);
+  set(scape.roof, k * wet * (s.cab ? 0.07 : 0), 0.6);
   const day = s.night < 0.5;
-  if (s.water > 0.15 && day && now > scape.nextGull) {
+  if (s.water > 0.15 && day && wet < 0.4 && now > scape.nextGull) {
     if (scape.nextGull) gull(k * Math.min(1, s.water * 1.8));
     scape.nextGull = now + 3 + (Math.random() * 9) / Math.min(1, s.water * 2);
   }
@@ -493,7 +508,7 @@ export function setSoundscape(s, era = 4) {
     scape.nextHorn = now + 40 + Math.random() * 60;
   }
   // parks and courtyards: birds by day, in spring most, none in the snow
-  const birds = { spring: 1, summer: 0.8, autumn: 0.35, winter: 0 }[s.season] ?? 0.5;
+  const birds = ({ spring: 1, summer: 0.8, autumn: 0.35, winter: 0 }[s.season] ?? 0.5) * (wet > 0.3 ? 0 : 1); // and none in the rain
   if (s.green > 0.08 && day && birds && now > scape.nextBird) {
     if (scape.nextBird) birdsong(k * Math.min(1, s.green * 2.5));
     scape.nextBird = now + (2 + Math.random() * 6) / birds;

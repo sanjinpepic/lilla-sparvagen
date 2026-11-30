@@ -90,9 +90,16 @@ const SV = {
   // ---- history and the finale
   "Scrap the trams": "Skrota spårvagnarna", "Keep the trams": "Behåll spårvagnarna", "Håll höger!": "Håll höger!", "Told you so": "Vad var det jag sa", "Välkomna tillbaka!": "Välkomna tillbaka!", "Heja Göteborg!": "Heja Göteborg!",
   "Riders, all told": "Resenärer totalt", "Stations": "Stationer", "Vehicles": "Fordon", "Districts": "Stadsdelar", "Trips without a car": "Resor utan bil", "People who don't need a car": "Invånare som klarar sig utan bil", "Best week": "Bästa veckan",
+  // ---- weather
+  "Rainy day": "Regnig dag", "It's raining": "Det regnar",
+  "Bikes stay home and the trams fill up. Whoever doesn't fit under the roof gets wet.": "Cyklarna får stå och spårvagnarna fylls. Den som inte får plats under taket blir blöt.",
+  "Rain over the city. Umbrellas up at every stop; the cycle lanes are empty.": "Regn över stan. Paraplyerna uppe vid varje hållplats; cykelbanorna är tomma.",
+  "The rain has stopped. Puddles, wet cobbles, and the bikes come back out.": "Regnet har slutat. Vattenpölar, blöta kullerstenar, och cyklarna kommer fram igen.",
 };
 // phrases with numbers or names in them
 const SV_PATTERNS = [
+  [/^Forecast: rain (.+)\. Bring an umbrella, and maybe leave the bike at home\.$/, "Väderprognos: regn $1. Ta med paraply, och låt kanske cykeln stå hemma."],
+  [/^(.+) · fewer cyclists, more riders$/, "$1 · färre cyklister, fler resenärer"],
   [/^Night (Bus|Line|Ferry|Loop) (\d+)$/, (m, k, n) => `Natt${{ Bus: "buss", Line: "linje", Ferry: "färja", Loop: "slinga" }[k]} ${n}`],
   [/^Line (\d+) rests from 01:00 to 05:00: no running costs, but night owls can.t use it\.$/, "Linje $1 vilar 01:00–05:00: inga driftkostnader, men nattugglor kan inte åka med."],
   [/^Line (\d+) is now a night line: it runs from 23:00 to 05:00 only\.$/, "Linje $1 är nu en nattlinje: den går bara 23:00–05:00."],

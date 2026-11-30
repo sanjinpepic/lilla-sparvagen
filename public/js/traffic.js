@@ -1017,7 +1017,7 @@ export function createTraffic(ctx) {
     }
     return {
       whine: Math.min(1, snd.whine), pitch: snd.whine > 0 ? snd.pitchW / snd.whine : 0, diesel: Math.min(1, snd.diesel), squeal: snd.squeal,
-      water: (water / n) * ear, green: (green / n) * ear, night: ctx.lastTime.glow ?? 0, season: ctx.cityscapeKit.season, cab: !!ctx.follow?.cab,
+      water: (water / n) * ear, green: (green / n) * ear, night: ctx.lastTime.glow ?? 0, season: ctx.cityscapeKit.season, cab: !!ctx.follow?.cab, rain: ctx.eventsKit.rainAmt,
       doors: doorQueue.splice(0),
     };
   }

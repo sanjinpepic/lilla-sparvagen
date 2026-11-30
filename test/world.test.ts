@@ -16,6 +16,7 @@ import {
 import { moreVehicles, TRUST_BROKEN, problemReport as problemsOf } from "../public/js/world.js";
 import { placePier, canPlacePier } from "../public/js/world.js";
 import { setLineHours, lineResting, timeOf as clockOf } from "../public/js/world.js";
+import { weatherOf, RAIN_BIKES, RAIN_PATIENCE, roofFits } from "../public/js/world.js";
 import { setJunction, planJunction, setSign, isStreetJunction, trafficLevels as levelsOf, congestionAt as jamAt, updateTraffic as recountTraffic } from "../public/js/world.js";
 
 const run = (st: any, seconds: number) => { for (let i = 0; i < seconds * 20; i++) step(st, 0.05); };
@@ -631,6 +632,55 @@ describe("city events", () => {
     const snowy = top();
     expect(st.weatherSlow).toBe(0.6);
     expect(snowy).toBeLessThan(clear * 0.75);
+  });
+
+  test("rain: spring to autumn; bikes stay home, trams fill up, a bare stop wears thin", () => {
+    const st: any = newGame();
+    st.money = 1e7;
+    st.era = 3;
+    // a line between two district centres, so some trips can go by tram
+    const c = (d: string) => DISTRICT_CENTERS[d];
+    const sx = Math.round(c("S").x), sy = Math.round(c("S").y), tx = Math.round(c("N").x), ty = Math.round(c("N").y);
+    expect(buildTrack(st, lPath(sx, sy, tx, ty), "tunnel").ok).toBe(true);
+    const a = placeStation(st, sx, sy).station, b = placeStation(st, tx, ty).station;
+    const line = createLine(st, [a.id, b.id]).line;
+    buyVehicle(st, line.id);
+    // it rains from spring to autumn, never in the snow months
+    const rainy = EVENT_TYPES.find((e: any) => e.id === "rain");
+    expect(rainy.weather).toBe("rain");
+    expect(rainy.months.includes(11)).toBe(false);
+    const e = scheduleHappening(st, "rain");
+    expect(e.weather).toBe("rain");
+    expect(weatherOf(e)).toBe("rain");
+    expect(weatherOf({ slow: 0.7 })).toBe("snow"); // old saves
+    // fewer cycle, fewer walk, more ride
+    const sum = (k: string) => tripMatrix(st).reduce((x: number, p: any) => x + p[k], 0);
+    st.weather = null;
+    const dry = { bike: sum("bike"), walk: sum("walk"), transit: sum("transit") };
+    st.weather = "rain";
+    const wet = { bike: sum("bike"), walk: sum("walk"), transit: sum("transit") };
+    expect(dry.bike).toBeGreaterThan(0);
+    expect(wet.bike).toBeLessThan(dry.bike * (RAIN_BIKES + 0.05));
+    expect(wet.walk).toBeLessThan(dry.walk);
+    expect(wet.transit).toBeGreaterThan(dry.transit);
+    // in the rain, whoever doesn't fit under the stop's roof gives up sooner; a station's canopy keeps all dry
+    st.happenings = [{ ...e, start: st.t, end: st.t + DAY }];
+    const wait = (STATION_LEVELS[0].patience * (RAIN_PATIENCE + 1)) / 2; // longer than rain allows, shorter than dry
+    const queue = (n: number) => Array.from({ length: n }, (_, k) => ({ dest: b.id, hop: b.id, t0: st.t - wait - k * 1e-6, fare: 10, hue: 0, purpose: "work" }));
+    expect(roofFits(a)).toBe(Infinity); // down on a metro platform it's dry
+    a.under = false; // and as a street stop:
+    expect(roofFits(a)).toBe(16);
+    a.waiting = queue(20);
+    step(st, 0.05);
+    expect(st.weather).toBe("rain");
+    expect(a.waiting.filter((p: any) => st.t - p.t0 > wait).length).toBe(16);
+    expect(upgradeStation(st, a.id).ok).toBe(true);
+    expect(roofFits(a)).toBe(Infinity);
+    a.waiting = queue(20);
+    step(st, 0.05);
+    expect(a.waiting.filter((p: any) => st.t - p.t0 > wait).length).toBe(20);
+    expect(roofFits({ bus: true })).toBeLessThan(roofFits({}));
+    expect(roofFits({ ferry: true })).toBe(0);
   });
 
   test("prices and events survive a save", () => {

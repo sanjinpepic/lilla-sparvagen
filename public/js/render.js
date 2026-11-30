@@ -238,6 +238,7 @@ export function createRenderer(canvas) {
   const { kioskGeo, portalGeo, platformGeo, OUTER, curvePlatformGeo, cornerOf, STATION_STYLE, glassMat, straightTier, kioskTier, curveTier, buildDepots, pierModel, busStopModel, busRoutes, airportModel, updatePlanes } = stationsKit;
   // private traffic: see traffic.js
   const trafficKit = createTraffic({
+    get eventsKit() { return eventsKit; },
     get STATION_STYLE() { return STATION_STYLE; }, get URBAN_KINDS() { return URBAN_KINDS; },
     get airportModel() { return airportModel; }, get allCtl() { return allCtl; },
     get buildBuildings() { return buildBuildings; }, get buildDepots() { return buildDepots; },
@@ -272,11 +273,13 @@ export function createRenderer(canvas) {
   const { pickVehicle, followVehicle, setCab, cabLook, updateFollow } = followKit;
   // passengers: see passengers.js
   const { people, riderAt, updatePeople } = createPassengers({
+    get eventsKit() { return eventsKit; },
     get OUTER() { return OUTER; }, get cornerOf() { return cornerOf; }, get entranceAt() { return entranceAt; },
     get plainMat() { return plainMat; }, get scene() { return scene; }, get st() { return st; }
   });
   // city events: decorations, crowds and snow: see events.js
   const eventsKit = createEvents({
+    get camera() { return camera; },
     get buildBuildings() { return buildBuildings; }, get controls() { return controls; },
     get festTiles() { return festTiles; }, get glowMat() { return glowMat; },
     get glowPoints() { return glowPoints; }, get landMask() { return landMask; },
@@ -284,7 +287,7 @@ export function createRenderer(canvas) {
     get scene() { return scene; }, get season() { return cityscapeKit.season; }, get st() { return st; },
     get vcMat() { return vcMat; }
   });
-  const { festGroup, updateFests, updateSnow } = eventsKit;
+  const { festGroup, updateFests, updateSnow, updateRain } = eventsKit;
   // the city grows: clouds over closed districts: see growth.js
   const growthKit = createGrowth({
     get buildBuildings() { return buildBuildings; }, get buildLamps() { return buildLamps; },
@@ -435,6 +438,7 @@ export function createRenderer(canvas) {
   const SKY = { day: C("#cde9f6"), dusk: C("#f3a77a"), night: C("#0d1730") };
   const WATER = { day: C("#6cc3e6"), night: C("#16305a") };
   const tmpC = new THREE.Color();
+  const RAIN_GREY = C("#9aa5b0"), RAIN_TOP = C("#7f8a96"), RAIN_SKY = new THREE.Color();
   /** Share of homes with the lights on, by hour. */
   function litShare(h) {
     if (h >= 17 && h < 23) return 0.62;
@@ -457,24 +461,27 @@ export function createRenderer(canvas) {
     const tg = controls.target;
     sun.position.set(tg.x + Math.cos(az) * 48, Math.max(5, up * 50), tg.z + 22 + Math.sin(az) * 6);
     sun.target.position.set(tg.x, 0, tg.z);
-    sun.intensity = 1.95 * day;
+    const rain = eventsKit.rainAmt;
+    sun.intensity = 1.95 * day * (1 - rain * 0.55); // grey and overcast in the rain
     sun.color.copy(C("#ff9358")).lerp(C("#fff1d8"), smooth(0.02, 0.45, up));
-    hemi.intensity = 0.3 + 0.82 * day;
+    hemi.intensity = (0.3 + 0.82 * day) * (1 - rain * 0.28);
     hemi.color.copy(C("#5d70a8")).lerp(C("#ffffff"), day);
     hemi.groundColor.copy(C("#1d2438")).lerp(C("#7fa36a"), day);
     moon.intensity = 0.6 * night;
     tmpC.copy(SKY.night).lerp(SKY.day, day).lerp(SKY.dusk, dusk * 0.55);
     scene.background.copy(tmpC);
     if (eventsKit.snowAmt > 0.01) tmpC.lerp(C("#dfe6ee"), eventsKit.snowAmt * 0.55); // a grey-white snowstorm sky
+    if (rain > 0) tmpC.lerp(RAIN_SKY.copy(RAIN_GREY).multiplyScalar(0.35 + 0.65 * day), rain * 0.7); // low rain clouds
     scene.background.copy(tmpC);
     // the dome: overhead and at the horizon, warmer round sunrise and sunset; haze matches the horizon
     skyU.top.value.copy(SKY_TOP.night).lerp(SKY_TOP.day, day).lerp(SKY_TOP.dusk, dusk * 0.6);
     hzTmp.copy(SKY_HZ.night).lerp(SKY_HZ.day, day).lerp(SKY_HZ.dusk, dusk * 0.75);
     if (eventsKit.snowAmt > 0.01) { hzTmp.lerp(C("#dfe6ee"), eventsKit.snowAmt * 0.6); skyU.top.value.lerp(C("#c9d2dc"), eventsKit.snowAmt * 0.6); }
+    if (rain > 0) { hzTmp.lerp(RAIN_SKY.copy(RAIN_GREY).multiplyScalar(0.35 + 0.65 * day), rain * 0.7); skyU.top.value.lerp(RAIN_SKY.copy(RAIN_TOP).multiplyScalar(0.3 + 0.7 * day), rain * 0.75); }
     skyU.horizon.value.copy(hzTmp);
     skyU.sunDir.value.copy(sun.position).sub(sun.target.position).normalize();
     skyU.sunCol.value.copy(sun.color);
-    skyU.sunAmt.value = Math.max(day, dusk) * (1 - eventsKit.snowAmt * 0.8);
+    skyU.sunAmt.value = Math.max(day, dusk) * (1 - eventsKit.snowAmt * 0.8) * (1 - rain * 0.85);
     scene.fog.color.copy(hzTmp);
     waterMat.color.copy(WATER.night).lerp(WATER.day, day);
     stars.material.opacity = night * 0.9;
@@ -609,7 +616,7 @@ export function createRenderer(canvas) {
       }
     }
     updateAir(t);
-    if (st) { updateVehicles(t); updatePeople(t); updatePickMarker(t); updateFests(t); updateSnow(t); animateStationPops(now); updateClouds(t, now); updateRises(now); updateOverlay(t); updateSmoke(t); updateSignals(); updateGuide(t); updatePlanes(t); updateCars(); updateBikesAndPeople(); updateTrafficView(t); }
+    if (st) { updateVehicles(t); updatePeople(t); updatePickMarker(t); updateFests(t); updateSnow(t); updateRain(t); animateStationPops(now); updateClouds(t, now); updateRises(now); updateOverlay(t); updateSmoke(t); updateSignals(); updateGuide(t); updatePlanes(t); updateCars(); updateBikesAndPeople(); updateTrafficView(t); }
     stepFly(now);
     if (followKit.follow) updateFollow(dt);
     if (!followKit.follow?.cab) {

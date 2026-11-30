@@ -207,18 +207,21 @@ function drainEvents() {
     } else if (ev.type === "event-announced") {
       const e = ev.event;
       play("ding");
-      toast(e.emoji, e.title, e.slow ? `${ctx.whenOf(e.start)} · trams will run slower` : `${ctx.whenOf(e.start)} · bring ${e.target} fans → +${ctx.kr(e.reward)}`);
-      ctx.news(e.slow ? `Weather warning: ${e.title.toLowerCase()} expected ${ctx.whenOf(e.start)}. Leave the car at home.` : `Morning paper: ${e.title}, ${ctx.whenOf(e.start)}. The city wants good tram service there.`);
+      const wx = G.weatherOf(e);
+      toast(e.emoji, e.title, wx === "rain" ? `${ctx.whenOf(e.start)} · fewer cyclists, more riders` : e.slow ? `${ctx.whenOf(e.start)} · trams will run slower` : `${ctx.whenOf(e.start)} · bring ${e.target} fans → +${ctx.kr(e.reward)}`);
+      ctx.news(wx === "rain" ? `Forecast: rain ${ctx.whenOf(e.start)}. Bring an umbrella, and maybe leave the bike at home.` : e.slow ? `Weather warning: ${e.title.toLowerCase()} expected ${ctx.whenOf(e.start)}. Leave the car at home.` : `Morning paper: ${e.title}, ${ctx.whenOf(e.start)}. The city wants good tram service there.`);
       if (ctx.tab === "city") ctx.renderPanel();
     } else if (ev.type === "event-start") {
       const e = ev.event;
       play("goal");
-      toast(e.emoji, `${e.title} has begun`, e.slow ? "Snow on the tracks: everything runs slower" : `Crowds are heading to ${DISTRICTS[e.district]?.name}`);
-      ctx.news(e.slow ? "Snowstorm! Trams crawl, buses give up, everybody takes the tram." : `${e.title} is on! Fans pour onto the platforms.`);
+      const wx = G.weatherOf(e);
+      toast(e.emoji, wx === "rain" ? "It's raining" : `${e.title} has begun`, wx === "rain" ? "Bikes stay home and the trams fill up. Whoever doesn't fit under the roof gets wet." : e.slow ? "Snow on the tracks: everything runs slower" : `Crowds are heading to ${DISTRICTS[e.district]?.name}`);
+      ctx.news(wx === "rain" ? "Rain over the city. Umbrellas up at every stop; the cycle lanes are empty." : e.slow ? "Snowstorm! Trams crawl, buses give up, everybody takes the tram." : `${e.title} is on! Fans pour onto the platforms.`);
       ctx.renderPanel();
     } else if (ev.type === "event-end") {
       const e = ev.event;
-      if (e.slow) { ctx.news("The snowstorm has passed. The city digs itself out."); }
+      if (G.weatherOf(e) === "rain") { ctx.news("The rain has stopped. Puddles, wet cobbles, and the bikes come back out."); }
+      else if (e.slow) { ctx.news("The snowstorm has passed. The city digs itself out."); }
       else if (e.success) { ctx.chron(e.emoji, `${e.title}: a success, ${e.served} fans came by tram.`); play("coin"); toast("🎉", `${e.title}: a success`, `${e.served} fans by tram · +${ctx.kr(e.reward)} bonus`); ctx.news(`${e.title} was a hit, and the trams got everyone there. The council pays a bonus.`); }
       else { play("grumpy"); toast("😕", `${e.title}: crowds stranded`, `Only ${e.served} of ${e.target} fans got there by tram`); ctx.news(`${e.title}: fans complain about the trams. "We walked the whole way!"`); }
       ctx.renderPanel();

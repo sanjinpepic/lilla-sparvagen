@@ -1,6 +1,6 @@
-// city events: decorations, crowds and snow
+// city events: decorations, crowds, snow and rain
 import * as THREE from "three";
-import { EVENT_TYPES, idx, HAS, stationAt, drivable, GAME_HOUR } from "./world.js";
+import { EVENT_TYPES, idx, HAS, stationAt, drivable, GAME_HOUR, weatherOf } from "./world.js";
 import { W, H, ZONE } from "./map.js";
 import { toWorld, LAND_TOP, parts, hash } from "./geo.js";
 
@@ -445,7 +445,7 @@ export function createEvents(ctx) {
   ctx.scene.add(snowCover);
   let snowAmt = 0, lastSnowT = 0;
   function updateSnow(t) {
-    const storm = (ctx.st.happenings ?? []).find((e) => e.slow && e.started && !e.done);
+    const storm = (ctx.st.happenings ?? []).find((e) => weatherOf(e) === "snow" && e.started && !e.done);
     const target = storm ? 1 : ctx.season === "winter" ? 0.62 : 0;
     const dt = Math.min(0.1, Math.max(0, t - lastSnowT));
     lastSnowT = t;
@@ -466,10 +466,68 @@ export function createEvents(ctx) {
     snowGeo.attributes.position.needsUpdate = true;
   }
 
+  // rain: slanting streaks around the view, and the ground going dark and shiny while it's wet
+  // (it dries off slowly after the rain stops)
+  const RAIN_N = 3600, RAIN_BOX = [44, 14, 34], DROP = 0.75;
+  const rainPos = new Float32Array(RAIN_N * 6), rainSeed = new Float32Array(RAIN_N * 3);
+  for (let i = 0; i < RAIN_N; i++) {
+    rainSeed[i * 3] = (Math.random() - 0.5) * RAIN_BOX[0];
+    rainSeed[i * 3 + 1] = Math.random() * RAIN_BOX[1];
+    rainSeed[i * 3 + 2] = (Math.random() - 0.5) * RAIN_BOX[2];
+  }
+  const rainGeo = new THREE.BufferGeometry();
+  rainGeo.setAttribute("position", new THREE.BufferAttribute(rainPos, 3));
+  const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: "#e4edf6", transparent: true, opacity: 0, depthWrite: false }));
+  rain.frustumCulled = false;
+  rain.visible = false;
+  ctx.scene.add(rain);
+  const wetMat = new THREE.MeshStandardMaterial({ color: "#1e2933", roughness: 0.14, metalness: 0.6, transparent: true, opacity: 0, depthWrite: false });
+  wetMat.onBeforeCompile = snowCoverMat.onBeforeCompile; // only on land, never over the water
+  const wet = new THREE.Mesh(new THREE.PlaneGeometry(W, H).rotateX(-Math.PI / 2), wetMat);
+  wet.position.y = LAND_TOP + 0.019; // just over the cobbles and asphalt
+  wet.receiveShadow = true;
+  wet.renderOrder = 1;
+  wet.visible = false;
+  ctx.scene.add(wet);
+  let rainAmt = 0, wetAmt = 0, lastRainT = 0;
+  const WIND_X = 0.32; // the rain comes in at a slant
+  function updateRain(t) {
+    const shower = (ctx.st.happenings ?? []).find((e) => weatherOf(e) === "rain" && e.started && !e.done && ctx.st.t < e.end);
+    const dt = Math.min(0.1, Math.max(0, t - lastRainT));
+    lastRainT = t;
+    rainAmt += ((shower ? 1 : 0) - rainAmt) * Math.min(1, dt * 0.5);
+    wetAmt += ((shower ? 1 : 0) - wetAmt) * Math.min(1, dt * (shower ? 0.35 : 0.04));
+    if (rainAmt < 0.005) rainAmt = 0;
+    if (wetAmt < 0.005) wetAmt = 0;
+    wet.visible = wetAmt > 0;
+    wetMat.opacity = 0.42 * wetAmt;
+    rain.visible = rainAmt > 0;
+    if (!rain.visible) return;
+    rain.material.opacity = 0.75 * rainAmt;
+    // keep the drops dense on screen: a smaller box of rain when zoomed in, a bigger one zoomed out
+    const camDist = ctx.camera.position.distanceTo(ctx.controls.target);
+    const k = Math.min(1.3, Math.max(0.28, camDist / 18));
+    rain.scale.set(k, Math.max(0.5, k), k);
+    const speed = 11, c = ctx.controls.target;
+    for (let i = 0; i < RAIN_N; i++) {
+      let y = rainSeed[i * 3 + 1] - dt * (speed + (i % 7) * 0.6);
+      if (y < 0) y += RAIN_BOX[1];
+      rainSeed[i * 3 + 1] = y;
+      const x = rainSeed[i * 3] + y * WIND_X, z = rainSeed[i * 3 + 2];
+      rainPos[i * 6] = x; rainPos[i * 6 + 1] = y; rainPos[i * 6 + 2] = z;
+      rainPos[i * 6 + 3] = x + DROP * WIND_X; rainPos[i * 6 + 4] = y + DROP; rainPos[i * 6 + 5] = z;
+    }
+    rain.position.set(c.x, 0, c.z);
+    rainGeo.attributes.position.needsUpdate = true;
+  }
+
   return {
     festGroup,
     updateFests,
     updateSnow,
+    updateRain,
+    get rainAmt() { return rainAmt; },
+    get wetAmt() { return wetAmt; },
     get festKey() { return festKey; }, set festKey(v) { festKey = v; },
     get fests() { return fests; }, set fests(v) { fests = v; },
     get snowAmt() { return snowAmt; }, set snowAmt(v) { snowAmt = v; },

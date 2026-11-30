@@ -249,7 +249,8 @@ function eventCard(e) {
   else if (going) status = `<span class="liveTag">LIVE</span> ends in ${hoursText(e.end - ctx.st.t)}`;
   else if (live) status = `Fans heading home`;
   else status = `${whenOf(e.start)} · in ${hoursText(e.start - ctx.st.t)}`;
-  if (e.slow) body = `<p>Vehicles run ${Math.round((1 - e.slow) * 100)}% slower. More people leave the car at home (+${Math.round((e.demand - 1) * 100)}% riders).</p>`;
+  if (G.weatherOf(e) === "rain") body = `<p>Wet rails: vehicles run ${Math.round((1 - e.slow) * 100)}% slower. Most cyclists and some walkers take the tram instead (+${Math.round((e.demand - 1) * 100)}% riders), and whoever doesn't fit under a stop's roof gives up sooner. A station's long canopy keeps everyone dry.</p>`;
+  else if (e.slow) body = `<p>Vehicles run ${Math.round((1 - e.slow) * 100)}% slower. More people leave the car at home (+${Math.round((e.demand - 1) * 100)}% riders).</p>`;
   else {
     const f = Math.min(1, e.served / e.target);
     body = `<p>Bring <b>${e.target}</b> fans to ${ctx.esc(dname)} stations${e.reward ? ` for a <b>${ctx.kr(e.reward)}</b> city bonus` : ""}. Everyone takes the tram home afterwards too.</p>

@@ -52,6 +52,8 @@ const NEWS = [
 const SAY = ["Hej!", "Fika later?", "Is it coming?", "Lagom crowded", "Ding ding?", "I love trams", "Ooh, a seagull", "Nice weather, for once."];
 const SAY_RUSH = ["Late for work!", "Squeeze in!", "Next one please", "Rush hour, ugh"];
 const SAY_NIGHT = ["Last tram home?", "So quiet tonight", "Look, stars!"];
+const SAY_RAIN = ["Forgot my umbrella!", "Typical Swedish summer", "Splash!", "At least the tram is dry", "Move up, I'm getting wet"];
+const SAY_SNOW = ["Brr!", "Snow on the rails…", "My toes!", "Is it even running?"];
 const SAY_ANGRY = ["Late AGAIN", "I'll walk. In the rain.", "Typical!", "Grrr", "Where IS it?", "I'm writing a letter!"];
 const SAY_HAPPY = ["Tack!", "Smooth ride!", "Right on time", "Lovely tram", "Fika time!"];
 
@@ -1433,7 +1435,7 @@ function pickMusic(t) {
     if (s && s.timeLeft < 2.5 * GAME_HOUR) return setMusicScene("finale");
   }
   const live = (st.happenings ?? []).filter((e) => e.started && !e.done && st.t < e.end);
-  if (live.some((e) => e.slow)) return setMusicScene("storm");
+  if (live.some((e) => G.weatherOf(e) === "snow")) return setMusicScene("storm");
   if (live.some((e) => e.district)) return setMusicScene("event");
   if (R.following?.cab) return setMusicScene("cab");
   const h = t.hour;
@@ -1497,7 +1499,7 @@ function frame(ts) {
       lastChatter = ts;
       const busy = st.stations.filter((s) => G.isHead(s) && s.waiting.length > 4);
       const c = G.clock(st);
-      const pool = G.phaseOf(c.hour, c.weekend).rush ? SAY_RUSH : c.hour < 5 || c.hour >= 22 ? SAY_NIGHT : SAY;
+      const pool = st.weather === "rain" ? SAY_RAIN : st.weather === "snow" ? SAY_SNOW : G.phaseOf(c.hour, c.weekend).rush ? SAY_RUSH : c.hour < 5 || c.hour >= 22 ? SAY_NIGHT : SAY;
       if (busy.length) floatAt(busy[Math.floor(Math.random() * busy.length)].id, "bubble", pool[Math.floor(Math.random() * pool.length)]);
     }
     if (ts - lastSave > 15000) save();

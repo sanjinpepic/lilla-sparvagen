@@ -290,12 +290,12 @@ transformed.z += cos(windT * 0.9 + tph * 0.8) * tk * 0.5;`;
   const moteC = new THREE.Color();
   function updateAir(t) {
     windT.value = t;
-    windAmp.value = (season === "autumn" ? 1.3 : 1) * (1 + ctx.eventsKit.snowAmt * 1.4); // windier in autumn, blustery in a snowstorm
+    windAmp.value = (season === "autumn" ? 1.3 : 1) * (1 + ctx.eventsKit.snowAmt * 1.4 + ctx.eventsKit.rainAmt * 0.9); // windier in autumn, blustery in a snowstorm
     skyDome.position.copy(ctx.camera.position);
     // haze: the distance fades into the horizon, scaled to the zoom
     const camDist = ctx.camera.position.distanceTo(ctx.controls.target);
-    ctx.scene.fog.near = (camDist * 1.15 + 8) * (1 - ctx.eventsKit.snowAmt * 0.55);
-    ctx.scene.fog.far = (camDist * 3.6 + 50) * (1 - ctx.eventsKit.snowAmt * 0.5);
+    ctx.scene.fog.near = (camDist * 1.15 + 8) * (1 - ctx.eventsKit.snowAmt * 0.55) * (1 - ctx.eventsKit.rainAmt * 0.35);
+    ctx.scene.fog.far = (camDist * 3.6 + 50) * (1 - ctx.eventsKit.snowAmt * 0.5) * (1 - ctx.eventsKit.rainAmt * 0.3);
     const lt = ctx.lastTime, hour = lt.hour ?? 12;
     const day = lt.day ?? 1, night = lt.night ?? 0;
     // what drifts this season and hour

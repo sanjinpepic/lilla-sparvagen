@@ -1095,6 +1095,7 @@ export function step(st, dt) {
   const live = runHappenings(st, now);
   const weather = live.find((e) => e.slow);
   st.weatherSlow = weather ? weather.slow : 1;
+  st.weather = weatherOf(weather);
   const weatherBoost = weather?.demand ?? 1;
   for (const s of st.stations) {
     if (!isHead(s)) continue; // extra platforms share their station's crowd
@@ -1168,7 +1169,9 @@ export function step(st, dt) {
       }
     }
     const before = s.waiting.length;
-    s.waiting = s.waiting.filter((p) => st.t - p.t0 < lvl.patience);
+    // first come, first under the roof
+    const dry = st.weather === "rain" ? roofFits(s) : Infinity;
+    s.waiting = s.waiting.filter((p, i) => st.t - p.t0 < lvl.patience * (i < dry ? 1 : RAIN_PATIENCE));
     const left = before - s.waiting.length;
     if (left) {
       st.gaveUp += left;
@@ -1246,7 +1249,22 @@ export function setPricing(st, change) {
 // district: where the crowd goes (null = citywide). hours: how long it runs. mult: how big the
 // crowd is. target: fans to bring in for the city's bonus. slow/demand: weather effects.
 export const EVENT_TYPES = []; // the current city's events, plus snow (see useCity)
-const SNOW = { id: "snow", months: [11, 0, 1, 2], title: "Snowstorm", emoji: "❄️", district: null, startH: 3, hours: 18, slow: 0.72, demand: 1.2, target: 0, reward: 0, weight: 0.5 };
+const SNOW = { id: "snow", weather: "snow", months: [11, 0, 1, 2], title: "Snowstorm", emoji: "❄️", district: null, startH: 3, hours: 18, slow: 0.72, demand: 1.2, target: 0, reward: 0, weight: 0.5 };
+// rain: wet rails slow things a little, people leave the bike at home and take the tram, and
+// whoever doesn't fit under the stop's roof gives up sooner (see roofFits and RAIN_PATIENCE)
+const RAIN = { id: "rain", weather: "rain", months: [3, 4, 5, 6, 7, 8, 9, 10], title: "Rainy day", emoji: "🌧️", district: null, startH: 6, hours: 14, slow: 0.94, demand: 1.1, target: 0, reward: 0, weight: 0.55 };
+export const RAIN_BIKES = 0.35; // share of the usual cyclists still cycling in the rain
+export const RAIN_WALK = 0.7; // and of the people who'd usually walk
+export const RAIN_PATIENCE = 0.8; // how long people put up with standing out in the rain
+/** How many waiting people a stop's roof keeps dry; the rest stand in the rain. */
+export function roofFits(s) {
+  if (s.under || (s.tier ?? 0) > 0) return Infinity; // down on the platform, or a station's long canopy
+  if (s.ferry) return 0; // an open pier
+  if (s.bus) return 4; // a little bus shelter
+  return 16; // a plain stop: one row under the canopy on each side
+}
+/** "snow", "rain" or null: the weather an event brings (old saves: anything slowing traffic was snow). */
+export const weatherOf = (e) => e?.weather ?? (e?.slow ? "snow" : null);
 
 /** Game time (seconds) for a given day (1-based) and hour. */
 export const timeAt = (day, hour) => (((day - 1) * 24 + hour - 6) / 24) * DAY;
@@ -1276,7 +1294,7 @@ export function scheduleHappening(st, force = null) {
   const size = Math.max(1, st.stations.filter(isHead).length / 6);
   const target = type.target ? Math.round((type.target * size) / 10) * 10 : 0;
   const reward = type.reward ? Math.round((type.reward * Math.sqrt(size)) / 500) * 500 : 0;
-  const e = { uid: st.nextEvent, type: type.id, title: type.title, emoji: type.emoji, district: type.district, start, end: start + type.hours * GAME_HOUR, mult: type.mult ?? 0, target, reward, slow: type.slow ?? null, demand: type.demand ?? null, served: 0, started: false, done: false, success: null };
+  const e = { uid: st.nextEvent, type: type.id, title: type.title, emoji: type.emoji, district: type.district, start, end: start + type.hours * GAME_HOUR, mult: type.mult ?? 0, target, reward, slow: type.slow ?? null, demand: type.demand ?? null, weather: type.weather ?? null, served: 0, started: false, done: false, success: null };
   st.happenings.push(e);
   emit(st, { type: "event-announced", event: e });
   return e;
@@ -2202,7 +2220,7 @@ onCity((c) => {
   GOALS.length = 0;
   for (const g of c.goals) GOALS.push({ ...g, ...GOAL_TEXT[g.kind](g), ...(g.text ? { text: g.text } : {}), ...(g.reward != null ? { reward: g.reward } : {}) });
   EVENT_TYPES.length = 0;
-  EVENT_TYPES.push(...c.events, SNOW);
+  EVENT_TYPES.push(...c.events, SNOW, RAIN);
 });
 
 // ---------------------------------------------------------------- connecting cities: Centralen, airports, intercity links
@@ -2484,8 +2502,9 @@ export function tripMatrix(st) {
       const c = ga === gb || walkClose(st, ga, gb) ? 0 : routes.get(ga)?.get(gb)?.changes;
       if (c != null && (changes == null || c < changes)) changes = c;
     }
-    const walk = Math.max(0.04, 0.45 - dist / 40);
-    const bikeP = Math.min(0.4, BIKE_SHARE[era - 1] * Math.max(0, 1 - dist / 40) * (1 + Math.min(1.5, ((lanes[a] ?? 0) + (lanes[b] ?? 0)) / 6)));
+    const wet = st.weather === "rain";
+    const walk = Math.max(0.04, 0.45 - dist / 40) * (wet ? RAIN_WALK : 1);
+    const bikeP = (wet ? RAIN_BIKES : 1) * Math.min(0.4, BIKE_SHARE[era - 1] * Math.max(0, 1 - dist / 40) * (1 + Math.min(1.5, ((lanes[a] ?? 0) + (lanes[b] ?? 0)) / 6)));
     const transit = changes == null ? 0 : 0.88 * reach(cov[a]) * reach(cov[b]) * ([1, 0.78, 0.58][changes] ?? 0.5);
     // and a district of 30 zones puts some people off driving there
     const calmed = 1 - Math.min(0.12, ((calm[a] ?? 0) + (calm[b] ?? 0)) / 160);
@@ -2495,7 +2514,7 @@ export function tripMatrix(st) {
   }
   return pairs;
 }
-const trafficKey = (st) => `${st.lines.length}|${st.stations.length}|${st.vehicles.length}|${st.open?.length}|${st.era}|${st.roadCount ?? 0}|${oilCrisis(st) ? 1 : 0}`;
+const trafficKey = (st) => `${st.lines.length}|${st.stations.length}|${st.vehicles.length}|${st.open?.length}|${st.era}|${st.roadCount ?? 0}|${oilCrisis(st) ? 1 : 0}|${st.weather === "rain" ? 1 : 0}`;
 /** Work out trips and where the cars go. Cheap enough to redo every couple of game hours. */
 export function updateTraffic(st) {
   const pairs = tripMatrix(st);

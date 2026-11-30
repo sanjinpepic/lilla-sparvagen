@@ -266,6 +266,11 @@ Each game week is a month. Grow Stockholm starts in May 1904; City of the day an
 
 **Grass and air:** low-poly grass grows in every park, courtyard and lawn and sways in the wind, and the trees sway too, each on its own beat (a little windier in autumn, blustery in a snowstorm), shadows and all. Overhead is a sky dome, deeper blue above and paler at the horizon, with a glow round the sun: pink and orange at sunrise and sunset, deep blue at night. You see it when you tilt the camera, from the cab, and in photo mode. The distance fades into the horizon's colour, mist lies on the water around sunrise, and the **Nature** setting (full, light or off) turns it down on slower computers.
 
+**Rain:** from April to November a rainy day comes along now and then, announced the morning before. The sky goes grey and low, slanting rain falls round the view, the streets go dark and shiny (and dry off slowly afterwards), the trees toss in the wind, and you hear it: a hiss over the city, and drumming on the roof in the cab. While it rains:
+- most cyclists (two in three) and some walkers take the tram or bus instead: about 10% more riders, and the cycle lanes empty;
+- wet rails make everything run 6% slower;
+- whoever doesn't fit under the stop's roof opens an umbrella and gives up 20% sooner. A plain stop's canopy keeps 16 dry, a bus shelter 4, a pier nobody; an upgraded station's long canopy, or a metro platform, keeps everyone dry. Rainy days are when station upgrades pay off.
+
 Seasonal events come at their time of year: Midsummer in June, the Christmas market and the Nobel banquet in December, Pride in August, Culture night in April, the Marathon in June, ice hockey in spring.
 
 ## Music
