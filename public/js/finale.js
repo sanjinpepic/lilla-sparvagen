@@ -210,20 +210,20 @@ function drainEvents() {
       if (q.kind === "place") ctx.R.addPlace();
       play("ding");
       toast(q.emoji, `Council request: ${q.title}`, `+${ctx.kr(q.reward)} if done by ${ctx.whenOf(q.deadline)}`);
-      ctx.news(`The council asks: ${q.title.toLowerCase()}. ${q.text}`);
+      ctx.news(`The council asks: ${q.title}. ${q.text}`);
       ctx.renderPanel();
     } else if (ev.type === "request-done") {
       const q = ev.request;
       play("coin");
       toast("✅", `Done: ${q.title}`, `+${ctx.kr(q.reward)} · the council trusts you more`);
-      ctx.news(`Promise kept: ${q.title.toLowerCase()}. The council is pleased.`);
+      ctx.news(`Promise kept: ${q.title}. The council is pleased.`);
       ctx.chron("✅", `Promise kept: ${q.title}.`);
       ctx.renderPanel();
     } else if (ev.type === "request-failed") {
       const q = ev.request;
       play("grumpy");
       toast("😕", `Missed: ${q.title}`, "The council trusts you less, so your weekly grant shrinks");
-      ctx.news(`Deadline missed: ${q.title.toLowerCase()}. Letters to the editor pour in.`);
+      ctx.news(`Deadline missed: ${q.title}. Letters to the editor pour in.`);
       ctx.chron("😕", `Promise broken: ${q.title}.`);
       ctx.renderPanel();
     } else if (ev.type === "event-announced") {
