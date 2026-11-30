@@ -72,7 +72,7 @@ function savePhoto() {
 
 // ---------------------------------------------------------------- what's new
 // Shown once after an update, the first time you enter a city (and any time from the main menu).
-const NEWS_ID = "2026-12-move";
+const NEWS_ID = "2026-12-levels";
 function whatsNew(force, back = () => {}) {
   let seen = null;
   try { seen = localStorage.getItem("lilla.news"); } catch {}
@@ -83,7 +83,8 @@ function whatsNew(force, back = () => {}) {
   const item = (t, d) => `<li><b>${tr(t)}</b> ${tr(d)}</li>`; // whole sentences with markup: translated here, not on screen
   ctx.showCard(`<h2>What's new</h2><ul class="newsList">
     ${item("Move stations.", "Drag a station, stop, pier or depot to another tile (or Move on its card): it keeps its name, crowd and lines.")}
-    ${item("Sink track.", "Drag the Tunnel tool along street track to put it underground for the difference in price, stations and all.")}
+    ${item("Tunnels under everything.", "Tunnels are their own level now: dig under a tram street, across it or along it, and the street track and its lines stay as they are.")}
+    ${item("Sink track.", "Tunnel ▸ Sink track puts street track underground for the difference in price, stations and all.")}
     ${item("Roadworks.", "Some mornings a street is dug up for the day: cones, stripy barriers and a little digger. Your trams and buses crawl past; pay the crew to hurry from the problems list.")}
     ${item("Full-up lines.", "When a line's vehicles already queue nose to tail, the game offers bigger ones (swapped in where they stand) or a station upgrade, not more of the same.")}
     ${item("A living city.", "Lots are homes or shops and grow round your stations: buildings boing up inside toy scaffolding with a crane, and a bulldozer toots along whatever you knock down. People walk to the stop, cafés put tables out, vans deliver, repair trucks fix breakdowns.")}

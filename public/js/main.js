@@ -272,6 +272,7 @@ $("redoBtn").addEventListener("click", redo);
 const TOOLS = ["look", "track", "tunnel", "station", "line", "bulldoze", "depot", "busstop", "road", "streets"];
 let streetMode = "lane"; // what the Streets tool paints: lane, carfree or normal
 let stopMode = "bus"; // what the Bus stop tool places: a bus stop, or a ferry pier
+let tunnelMode = "new"; // the Tunnel tool: dig a new tunnel, or sink existing street track
 let catOpen = null; // the build menu that's open (transport, roads), if any
 let trafficMode = "lights"; // what the Traffic tool does: lights, priority, roundabout, zone30, nothrough, nosign
 const SIGN_MODES = new Set(["zone30", "nothrough", "nosign"]);
@@ -283,7 +284,7 @@ const TOUCH_HINTS = { look: "Drag to move · two fingers to zoom and turn · tap
 const TOOL_HINTS = {
   look: "Drag to move · right-drag to turn · scroll to zoom · click a tram to ride along. Press <kbd>?</kbd> for all controls.",
   track: "Draw track: it follows your mouse tile by tile. Hold <kbd>Shift</kbd> for a straight line, drag back to undo, right-click to cancel.",
-  tunnel: "Draw a tunnel. The city above stays put. Leave one straight land tile before the mouth for the ramp. Drag along existing track to sink it underground: you pay the difference.",
+  tunnel: "Draw a tunnel. The city above stays put, street track too: the tunnel passes under it. Start or end on street track to join it (leave one straight tile before the mouth for the ramp).",
   station: "Click track, a bend, a bridge or a tunnel. Right beside an existing station, across the track, it becomes another platform. Drag a station to move it.",
   line: "Click stations in the order trams should visit them, then <kbd>Enter</kbd>.",
   edit: "Click stations to add them (they slot in where they fit best) or to remove them.",
@@ -342,6 +343,10 @@ function showHint() {
       stopMode === "bus" ? "Click a street to put a bus stop there. Then use the Line tool on bus stops to make a bus line: no track needed." : "Click the shore next to open water for a pier. Link two piers with the Line tool for a ferry: no bridge needed."
     } Press <kbd>8</kbd> to switch.`)} ${tr("Drag a stop to move it.")}</small>`;
     h.querySelectorAll("[data-stopmode]").forEach((b) => b.addEventListener("click", () => { stopMode = b.dataset.stopmode; play("click"); showHint(); syncToolButtons(); }));
+  } else if (tool === "tunnel") {
+    const opt = (id, label) => `<button class="smode${tunnelMode === id ? " on" : ""}" data-tunnelmode="${id}" type="button">${label}</button>`;
+    h.innerHTML = `<div class="smodes">${opt("new", tr(`New tunnel · ${kr(G.PRICES.tunnel)}/tile`))}${opt("sink", tr("Sink street track"))}</div><small>${tr(`${tunnelMode === "sink" ? "Drag along street track to sink it underground. You pay the difference to a tunnel, stations go underground with it, and the lines keep running." : TOOL_HINTS.tunnel} Press <kbd>3</kbd> to switch.`)}</small>`;
+    h.querySelectorAll("[data-tunnelmode]").forEach((b) => b.addEventListener("click", () => { tunnelMode = b.dataset.tunnelmode; play("click"); showHint(); syncToolButtons(); }));
   } else if (tool === "traffic") {
     h.innerHTML = `${esc(G.TRAFFIC_CONTROLS[trafficMode].name)}<br><small>${SIGN_MODES.has(trafficMode) ? "Drag along streets. Shift for a straight line." : "Click a junction where three or four streets meet. Click it again to take it away."} Pick another kind in the Roads menu, Traffic tab.</small>`;
   } else if (tool === "streets") {
@@ -373,6 +378,7 @@ let menuLock = false; // a build menu is opening: leave the panel where it is
 function pickTile(b) {
   if (b.dataset.mode && b.dataset.tool === "streets") streetMode = b.dataset.mode;
   if (b.dataset.mode && b.dataset.tool === "busstop") stopMode = b.dataset.mode;
+  if (b.dataset.tool === "tunnel") tunnelMode = b.dataset.mode ?? "new";
   if (b.dataset.mode && b.dataset.tool === "traffic") trafficMode = b.dataset.mode;
   const g = b.closest(".catGroup");
   if (g) lastPick[g.dataset.cat] = b;
@@ -427,6 +433,7 @@ function trackTip(plan, mode) {
   if (!plan.cost) return "Already built";
   const bits = [kr(plan.cost)];
   if (mode === "tunnel") bits.push(`${plan.fresh} tiles underground`);
+  if (plan.under) bits.push(`under ${plan.under} tile${plan.under > 1 ? "s" : ""} of street track`);
   if (plan.bridges) bits.push(`${plan.bridges} bridge${plan.bridges > 1 ? "s" : ""}`);
   if (plan.demolish) bits.push(`${plan.demolish} house${plan.demolish > 1 ? "s" : ""} bought out${lostText(plan)}`);
   return bits.join(" · ");
@@ -470,10 +477,10 @@ function previewFor(e, tile) {
     const p = G.planMove(st, from, { x, y });
     R.setPreview([p.at ?? [x, y]], p.ok, true);
     tipAt(e, p.ok ? `Move ${p.name} here · ${kr(p.cost)}${p.kind === "underground" && !G.stationAt(st, from.x, from.y)?.under ? " · underground" : ""}` : p.same ? "Drag it to where it should go" : p.reason, !p.ok && !p.same);
-  } else if (tool === "tunnel" && sinking(drag?.tiles?.length ? drawnTiles(e) : [[x, y]])) {
+  } else if (tool === "tunnel" && tunnelMode === "sink") {
     // dragging the tunnel tool along street track: sink it underground
     const tiles = drag?.tiles?.length ? drawnTiles(e) : [[x, y]];
-    if (tiles.length < 2) { R.setPreview(tiles, true, false, "#8a63d2"); tipAt(e, "Drag along the track to sink it underground, or off it for a new tunnel"); return; }
+    if (tiles.length < 2) { const on = G.hasSurfaceTrack(st, G.idx(x, y)); R.setPreview(tiles, on, false, "#8a63d2"); tipAt(e, on ? "Drag along the street track to sink it underground" : "Sink track: drag along street track", !on); return; }
     const p = G.planTunnelUpgrade(st, tiles);
     R.setPreview(tiles, p.ok, false, "#8a63d2");
     tipAt(e, p.ok ? `Sink ${p.n} tile${p.n === 1 ? "" : "s"} underground · ${kr(p.cost)}${p.stations ? ` · ${p.stations === 1 ? "a station goes" : `${p.stations} stations go`} with it` : ""}` : `${p.reason}${p.cost ? ` (${kr(p.cost)})` : ""}`, !p.ok);
@@ -619,8 +626,10 @@ canvas.addEventListener("pointerup", (e) => {
     const from = moveFrom ?? d.start;
     if (from.x === tile.x && from.y === tile.y) { if (!moveFrom) flashHint("Drag it to where it should go."); previewFor(e, tile); return; }
     moveTo(from, tile);
-  } else if (tool === "tunnel" && d.start && d.tiles.length >= 2 && sinking((extendDrawing(d.tiles, tile), e.shiftKey ? G.lPath(d.start.x, d.start.y, tile.x, tile.y) : d.tiles))) {
+  } else if (tool === "tunnel" && tunnelMode === "sink" && d.start) {
+    extendDrawing(d.tiles, tile);
     const tiles = e.shiftKey ? G.lPath(d.start.x, d.start.y, tile.x, tile.y) : d.tiles;
+    if (tiles.length < 2) { previewFor(e, tile); return; }
     const plan = G.planTunnelUpgrade(st, tiles);
     if (plan.ok) checkpoint("sink track");
     const res = G.upgradeToTunnel(st, tiles);
@@ -715,17 +724,6 @@ function extendDrawing(tiles, tile) {
   }
 }
 
-/** Tunnel tool over existing track only (some of it on the surface): sink it rather than build. */
-function sinking(tiles) {
-  if (!tiles?.length) return false;
-  let surface = false;
-  for (const [x, y] of tiles) {
-    const i = G.idx(x, y);
-    if (!G.inBounds(x, y) || !(st.track[i] & G.HAS)) return false;
-    if (!G.isTunnel(st, i)) surface = true;
-  }
-  return surface;
-}
 /** Move a station, stop, pier or depot; lines follow it over the track. */
 function moveTo(from, tile) {
   const plan = G.planMove(st, from, tile);
@@ -841,6 +839,8 @@ window.addEventListener("keydown", (e) => {
   if (R.following?.cab && CAMERA_KEYS.has(k)) return;
   if (CAMERA_KEYS.has(k)) { held.add(k); e.preventDefault(); return; }
   if (k === "8" && tool === "busstop") { stopMode = stopMode === "bus" ? "pier" : "bus"; showHint(); syncToolButtons(); play("click"); }
+  else if (k === "3" && tool === "tunnel") { tunnelMode = tunnelMode === "new" ? "sink" : "new"; showHint(); syncToolButtons(); play("click"); }
+  else if (k === "3") { tunnelMode = "new"; setTool("tunnel"); }
   else if (/^[1-9]$/.test(k)) setTool(TOOLS[Number(k) - 1]);
   if (k === "0") {
     if (tool === "streets") { streetMode = { lane: "carfree", carfree: "bike", bike: "normal", normal: "lane" }[streetMode]; showHint(); syncToolButtons(); play("click"); }
@@ -1707,7 +1707,7 @@ const { photoMode, whatsNew, showUnit, closeUnit } = extrasKit;
 const { openCat, closeCat, showSub, homeOf, syncToolButtons, revealTutTarget } = createBuildMenus({
   get $() { return $; }, get SUB_OF() { return SUB_OF; },
   get catOpen() { return catOpen; }, set catOpen(v) { catOpen = v; }, get kr() { return kr; },
-  get menuLock() { return menuLock; }, get st() { return st; }, get stopMode() { return stopMode; },
+  get menuLock() { return menuLock; }, get st() { return st; }, get stopMode() { return stopMode; }, get tunnelMode() { return tunnelMode; },
   get streetMode() { return streetMode; }, get tool() { return tool; }, get trafficMode() { return trafficMode; }
 });
 

@@ -962,8 +962,8 @@ export function createTraffic(ctx) {
 
   // 0 on the surface, 1 deep in a tunnel. Trams dip down the ramp tile's cutting to the
   // mouth (MOUTH), then keep going down inside the tunnel tile.
-  const isTunnel = (p) => (ctx.st.track[idx(p[0], p[1])] & TUNNEL) !== 0;
-  const isRamp = (p) => ctx.ramps.has(idx(p[0], p[1]));
+  const isTunnel = (p) => p[2] === 1; // the line's path marks tiles on the tunnel level
+  const isRamp = (p) => !p[2] && ctx.ramps.has(idx(p[0], p[1]));
   const centreDepth = (p) => (isTunnel(p) ? 1 : isRamp(p) ? MOUTH / 2 : 0);
   function edgeDepth(a, b) {
     const ta = isTunnel(a), tb = isTunnel(b);

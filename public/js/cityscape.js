@@ -1,7 +1,7 @@
 // buildings
 import * as THREE from "three";
 import { W, H, DISTRICTS, ZONE } from "./map.js";
-import { stationAt, TUNNEL, isWater, N, E, S, WEST, idx, isOpenDistrict, HAS, monthOf, useOf } from "./world.js";
+import { stationAt, TUNNEL, isWater, N, E, S, WEST, idx, isOpenDistrict, HAS, monthOf, useOf, bitsAt, linkOf } from "./world.js";
 import { hash, choose, FACADES, ROOFS, toWorld, LAND_TOP, WATER_Y, GLASS, LIT } from "./geo.js";
 
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
@@ -38,13 +38,12 @@ export function createCityscape(ctx) {
 
   /** A tunnel tile whose mouth opens straight onto a bridge (gets a rocky knoll). */
   function rockPortal(i) {
-    const t = ctx.st.track[i];
-    if (!(t & TUNNEL) || isWater(ctx.st, i)) return false;
-    const x = i % W, y = (i / W) | 0;
-    for (const [bit, dx, dy] of [[N, 0, -1], [E, 1, 0], [S, 0, 1], [WEST, -1, 0]]) {
+    const t = bitsAt(ctx.st, i, 1);
+    if (!(t & HAS) || isWater(ctx.st, i)) return false;
+    for (const bit of [N, E, S, WEST]) {
       if (!(t & bit)) continue;
-      const j = idx(x + dx, y + dy);
-      if (ctx.surface(j) && isWater(ctx.st, j)) return true;
+      const r = linkOf(ctx.st, i, 1, bit);
+      if (r && r.level === 0 && isWater(ctx.st, r.n)) return true;
     }
     return false;
   }

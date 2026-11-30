@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { parts, toWorld, LAND_TOP, MOUTH, RAIL_Y, UNDER, LANE } from "./geo.js";
 import { W, H, ZONE } from "./map.js";
-import { idx, HAS, TUNNEL, stationAt } from "./world.js";
+import { idx, HAS, stationAt, bitsAt, linkOf } from "./world.js";
 
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
 export function createTunnels(ctx) {
@@ -51,8 +51,6 @@ export function createTunnels(ctx) {
     tunnelGroup = new THREE.Group();
     tunnelGroup.visible = !!ctx.followKit.follow?.cab;
     const EDGE = { N: [0, -0.5], E: [0.5, 0], S: [0, 0.5], W: [-0.5, 0] };
-    const STEP = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
-    const depthOf = (x, y) => { if (!inGrid(x, y)) return 0; const j = idx(x, y); return ctx.st.track[j] & TUNNEL ? 1 : ctx.ramps.has(j) ? MOUTH : 0; };
     const inGrid = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
     const railY = (d) => RAIL_Y - d * UNDER;
     // the paths: per tunnel tile, a quarter circle through a bend, else a half segment to each exit
@@ -61,12 +59,13 @@ export function createTunnels(ctx) {
     const caps = []; // dead ends: { tx, ty, d }
     const lamps = new Map(); // tile -> [[wx, wy, wz]]
     for (let i = 0; i < W * H; i++) {
-      const t = ctx.st.track[i];
-      if (!(t & HAS) || !(t & TUNNEL)) continue;
+      const t = bitsAt(ctx.st, i, 1);
+      if (!(t & HAS)) continue;
       const tx = i % W, ty = (i / W) | 0;
       const dirs = ["N", "E", "S", "W"].filter((d) => t & ctx.BIT[d]);
-      const edgeDepth = (d) => { const [dx, dy] = STEP[d]; return depthOf(tx + dx, ty + dy) === 1 ? 1 : depthOf(tx + dx, ty + dy); };
-      const station = stationAt(ctx.st, tx, ty);
+      // how deep the track is where it leaves this tile: still in the tunnel, or up a ramp to the street
+      const edgeDepth = (d) => { const r = linkOf(ctx.st, i, 1, ctx.BIT[d]); return !r ? 1 : r.level === 1 ? 1 : ctx.ramps.has(r.n) ? MOUTH : 0; };
+      const here = stationAt(ctx.st, tx, ty), station = here?.under ? here : null;
       const bend = dirs.length === 2 && !((dirs.includes("N") && dirs.includes("S")) || (dirs.includes("E") && dirs.includes("W")));
       if (dirs.length === 1) {
         // a dead end: the tunnel runs on to the far side of the tile and ends at a wall and buffers

@@ -46,6 +46,43 @@ export const inBounds = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
 export const isWater = (st, i) => st.grid[i] === "~";
 export const isTunnel = (st, i) => (st.track[i] & TUNNEL) !== 0;
 export const hasSurfaceTrack = (st, i) => (st.track[i] & HAS) !== 0 && !(st.track[i] & TUNNEL);
+
+// ---------------------------------------------------------------- two levels: the street (0) and the tunnels (-1)
+// Every tile can carry street track and tunnel track, each with its own connections, and they only
+// meet at a ramp. st.track holds the street level, or the tunnel level (marked TUNNEL) where there's
+// nothing on the street; st.deep holds the tunnel level under a tile that has street track too.
+export const SURFACE = 0, UNDER = 1;
+/** The connection bits (and HAS) of one level of tile i. */
+export function levelBits(track, deep, i, level) {
+  const t = track[i];
+  if (level === SURFACE) return t & HAS && !(t & TUNNEL) ? t & 31 : 0;
+  return t & TUNNEL ? t & 31 : (deep?.[i] ?? 0) & 31;
+}
+export const bitsAt = (st, i, level) => levelBits(st.track, st.deep, i, level);
+/** Store both levels of tile i. */
+function writeLevels(track, deep, i, s, u) {
+  s &= 31; u &= 31;
+  if (s & HAS) { track[i] = s; deep[i] = u & HAS ? u : 0; }
+  else if (u & HAS) { track[i] = u | TUNNEL; deep[i] = 0; }
+  else { track[i] = 0; deep[i] = 0; }
+}
+function setLevelBits(track, deep, i, level, bits) {
+  const s = level === SURFACE ? bits : levelBits(track, deep, i, SURFACE);
+  const u = level === UNDER ? bits : levelBits(track, deep, i, UNDER);
+  writeLevels(track, deep, i, s, u);
+}
+/** Where the connection from one level of tile i in direction `bit` leads: { n, level }, or null. The same level first, else a ramp. */
+function linkIn(track, deep, i, level, bit) {
+  const d = DIRS.find((q) => q[2] === bit);
+  const x = (i % W) + d[0], y = ((i / W) | 0) + d[1];
+  if (!inBounds(x, y)) return null;
+  const n = idx(x, y);
+  if (levelBits(track, deep, n, level) & d[3]) return { n, level };
+  if (levelBits(track, deep, n, 1 - level) & d[3]) return { n, level: 1 - level };
+  return null;
+}
+export const linkOf = (st, i, level, bit) => linkIn(st.track, st.deep, i, level, bit);
+const deepOf = (st) => (st.deep ??= new Uint8Array(W * H));
 const manhattan = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
 // ---------------------------------------------------------------- the city grows outward
@@ -191,6 +228,7 @@ export function newGame(seed = 7) {
     use: startUses(grid, variant),
     landmark,
     track: new Uint8Array(W * H),
+    deep: new Uint8Array(W * H),
     road: new Uint8Array(W * H),
     streetRule: new Uint8Array(W * H),
     stations: [],
@@ -251,14 +289,29 @@ export function lPath(ax, ay, bx, by) {
   return out;
 }
 
+/**
+ * Which level each tile of a drag goes on: the tool's own (street, or tunnels), except that a drag
+ * starting or ending on track of the other level joins it there (that tile becomes the ramp).
+ */
+function dragLevels(st, tiles, mode) {
+  const want = mode === "tunnel" ? UNDER : SURFACE;
+  return tiles.map(([x, y], k) => {
+    if (!inBounds(x, y)) return want;
+    const i = idx(x, y);
+    const end = k === 0 || k === tiles.length - 1;
+    return !(bitsAt(st, i, want) & HAS) && end && bitsAt(st, i, 1 - want) & HAS ? 1 - want : want;
+  });
+}
 /** Price a stretch of track. mode: "surface" or "tunnel". Existing track is reused for free. */
 export function planTrack(st, tiles, mode = "surface") {
-  let cost = 0, bridges = 0, fresh = 0, demolish = 0, streets = 0, homes = 0, jobs = 0;
-  for (const [x, y] of tiles) {
+  let cost = 0, bridges = 0, fresh = 0, demolish = 0, streets = 0, homes = 0, jobs = 0, under = 0;
+  const levels = dragLevels(st, tiles, mode);
+  for (const [k, [x, y]] of tiles.entries()) {
     if (!inBounds(x, y)) return { ok: false, cost, reason: "That's off the edge of the map." };
     const i = idx(x, y);
-    if (!(st.track[i] & HAS) && !isOpenTile(st, i)) return { ok: false, cost, reason: closedReason(st, i) };
-    if (st.track[i] & HAS) continue;
+    if (bitsAt(st, i, levels[k]) & HAS) continue;
+    if (!isOpenTile(st, i)) return { ok: false, cost, reason: closedReason(st, i) };
+    if (mode === "tunnel" && hasSurfaceTrack(st, i)) under++; // passing under street track
     if (mode === "tunnel") {
       fresh++;
       cost += isWater(st, i) ? PRICES.tunnelWater : PRICES.tunnel;
@@ -277,31 +330,38 @@ export function planTrack(st, tiles, mode = "surface") {
     }
   }
   homes = Math.round(homes); jobs = Math.round(jobs);
-  if (cost > st.money) return { ok: false, cost, bridges, fresh, demolish, streets, homes, jobs, reason: "Not enough money." };
-  return { ok: true, cost, bridges, fresh, demolish, streets, homes, jobs, reason: null };
+  if (cost > st.money) return { ok: false, cost, bridges, fresh, demolish, streets, homes, jobs, under, levels, reason: "Not enough money." };
+  return { ok: true, cost, bridges, fresh, demolish, streets, homes, jobs, under, levels, reason: null };
 }
 
-/** Surface tile i leads into a tunnel: returns the direction bit towards the tunnel, else 0. */
-export function rampDir(st, i, track = st.track) {
-  if (!(track[i] & HAS) || track[i] & TUNNEL) return 0;
-  const x = i % W, y = (i / W) | 0;
-  for (const [dx, dy, bit] of DIRS) {
-    if (!(track[i] & bit) || !inBounds(x + dx, y + dy)) continue;
-    if (track[idx(x + dx, y + dy)] & TUNNEL) return bit;
+/** Street track on tile i leads down into a tunnel: returns the direction bit towards the tunnel, else 0. */
+export function rampDir(st, i, track = st.track, deep = st.deep) {
+  const m = levelBits(track, deep, i, SURFACE);
+  if (!(m & HAS)) return 0;
+  for (const [, , bit] of DIRS) {
+    if (!(m & bit)) continue;
+    if (linkIn(track, deep, i, SURFACE, bit)?.level === UNDER) return bit;
   }
   return 0;
 }
 
 /** Tunnel mouths need a straight land tile in front of them to ramp down. */
-function rampProblem(st, track) {
+function rampProblem(st, track, deep = st.deep) {
   for (let i = 0; i < W * H; i++) {
-    const bit = rampDir(st, i, track);
+    // street track and a tunnel heading out of the same side of a tile must both carry on, each on its own level
+    const s = levelBits(track, deep, i, SURFACE), u = levelBits(track, deep, i, UNDER);
+    if (s & HAS && u & HAS) for (const [, , b] of DIRS) {
+      if (!(s & b && u & b)) continue;
+      if (linkIn(track, deep, i, SURFACE, b)?.level !== SURFACE || linkIn(track, deep, i, UNDER, b)?.level !== UNDER) return "Street track and a tunnel can't both run into the same tile there: one of them would have to change level on top of the other.";
+    }
+    const bit = rampDir(st, i, track, deep);
     if (!bit) continue;
     // a bridge may run straight into a tunnel mouth in the rock, like at Slussen
     if (isWater(st, i)) continue;
-    const m = track[i] & 15;
+    const m = s & 15;
     const opposite = { [N]: S, [S]: N, [E]: WEST, [WEST]: E }[bit];
     if (m !== (bit | opposite)) return "The tile in front of a tunnel mouth must be straight track (that's where the ramp goes).";
+    if (u & HAS) return "There's a tunnel under the tile where the ramp would go.";
     if (stationAt(st, i % W, (i / W) | 0)) return "There's a station where the tunnel ramp would go.";
   }
   return null;
@@ -311,26 +371,27 @@ export function buildTrack(st, tiles, mode = "surface") {
   const plan = planTrack(st, tiles, mode);
   if (!plan.ok) return plan;
   // lay it on a copy first so a bad tunnel mouth can be refused cleanly
-  const track = st.track.slice();
-  for (const [x, y] of tiles) {
+  const track = st.track.slice(), deep = deepOf(st).slice(), lv = plan.levels;
+  tiles.forEach(([x, y], k) => {
     const i = idx(x, y);
-    if (track[i] & HAS) continue;
-    track[i] |= mode === "tunnel" ? HAS | TUNNEL : HAS;
-  }
+    if (!(levelBits(track, deep, i, lv[k]) & HAS)) setLevelBits(track, deep, i, lv[k], HAS);
+  });
   for (let k = 1; k < tiles.length; k++) {
     const [ax, ay] = tiles[k - 1], [bx, by] = tiles[k];
     const d = DIRS.find(([dx, dy]) => dx === bx - ax && dy === by - ay);
     if (!d) continue;
-    track[idx(ax, ay)] |= d[2];
-    track[idx(bx, by)] |= d[3];
+    const a = idx(ax, ay), b = idx(bx, by);
+    setLevelBits(track, deep, a, lv[k - 1], levelBits(track, deep, a, lv[k - 1]) | d[2]);
+    setLevelBits(track, deep, b, lv[k], levelBits(track, deep, b, lv[k]) | d[3]);
   }
-  const problem = rampProblem(st, track);
+  const problem = rampProblem(st, track, deep);
   if (problem) return { ...plan, ok: false, reason: problem };
-  for (const [x, y] of tiles) {
+  tiles.forEach(([x, y], k) => {
     const i = idx(x, y);
-    if (!(st.track[i] & HAS) && mode !== "tunnel" && !isWater(st, i) && st.level[i]) clearLot(st, i);
-  }
+    if (lv[k] === SURFACE && !hasSurfaceTrack(st, i) && !isWater(st, i) && st.level[i]) clearLot(st, i);
+  });
   st.track = track;
+  st.deep = deep;
   st.money -= plan.cost;
   st.spent += plan.cost;
   emit(st, { type: "build", cost: plan.cost, tiles: tiles.length, mode });
@@ -526,6 +587,7 @@ export function planTunnelUpgrade(st, tiles) {
     const i = idx(x, y);
     if (!(st.track[i] & HAS)) return { ok: false, cost, reason: "Drag along existing track to sink it." };
     if (st.track[i] & TUNNEL) continue;
+    if (bitsAt(st, i, UNDER) & HAS) return { ok: false, cost, reason: "A tunnel already runs under this track. Sink the stretch beside it, or move one of them." };
     if (depotAt(st, x, y)) return { ok: false, cost, reason: "Depots stay above ground: move it off this stretch first." };
     const s = stationAt(st, x, y);
     if (s?.bus) return { ok: false, cost, reason: `${s.name} is a bus stop on this street, and bus stops can't stand over a tunnel. Move it first.` };
@@ -537,7 +599,7 @@ export function planTunnelUpgrade(st, tiles) {
     track[i] |= TUNNEL;
   }
   if (!n) return { ok: false, cost, reason: "That's underground already." };
-  const problem = rampProblem(st, track);
+  const problem = rampProblem(st, track, deepOf(st));
   if (problem) return { ok: false, cost, n, reason: problem };
   if (cost > st.money) return { ok: false, cost, n, stations, reason: "Not enough money." };
   return { ok: true, cost, n, stations, reason: null, track };
@@ -757,10 +819,14 @@ export function bulldoze(st, x, y) {
   }
   if (st.track[i] & HAS) {
     const refund = bulldozeRefund(st, x, y);
-    for (const [dx, dy, bit, opp] of DIRS) {
-      if (st.track[i] & bit && inBounds(x + dx, y + dy)) st.track[idx(x + dx, y + dy)] &= ~opp;
+    const level = hasSurfaceTrack(st, i) ? SURFACE : UNDER, deep = deepOf(st);
+    const m = bitsAt(st, i, level);
+    for (const [, , bit, opp] of DIRS) {
+      if (!(m & bit)) continue;
+      const r = linkOf(st, i, level, bit);
+      if (r) setLevelBits(st.track, deep, r.n, r.level, bitsAt(st, r.n, r.level) & ~opp);
     }
-    st.track[i] = 0;
+    setLevelBits(st.track, deep, i, level, 0);
     st.money += refund;
     recomputeLines(st);
     emit(st, { type: "bulldoze", refund });
@@ -770,19 +836,29 @@ export function bulldoze(st, x, y) {
 }
 
 // ---------------------------------------------------------------- lines
+/** A station's place in the track graph: its tile, on the tunnel level if it's underground. */
+const nodeOf = (s) => idx(s.x, s.y) + (s.under ? W * H : 0);
+/** Track-graph nodes (tile + level × W·H) one step on from node c. */
+function nextNodes(st, c) {
+  const WH = W * H, t = c % WH, level = c >= WH ? UNDER : SURFACE;
+  const m = bitsAt(st, t, level), out = [];
+  for (const [, , bit] of DIRS) {
+    if (!(m & bit)) continue;
+    const r = linkOf(st, t, level, bit);
+    if (r) out.push(r.n + r.level * WH);
+  }
+  return out;
+}
 function bfs(st, a, b) {
-  const start = idx(a.x, a.y), goal = idx(b.x, b.y);
+  const start = nodeOf(a), goal = nodeOf(b);
   if (start === goal) return [start];
-  const prev = new Int32Array(W * H).fill(-1);
+  const prev = new Int32Array(2 * W * H).fill(-1);
   prev[start] = start;
   const q = [start];
   for (let h = 0; h < q.length; h++) {
     const c = q[h];
     if (c === goal) break;
-    const cx = c % W, cy = (c / W) | 0;
-    for (const [dx, dy, bit] of DIRS) {
-      if (!(st.track[c] & bit)) continue;
-      const n = idx(cx + dx, cy + dy);
+    for (const n of nextNodes(st, c)) {
       if (prev[n] !== -1) continue;
       prev[n] = c;
       q.push(n);
@@ -801,13 +877,14 @@ function recomputeLine(st, line) {
   for (let k = 0; k < seq.length; k++) {
     const s = stationById(st, seq[k]);
     if (!s) { line.broken = true; line.path = null; return; }
-    if (k === 0) { tiles.push(line.ferry ? s.berth ?? idx(s.x, s.y) : idx(s.x, s.y)); stops.push(0); continue; }
+    if (k === 0) { tiles.push(line.ferry ? s.berth ?? idx(s.x, s.y) : line.bus ? idx(s.x, s.y) : nodeOf(s)); stops.push(0); continue; }
     const p = line.ferry ? waterBfs(st, stationById(st, seq[k - 1]), s) : line.bus ? roadBfs(st, stationById(st, seq[k - 1]), s) : bfs(st, stationById(st, seq[k - 1]), s);
     if (!p) { line.broken = true; line.path = null; return; }
     tiles.push(...p.slice(1));
     stops.push(tiles.length - 1);
   }
-  line.path = tiles.map((i) => [i % W, (i / W) | 0]);
+  // [x, y] on the street, [x, y, 1] on the tunnel level
+  line.path = tiles.map((n) => (n >= W * H ? [n % W, ((n - W * H) / W) | 0, 1] : [n % W, (n / W) | 0]));
   line.stops = stops;
   line.length = tiles.length - 1;
   line.broken = line.length < 1;
@@ -1155,7 +1232,9 @@ function pathAt(line, s, dir) {
   const dx = (b[0] - a[0]) * dir, dy = (b[1] - a[1]) * dir;
   // extrapolate past the ends so a vehicle at a terminus keeps its full length
   const over = s - c;
-  return { x: a[0] + (b[0] - a[0]) * f + (b[0] - a[0]) * over, y: a[1] + (b[1] - a[1]) * f + (b[1] - a[1]) * over, dx, dy };
+  // lv: 0 on the street, 1 on the tunnel level, in between on a ramp
+  const lv = (a[2] ?? 0) + ((b[2] ?? 0) - (a[2] ?? 0)) * f;
+  return { x: a[0] + (b[0] - a[0]) * f + (b[0] - a[0]) * over, y: a[1] + (b[1] - a[1]) * f + (b[1] - a[1]) * over, dx, dy, lv };
 }
 
 /** Sample points along a vehicle's body, tail to head. */
@@ -1178,6 +1257,7 @@ function spotFree(st, v, line, s) {
     if (o === v || o.depot || o.stalled || (VEHICLES[o.type]?.kind === "ferry") !== boat) continue;
     const oLen = VEHICLES[o.type].len;
     for (const q of bodyPoints(st, o)) {
+      if (Math.abs(q.lv - c.lv) >= 0.5) continue; // one on the street, one in the tunnel below
       if (Math.abs(q.x - c.x) + Math.abs(q.y - c.y) < len / 2 + oLen / 4 + FOLLOW_GAP + 0.6) return false;
     }
   }
@@ -1205,6 +1285,7 @@ function roomAndBlocker(st, v, line, want) {
     if (o === v || o.stalled || o.depot || (VEHICLES[o.type]?.kind === "ferry") !== boat) continue;
     for (const q of bodyPoints(st, o)) {
       if (q.dx !== head.dx || q.dy !== head.dy) continue; // other lane or crossing traffic
+      if (Math.abs(q.lv - head.lv) >= 0.5) continue; // one on the street, one in the tunnel below
       const rx = q.x - head.x, ry = q.y - head.y;
       const along = rx * head.dx + ry * head.dy;
       const lat = Math.abs(rx * head.dy - ry * head.dx);
@@ -1282,8 +1363,10 @@ function moveVehicle(st, v, dt) {
   limit *= st.weatherSlow ?? 1; // snow slows everything down
   if (!line.ferry) {
     const at = pathAt(line, v.pos, v.dir), ti = idx(Math.round(at.x), Math.round(at.y));
-    limit *= congestionAt(st, ti); // and so do cars
-    if (st.works?.length && !(st.track[ti] & TUNNEL) && worksAt(st, ti)) limit *= WORKS_SLOW; // and the roadworks
+    if (at.lv < 0.5) {
+      limit *= congestionAt(st, ti); // and so do cars
+      if (st.works?.length && worksAt(st, ti)) limit *= WORKS_SLOW; // and the roadworks
+    }
   }
   limit = Math.min(limit, Math.sqrt(2 * brake * dist) + 0.12);
   let room = roomAhead(st, v, line, 4);
@@ -1706,7 +1789,7 @@ export function serialize(st) {
   const o = { ...st, events: [] };
   o.stations = st.stations.map((s) => (s.waiting?.length ? { ...s, waiting: s.waiting.map(packPassenger) } : s));
   o.vehicles = st.vehicles.map((v) => (v.load?.length ? { ...v, load: v.load.map(packPassenger) } : v));
-  for (const k of ["level", "variant", "use", "landmark", "track", "zone", "road", "streetRule", "streetSign"]) if (st[k]) o[k] = Array.from(st[k]);
+  for (const k of ["level", "variant", "use", "landmark", "track", "deep", "zone", "road", "streetRule", "streetSign"]) if (st[k]) o[k] = Array.from(st[k]);
   return JSON.stringify(o);
 }
 
@@ -1718,6 +1801,7 @@ export function deserialize(json) {
   o.use = o.use ? Uint8Array.from(o.use) : startUses(o.grid, o.variant); // older saves: the starting mix
   o.landmark = Int8Array.from(o.landmark);
   o.track = Uint8Array.from(o.track);
+  o.deep = o.deep ? Uint8Array.from(o.deep) : new Uint8Array(W * H); // older saves: one level per tile
   for (const s of o.stations) { s.group ??= s.id; s.platform ??= 1; s.fun ??= 0; }
   for (const s of o.stations) if (s.waiting) s.waiting = s.waiting.map(unpackPassenger);
   for (const v of o.vehicles) if (v.load) v.load = v.load.map(unpackPassenger);
@@ -1877,7 +1961,7 @@ export function problemReport(st) {
     }
   }
   for (const w of st.works ?? []) {
-    const hit = st.lines.filter((l) => !l.ferry && l.path?.some(([px, py]) => w.tiles.includes(idx(px, py)) && !(st.track[idx(px, py)] & TUNNEL))).map((l) => l.number);
+    const hit = st.lines.filter((l) => !l.ferry && l.path?.some(([px, py, pl]) => !pl && w.tiles.includes(idx(px, py)))).map((l) => l.number);
     if (!hit.length) continue;
     const hours = Math.max(1, Math.round((w.end - st.t) / GAME_HOUR));
     out.list.push({ kind: "works", sev: 1.2 + hit.length * 0.15, x: w.x, y: w.y, works: w.id, hurry: w.hurried ? null : { id: w.id, cost: WORKS_HURRY },
@@ -2443,18 +2527,13 @@ export function depotsFor(st, line) {
   const onLine = new Set(line.path.map(([x, y]) => idx(x, y)));
   return st.depots.filter((d) => {
     // flood along connected track from the depot until we touch the line
-    const seen = new Uint8Array(W * H);
+    const seen = new Uint8Array(2 * W * H);
     const q = [idx(d.x, d.y)];
     seen[q[0]] = 1;
     for (let h = 0; h < q.length; h++) {
       const c = q[h];
-      if (onLine.has(c)) return true;
-      const cx = c % W, cy = (c / W) | 0;
-      for (const [dx, dy, bit] of DIRS) {
-        if (!(st.track[c] & bit)) continue;
-        const n = idx(cx + dx, cy + dy);
-        if (!seen[n]) { seen[n] = 1; q.push(n); }
-      }
+      if (onLine.has(c % (W * H))) return true;
+      for (const n of nextNodes(st, c)) if (!seen[n]) { seen[n] = 1; q.push(n); }
     }
     return false;
   });
@@ -2478,11 +2557,11 @@ function junctionsAhead(st, v, line) {
   for (let j = 1; j <= 2; j++) {
     const k = k0 + v.dir * j;
     if (k < 0 || k > line.length) break;
-    const [jx, jy] = line.path[k];
-    if (!isJunction(st, idx(jx, jy))) continue;
+    const [jx, jy, jl = 0] = line.path[k];
+    if (connCount(bitsAt(st, idx(jx, jy), jl ? UNDER : SURFACE) & 15) < 3) continue; // a junction on this vehicle's level
     const entry = (k - v.dir * 0.5 - hs) * v.dir;
     if (entry < 0) continue;
-    out.push({ k, jx, jy, entry });
+    out.push({ k, jx, jy, jl, entry });
   }
   return out;
 }
@@ -2500,7 +2579,7 @@ function inside(st, v, x, y) {
 function junctionHold(st, v, line) {
   const ahead = junctionsAhead(st, v, line);
   if (!ahead.length) return null;
-  const { k, jx, jy, entry } = ahead[0];
+  const { k, jx, jy, jl, entry } = ahead[0];
   const [px, py] = line.path[k - v.dir] ?? line.path[k];
   const inDx = (jx - px), inDy = (jy - py);
   const ex = line.path[k + v.dir];
@@ -2510,6 +2589,7 @@ function junctionHold(st, v, line) {
     if (o === v || o.depot || o.stalled) continue;
     for (const q of bodyPoints(st, o)) {
       const tx = Math.round(q.x), ty = Math.round(q.y);
+      if (Math.abs(q.lv - jl) >= 0.5) continue; // on the other level
       // crossing traffic inside the box
       if (tx === jx && ty === jy) {
         const crossing = (q.dx * inDx + q.dy * inDy) === 0 && !(q.dx === outDx && q.dy === outDy);
@@ -2527,7 +2607,7 @@ function junctionHold(st, v, line) {
     for (const o of st.vehicles) {
       if (o === v || o.depot || o.stalled || o.waitJ !== idx(jx, jy) || o.waitSince == null) continue;
       const ol = lineById(st, o.line);
-      const oa = ol?.path && junctionsAhead(st, o, ol).find((q) => q.jx === jx && q.jy === jy);
+      const oa = ol?.path && junctionsAhead(st, o, ol).find((q) => q.jx === jx && q.jy === jy && q.jl === jl);
       if (!oa) continue;
       const [opx, opy] = ol.path[oa.k - o.dir] ?? ol.path[oa.k];
       if ((jx - opx) * inDx + (jy - opy) * inDy !== 0) continue; // same or opposite direction: no conflict
@@ -2540,7 +2620,7 @@ function junctionHold(st, v, line) {
       if (o === v || o.depot || o.stalled || o.line === v.line) continue;
       const ol = lineById(st, o.line);
       if (!ol?.priority || !ol.path || o.dwell > 0) continue;
-      if (junctionsAhead(st, o, ol).some((q) => q.jx === jx && q.jy === jy && q.entry < 1.6)) { blocked = o.id; break; }
+      if (junctionsAhead(st, o, ol).some((q) => q.jx === jx && q.jy === jy && q.jl === jl && q.entry < 1.6)) { blocked = o.id; break; }
     }
   }
   if (blocked == null) return null;
@@ -2840,7 +2920,7 @@ function pickWorks(st, r) {
   let pool = [];
   if (r() < 0.6) {
     // most often somewhere your trams or buses run in the street: you'll notice
-    for (const l of st.lines) if (!l.ferry) for (const [x, y] of l.path ?? []) { const i = idx(x, y); if (ok(i)) pool.push(i); }
+    for (const l of st.lines) if (!l.ferry) for (const [x, y, pl] of l.path ?? []) { const i = idx(x, y); if (!pl && ok(i)) pool.push(i); }
   }
   if (!pool.length) {
     const tl = trafficLevels(st);
@@ -2886,7 +2966,7 @@ function runWorks(st) {
   const w = { id: (st.worksId = (st.worksId ?? 0) + 1), ...pick, start: st.t, end: st.t + DAY };
   st.works.push(w);
   st.worksVer = (st.worksVer ?? 0) + 1;
-  const hit = st.lines.filter((l) => !l.ferry && l.path?.some(([px, py]) => w.tiles.includes(idx(px, py)))).map((l) => l.number);
+  const hit = st.lines.filter((l) => !l.ferry && l.path?.some(([px, py, pl]) => !pl && w.tiles.includes(idx(px, py)))).map((l) => l.number);
   emit(st, { type: "works", works: w, lines: hit });
 }
 /** Pay the crew to finish within the hour. */

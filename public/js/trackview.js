@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { parts, toWorld, LAND_TOP } from "./geo.js";
 import { W, H } from "./map.js";
-import { HAS, TUNNEL, N, E, S, WEST, isHead } from "./world.js";
+import { HAS, TUNNEL, N, E, S, WEST, isHead, bitsAt } from "./world.js";
 
 const SURFACE = "#ffd24a", UNDER = "#b07cff", STOP = "#ffffff";
 
@@ -28,6 +28,17 @@ export function createTrackView(ctx) {
       const t = st.track[i];
       if (!(t & HAS)) continue;
       const under = !!(t & TUNNEL);
+      // a tunnel running under street track: drawn first, wider, so it shows round the yellow
+      const below = under ? 0 : bitsAt(st, i, 1);
+      if (below & HAS) {
+        const [bx, bz] = toWorld(i % W, (i / W) | 0);
+        for (const [bit, dx, dz] of [[N, 0, -1], [E, 1, 0], [S, 0, 1], [WEST, -1, 0]]) {
+          if (!(below & bit)) continue;
+          p.add(new THREE.BoxGeometry(dx ? 0.5 : 0.24, 0.018, dz ? 0.5 : 0.24), UNDER, { x: bx + dx * 0.25, y: LAND_TOP + 0.035, z: bz + dz * 0.25 });
+        }
+        p.add(new THREE.CylinderGeometry(0.15, 0.15, 0.02, 12), UNDER, { x: bx, y: LAND_TOP + 0.036, z: bz });
+        any = true;
+      }
       const col = under ? UNDER : SURFACE;
       const [wx, wz] = toWorld(i % W, (i / W) | 0);
       // a fat ribbon from the tile's middle to each edge it connects to, and a knob in the middle

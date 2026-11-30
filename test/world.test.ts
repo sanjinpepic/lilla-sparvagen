@@ -1882,3 +1882,80 @@ describe("moving stations and sinking track", () => {
     expect(G.depotAt(st, 30, STREET_Y)).toBeFalsy();
   });
 });
+
+describe("tunnels as their own level", () => {
+  const bits = (st: any, x: number, y: number, level: number) => G.bitsAt(st, idx(x, y), level);
+  test("a tunnel passes under street track and leaves it alone", () => {
+    const st: any = newGame();
+    const [a, b] = starter(st, 24, 46);
+    const tram = createLine(st, [a.id, b.id]).line;
+    st.money = 1e6;
+    const before = bits(st, 35, STREET_Y, G.SURFACE);
+    const plan: any = planTrack(st, lPath(35, STREET_Y - 6, 35, STREET_Y + 6), "tunnel");
+    expect(plan.ok).toBe(true);
+    expect(plan.under).toBe(1);
+    expect(buildTrack(st, lPath(35, STREET_Y - 6, 35, STREET_Y + 6), "tunnel").ok).toBe(true);
+    expect(bits(st, 35, STREET_Y, G.SURFACE)).toBe(before); // the street track is untouched
+    expect(bits(st, 35, STREET_Y, G.UNDER) & 15).toBe(G.N | G.S); // and the tunnel runs straight under it
+    expect(tram.broken).toBe(false);
+    expect(tram.path.some((p: any) => p[2])).toBe(false); // the tram stays on the street
+    // a metro on the new tunnel runs under the tram's street
+    const n = placeStation(st, 35, STREET_Y - 5).station, s = placeStation(st, 35, STREET_Y + 5).station;
+    expect(n.under && s.under).toBe(true);
+    const metro = createLine(st, [n.id, s.id]).line;
+    expect(metro.broken).toBe(false);
+    expect(metro.path.find((p: any) => p[0] === 35 && p[1] === STREET_Y)?.[2]).toBe(1);
+  });
+
+  test("a tunnel along a street with tram track, and street track over a tunnel", () => {
+    const st: any = newGame();
+    const [a, b] = starter(st, 24, 46);
+    const tram = createLine(st, [a.id, b.id]).line;
+    st.money = 1e6;
+    // a metro right under the tram street, joined on beyond both ends
+    const r: any = buildTrack(st, lPath(20, STREET_Y, 50, STREET_Y), "tunnel");
+    expect(r.ok).toBe(true);
+    expect(bits(st, 30, STREET_Y, G.UNDER) & 15).toBe(G.E | G.WEST);
+    expect(tram.broken).toBe(false);
+    expect(tram.length).toBe(22);
+    // bulldozing takes the street track first, then the tunnel under it
+    expect(G.bulldoze(st, 30, STREET_Y).what).toBe("track");
+    expect(G.hasSurfaceTrack(st, idx(30, STREET_Y))).toBe(false);
+    expect(G.isTunnel(st, idx(30, STREET_Y))).toBe(true);
+    expect(tram.broken).toBe(true);
+    // lay the street track again: it goes on top, the tunnel stays below
+    expect(buildTrack(st, lPath(29, STREET_Y, 31, STREET_Y)).ok).toBe(true);
+    expect(tram.broken).toBe(false);
+    expect(bits(st, 30, STREET_Y, G.UNDER) & 15).toBe(G.E | G.WEST);
+    // and it all survives a save
+    const back: any = deserialize(serialize(st));
+    expect(G.bitsAt(back, idx(30, STREET_Y), G.UNDER) & 15).toBe(G.E | G.WEST);
+    expect(G.hasSurfaceTrack(back, idx(30, STREET_Y))).toBe(true);
+  });
+
+  test("a vehicle in the tunnel doesn't block a tram on the street above", () => {
+    const st: any = newGame();
+    const [a, b] = starter(st, 24, 46);
+    const tram = createLine(st, [a.id, b.id]).line;
+    st.money = 1e6;
+    expect(buildTrack(st, lPath(20, STREET_Y, 50, STREET_Y), "tunnel").ok).toBe(true);
+    const m1 = placeStation(st, 21, STREET_Y).station, m2 = placeStation(st, 50, STREET_Y).station;
+    const metro = createLine(st, [m1.id, m2.id]).line;
+    expect(metro.path.filter((p: any) => p[2]).length).toBeGreaterThan(20);
+    buyVehicle(st, tram.id);
+    buyVehicle(st, metro.id);
+    const [tv, mv] = st.vehicles;
+    // put them right on top of each other, heading the same way
+    Object.assign(tv, { depot: false, pos: 10, dir: 1, dwell: 0 });
+    Object.assign(mv, { depot: false, pos: 14, dir: 1, dwell: 0 });
+    expect(G.blockerOf(st, tv)).toBeNull();
+  });
+
+  test("sinking refuses track with a tunnel already under it", () => {
+    const st: any = newGame();
+    starter(st, 24, 46);
+    st.money = 1e6;
+    expect(buildTrack(st, lPath(35, STREET_Y - 4, 35, STREET_Y + 4), "tunnel").ok).toBe(true);
+    expect(G.planTunnelUpgrade(st, lPath(33, STREET_Y, 37, STREET_Y)).reason).toContain("already runs under");
+  });
+});

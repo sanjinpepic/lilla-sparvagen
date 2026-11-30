@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { W, H, DISTRICTS, ZONE } from "./map.js";
 import { toWorld, DROP, LAND_TOP, RAIL_Y, UNDER, hash, parts } from "./geo.js";
-import { HAS, TUNNEL, isOpenDistrict, idx } from "./world.js";
+import { HAS, TUNNEL, isOpenDistrict, idx, bitsAt } from "./world.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
@@ -71,7 +71,7 @@ export function createGround(ctx) {
       // a ramp tile is dug out: its block stops below the sloping trough floor
       const dug = ctx.ramps.has(i) ? DROP + 0.05 : 0;
       // over a tunnel the block stops just above the tunnel's roof, so the tunnel is hollow inside
-      const tunnelBelow = !dug && (ctx.st.track[i] & HAS) && (ctx.st.track[i] & TUNNEL);
+      const tunnelBelow = !dug && (bitsAt(ctx.st, i, 1) & HAS);
       const hgt = tunnelBelow ? LAND_TOP - 0.03 - (RAIL_Y - UNDER + 0.6) : 1.2 - dug;
       m.makeScale(1, hgt, 1).setPosition(wx, LAND_TOP - 0.03 - dug - hgt / 2, wz);
       base.setMatrixAt(k, m);

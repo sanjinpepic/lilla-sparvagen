@@ -1,7 +1,7 @@
 // track geometry (double track)
 import * as THREE from "three";
 import { parts, LANE, colored, PITCH, DROP, toWorld, WATER_Y, LAND_TOP } from "./geo.js";
-import { N, E, S, WEST, HAS, TUNNEL, isWater, idx, stationAt } from "./world.js";
+import { N, E, S, WEST, HAS, TUNNEL, isWater, idx, stationAt, bitsAt, linkOf } from "./world.js";
 import { W, H, ZONE } from "./map.js";
 
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
@@ -126,11 +126,17 @@ export function createTracks(ctx) {
         for (const d of dirs) add("dash", wx, yy, wz, ROT[d]);
         // a bridge running straight into a tunnel: the mouth sits in a granite knoll
         for (const d of dirs) {
-          const [dx, dy] = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }[d];
-          const j = idx(tx + dx, ty + dy);
-          if (ctx.surface(j) && !ctx.ramps.has(j)) add("portal", wx, LAND_TOP, wz, ROT[d] + Math.PI);
+          const r = linkOf(ctx.st, i, 1, BIT[d]);
+          if (r && r.level === 0 && !ctx.ramps.has(r.n)) add("portal", wx, LAND_TOP, wz, ROT[d] + Math.PI);
         }
         continue;
+      }
+      // a tunnel under this street track: the same, below it
+      const below = bitsAt(ctx.st, i, 1);
+      if (below & HAS) for (const d of ["N", "E", "S", "W"]) {
+        if (!(below & BIT[d])) continue;
+        const r = linkOf(ctx.st, i, 1, BIT[d]);
+        if (r && r.level === 0 && !ctx.ramps.has(r.n)) add("portal", wx, LAND_TOP, wz, ROT[d] + Math.PI);
       }
       const wet = isWater(ctx.st, i);
       const street = !wet && ctx.st.zone[i] === ZONE.STREET;
