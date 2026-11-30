@@ -34,16 +34,38 @@ export function createStations(ctx) {
     }
     return p.merge();
   })();
-  const platformGeo = (() => {
+  // the plain stop's shelter in the style of its day: a timber canopy with a gable in 1904, a
+  // concrete slab on stout posts in the fifties and sixties, steel and glass from the nineties on
+  const eraOf = () => (ctx.st?.mode === "career" ? ctx.st.era ?? 1 : 4);
+  const SHELTER = [null, "wood", "concrete", "concrete", "glass"];
+  const platformGeos = {};
+  const platformGeoFor = (style) => platformGeos[style] ??= (() => {
     const p = parts();
     for (const side of [-1, 1]) {
-      p.add(new THREE.BoxGeometry(0.96, 0.1, 0.14), "#e9e4da", { y: 0.05, z: side * 0.43 });
-      p.add(new THREE.BoxGeometry(0.96, 0.012, 0.025), "#f2c24a", { y: 0.105, z: side * 0.37 });
-      for (const x of [-0.3, 0.3]) p.add(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 5), "#4b5560", { x, y: 0.26, z: side * 0.46 });
-      p.add(new THREE.BoxGeometry(0.78, 0.025, 0.17), "#e7ecef", { y: 0.43, z: side * 0.44 });
+      p.add(new THREE.BoxGeometry(0.96, 0.1, 0.14), style === "wood" ? "#cdbfa8" : "#e9e4da", { y: 0.05, z: side * 0.43 });
+      p.add(new THREE.BoxGeometry(0.96, 0.012, 0.025), style === "wood" ? "#f4f1ea" : "#f2c24a", { y: 0.105, z: side * 0.37 });
+      if (style === "wood") {
+        for (const x of [-0.3, 0.3]) p.add(new THREE.BoxGeometry(0.026, 0.32, 0.026), "#6b4a2e", { x, y: 0.26, z: side * 0.46 });
+        for (const x of [-0.3, 0.3]) p.add(new THREE.BoxGeometry(0.1, 0.018, 0.018), "#6b4a2e", { x: x + 0.04, y: 0.38, z: side * 0.46, rz: 0.7 }); // the knee braces
+        for (const t of [-1, 1]) p.add(new THREE.BoxGeometry(0.8, 0.02, 0.12), "#2f5a3e", { y: 0.44, z: side * 0.44 + t * 0.05, rx: -t * 0.35 }); // a green gabled roof
+        p.add(new THREE.BoxGeometry(0.8, 0.03, 0.012), "#f4f1ea", { y: 0.41, z: side * 0.44 - side * 0.1 }); // fretwork trim along the eave
+        p.add(new THREE.BoxGeometry(0.2, 0.02, 0.05), "#8a6a4a", { y: 0.15, z: side * 0.46 }); // a bench
+      } else if (style === "concrete") {
+        for (const x of [-0.3, 0.3]) p.add(new THREE.BoxGeometry(0.05, 0.32, 0.05), "#a9a59c", { x, y: 0.26, z: side * 0.46 });
+        p.add(new THREE.BoxGeometry(0.82, 0.05, 0.2), "#b8b3a8", { y: 0.44, z: side * 0.44 });
+        p.add(new THREE.BoxGeometry(0.4, 0.16, 0.02), "#9c968b", { y: 0.2, z: side * 0.52 }); // a windbreak wall
+        p.add(new THREE.BoxGeometry(0.2, 0.025, 0.05), "#c96a3a", { y: 0.15, z: side * 0.48 }); // an orange plastic bench
+      } else {
+        for (const x of [-0.3, 0.3]) p.add(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 5), "#4b5560", { x, y: 0.26, z: side * 0.46 });
+        p.add(new THREE.BoxGeometry(0.78, 0.025, 0.17), "#e7ecef", { y: 0.43, z: side * 0.44 });
+        p.add(new THREE.BoxGeometry(0.5, 0.24, 0.008), "#cfe1ec", { y: 0.24, z: side * 0.52 }); // the glass back
+        p.add(new THREE.BoxGeometry(0.06, 0.18, 0.02), "#2a2f33", { x: 0.33, y: 0.2, z: side * 0.5 }); // a departures screen
+        p.add(new THREE.BoxGeometry(0.2, 0.02, 0.05), "#8a6a4a", { y: 0.15, z: side * 0.48 });
+      }
     }
-    p.add(new THREE.CylinderGeometry(0.012, 0.012, 0.55, 5), "#4b5560", { x: 0.44, y: 0.37, z: 0.47 });
-    p.add(new THREE.BoxGeometry(0.02, 0.09, 0.16), "#1f5fae", { x: 0.44, y: 0.62, z: 0.47 });
+    p.add(new THREE.CylinderGeometry(0.012, 0.012, 0.55, 5), style === "wood" ? "#2a2f33" : "#4b5560", { x: 0.44, y: 0.37, z: 0.47 });
+    if (style === "wood") p.add(new THREE.CylinderGeometry(0.06, 0.06, 0.016, 16), "#f4f1ea", { x: 0.44, y: 0.62, z: 0.47, rz: Math.PI / 2 }); // an enamel disc
+    else p.add(new THREE.BoxGeometry(0.02, 0.09, 0.16), "#1f5fae", { x: 0.44, y: 0.62, z: 0.47 });
     return p.merge();
   })();
   // a stop on a street crossing: the cross street runs through, so just painted waiting areas level
@@ -226,14 +248,31 @@ export function createStations(ctx) {
   }
 
   // ---------------------------------------------------------------- bus stops and bus routes
-  const busStopGeo = (() => {
+  const busStopGeos = {};
+  const busStopGeoFor = (style) => busStopGeos[style] ??= (() => {
     const p = parts();
-    p.add(new THREE.BoxGeometry(0.34, 0.02, 0.14), "#9aa4aa", { y: 0.3, z: 0.4 });          // shelter roof
-    p.add(new THREE.BoxGeometry(0.34, 0.26, 0.012), "#cfe1ec", { y: 0.15, z: 0.46 });        // glass back
-    for (const x of [-0.16, 0.16]) p.add(new THREE.BoxGeometry(0.02, 0.3, 0.02), "#3d454c", { x, y: 0.15, z: 0.4 });
-    p.add(new THREE.BoxGeometry(0.2, 0.03, 0.06), "#8a6a4a", { y: 0.08, z: 0.43 });          // bench
-    p.add(new THREE.CylinderGeometry(0.012, 0.012, 0.42, 5), "#3d454c", { x: 0.26, y: 0.21, z: 0.38 });
-    p.add(new THREE.BoxGeometry(0.02, 0.1, 0.1), "#d23b2e", { x: 0.26, y: 0.42, z: 0.38 });   // the red bus sign
+    if (style === "wood") {
+      for (const x of [-0.16, 0.16]) p.add(new THREE.BoxGeometry(0.024, 0.3, 0.024), "#6b4a2e", { x, y: 0.15, z: 0.4 });
+      p.add(new THREE.BoxGeometry(0.36, 0.02, 0.16), "#2f5a3e", { y: 0.3, z: 0.42, rx: 0.15 });
+      p.add(new THREE.BoxGeometry(0.34, 0.2, 0.014), "#8a6a4a", { y: 0.16, z: 0.47 }); // board back
+      p.add(new THREE.BoxGeometry(0.2, 0.03, 0.06), "#8a6a4a", { y: 0.08, z: 0.43 });
+      p.add(new THREE.CylinderGeometry(0.01, 0.01, 0.42, 5), "#2a2f33", { x: 0.26, y: 0.21, z: 0.38 });
+      p.add(new THREE.CylinderGeometry(0.05, 0.05, 0.012, 14), "#f4f1ea", { x: 0.26, y: 0.42, z: 0.38, rz: Math.PI / 2 });
+    } else if (style === "concrete") {
+      for (const x of [-0.15, 0.15]) p.add(new THREE.BoxGeometry(0.04, 0.3, 0.04), "#a9a59c", { x, y: 0.15, z: 0.4 });
+      p.add(new THREE.BoxGeometry(0.38, 0.04, 0.16), "#b8b3a8", { y: 0.31, z: 0.41 });
+      p.add(new THREE.BoxGeometry(0.34, 0.18, 0.02), "#9c968b", { y: 0.12, z: 0.47 });
+      p.add(new THREE.BoxGeometry(0.2, 0.025, 0.06), "#c96a3a", { y: 0.08, z: 0.43 });
+      p.add(new THREE.CylinderGeometry(0.012, 0.012, 0.42, 5), "#3d454c", { x: 0.26, y: 0.21, z: 0.38 });
+      p.add(new THREE.BoxGeometry(0.02, 0.1, 0.1), "#d23b2e", { x: 0.26, y: 0.42, z: 0.38 });
+    } else {
+      p.add(new THREE.BoxGeometry(0.34, 0.02, 0.14), "#9aa4aa", { y: 0.3, z: 0.4 });          // shelter roof
+      p.add(new THREE.BoxGeometry(0.34, 0.26, 0.012), "#cfe1ec", { y: 0.15, z: 0.46 });        // glass back
+      for (const x of [-0.16, 0.16]) p.add(new THREE.BoxGeometry(0.02, 0.3, 0.02), "#3d454c", { x, y: 0.15, z: 0.4 });
+      p.add(new THREE.BoxGeometry(0.2, 0.03, 0.06), "#8a6a4a", { y: 0.08, z: 0.43 });          // bench
+      p.add(new THREE.CylinderGeometry(0.012, 0.012, 0.42, 5), "#3d454c", { x: 0.26, y: 0.21, z: 0.38 });
+      p.add(new THREE.BoxGeometry(0.02, 0.1, 0.1), "#d23b2e", { x: 0.26, y: 0.42, z: 0.38 });   // the red bus sign
+    }
     return p.merge();
   })();
   function pierModel(s) {
@@ -273,7 +312,7 @@ export function createStations(ctx) {
   function busStopModel(s) {
     const g = new THREE.Group();
     const [wx, wz] = toWorld(s.x, s.y);
-    g.add(new THREE.Mesh(busStopGeo, ctx.vcMat), ctx.glowPoints([[0, 0.28, 0.4]], ctx.stationGlowMat));
+    g.add(new THREE.Mesh(busStopGeoFor(SHELTER[eraOf()] ?? "glass"), ctx.vcMat), ctx.glowPoints([[0, 0.28, 0.4]], ctx.stationGlowMat));
     g.position.set(wx, LAND_TOP, wz);
     // face the street: shelters sit along the side of the road
     const ew = (x, y) => ctx.st.zone[idx(x, y)] === ZONE.STREET;
@@ -522,7 +561,7 @@ export function createStations(ctx) {
     grandHall,
     kioskGeo,
     portalGeo,
-    platformGeo,
+    get platformGeo() { return platformGeoFor(SHELTER[eraOf()] ?? "glass"); },
     crossingPlatformGeo,
     OUTER,
     curvePlatformGeo,

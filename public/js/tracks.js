@@ -1,6 +1,6 @@
 // track geometry (double track)
 import * as THREE from "three";
-import { parts, LANE, colored, PITCH, DROP, toWorld, WATER_Y, LAND_TOP, ELEV, PITCH_UP } from "./geo.js";
+import { parts, LANE, colored, PITCH, DROP, toWorld, WATER_Y, LAND_TOP, ELEV, PITCH_UP, hash, CURB } from "./geo.js";
 import { N, E, S, WEST, HAS, TUNNEL, isWater, idx, stationAt, bitsAt, linkOf, isLevelCrossing, crossingsBusy } from "./world.js";
 import { W, H, ZONE } from "./map.js";
 
@@ -258,6 +258,20 @@ export function createTracks(ctx) {
     for (let k = 0; k < 6; k++) p.add(new THREE.BoxGeometry(0.075, 0.022, 0.022), k % 2 ? "#e9e6df" : "#d23b33", { x: 0.04 + k * 0.075 });
     return p.merge();
   })();
+  // and while they're down, people on foot and on bikes wait on the sidewalk either side
+  const waitGeos = ["#3a5f7a", "#b2463a", "#5d6b3a", "#c9a23a"].map((coat, k) => {
+    const p = parts();
+    if (k === 3) { // a cyclist, astride the bike
+      for (const x of [-0.04, 0.04]) p.add(new THREE.TorusGeometry(0.022, 0.004, 4, 10), "#1d2329", { x, y: 0.024 });
+      p.add(new THREE.BoxGeometry(0.08, 0.006, 0.006), "#2f6fd1", { y: 0.03 });
+      p.add(new THREE.CapsuleGeometry(0.015, 0.03, 2, 6), coat, { y: 0.07 });
+      p.add(new THREE.SphereGeometry(0.013, 8, 6), "#f1c9a5", { y: 0.106 });
+    } else {
+      p.add(new THREE.CapsuleGeometry(0.016, 0.03, 2, 6), coat, { y: 0.032 });
+      p.add(new THREE.SphereGeometry(0.014, 8, 6), "#f1c9a5", { y: 0.072 });
+    }
+    return p.merge();
+  });
   const boomLampMat = new THREE.MeshBasicMaterial({ color: "#ff3b2f" });
   const boomLampGeo = new THREE.BoxGeometry(0.03, 0.03, 0.03);
   let booms = [];
@@ -288,8 +302,19 @@ export function createTracks(ctx) {
         arms.push(pivot);
         lamps.push(lamp);
       }
+      const waiting = [];
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        if (hash(i, 90 + sx + sz * 3) < 0.35) continue;
+        const k = Math.floor(hash(i, 95 + sx + sz * 3) * waitGeos.length);
+        const m = new THREE.Mesh(waitGeos[k], ctx.vcMat);
+        m.position.set(sx * (k === 3 ? 0.66 : 0.6), CURB, sz * (k === 3 ? 0.38 : 0.455));
+        m.rotation.y = k === 3 ? 0 : sx > 0 ? Math.PI : 0;
+        m.visible = false; m.castShadow = true;
+        g.add(m);
+        waiting.push(m);
+      }
       group.add(g);
-      booms.push({ i, arms, lamps, a: 0 });
+      booms.push({ i, arms, lamps, waiting, a: 0 });
     }
   }
   /** Swing the booms: down (and the lamps blinking) while a vehicle is near. Cars read boomsDown. */
@@ -303,6 +328,7 @@ export function createTracks(ctx) {
       b.a += Math.max(-dt * 1.2, Math.min(dt * 1.6, want - b.a));
       if (want || b.a > 0.05) boomsDown.add(b.i);
       for (const p of b.arms) p.rotation.z = (1 - b.a) * (Math.PI / 2) * 0.95; // upright when open, flat across when shut
+      for (const m of b.waiting) m.visible = b.a > 0.6;
       for (const [k, l] of b.lamps.entries()) l.visible = want > 0 && (k % 2 === 0 ? blink : !blink);
     }
   }

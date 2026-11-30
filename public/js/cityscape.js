@@ -192,6 +192,32 @@ export function createCityscape(ctx) {
       if (shop) awnings(0.17, 0.7);
     };
     if (d.look === "haga" || (d.look === "majorna" && r(70) < 0.6)) { landshovding(); return out; }
+    // the city changing with the eras: Norrmalm's Klara and Nordstaden torn down for modernist blocks
+    // and the five Hötorget towers in the 1960s, the Million Programme's long slabs out in the suburbs,
+    // and by 2002 new eco quarters (Hammarby Sjöstad, Eriksberg) in wood and glass with green roofs
+    const era = ctx.st.mode === "career" ? ctx.st.era ?? 1 : 4;
+    if (d.era3 === "modern" && era >= 3 && r(90) < 0.55) {
+      const tower = lv >= 2 && r(91) < 0.18;
+      const floors = tower ? 7 + Math.floor(r(92) * 3) : 3 + lv;
+      const h = 0.18 + floors * 0.24;
+      out.push({ t: "body", style: "modern", w: tower ? 0.62 : 0.98, d: tower ? 0.62 : 0.98, h, color: choose(["#e8e6df", "#cfd6d9", "#b9c2c6", "#dcd3c2"], r(93)), full: !tower, floors });
+      out.push({ t: "flat", w: tower ? 0.66 : 1.0, d: tower ? 0.66 : 1.0, h: 0.05, y: h, color: "#7d878b" });
+      if (shop) awnings(0.19, 0.86);
+      return out;
+    }
+    if (d.era3 === "million" && era >= 3 && !shop && r(94) < 0.7) {
+      const floors = 6 + Math.floor(r(95) * 3), h = 0.15 + floors * 0.22, rot = r(6) < 0.5 ? 0 : Math.PI / 2;
+      out.push({ t: "body", style: "apt", w: 0.96, d: 0.46, h, rot, color: choose(["#ece6d6", "#d9d2c3", "#c9b9a0", "#e4dccb"], r(96)), floors });
+      out.push({ t: "flat", w: 1.0, d: 0.5, h: 0.05, y: h, rot, color: "#8a9497" });
+      return out;
+    }
+    if (d.era4 === "eco" && era >= 4 && r(97) < 0.4) {
+      const floors = 4 + Math.min(2, lv), h = 0.18 + floors * 0.24;
+      out.push({ t: "body", style: "modern", w: 0.96, d: 0.96, h, color: choose(["#b88a5a", "#d9c9a6", "#8fa883", "#e8e3da", "#c76b4a"], r(98)), full: true, floors });
+      out.push({ t: "flat", w: 1.0, d: 1.0, h: 0.04, y: h, color: "#6fae5a" }); // a green roof
+      if (shop) awnings(0.19, 0.86);
+      return out;
+    }
     if (d.kind === "city" || d.kind === "modern") {
       const floors = 2 + lv + (r(3) < 0.4 ? 1 : 0);
       const h = 0.18 + floors * 0.24;

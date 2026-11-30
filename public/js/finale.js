@@ -195,6 +195,8 @@ function drainEvents() {
       play("goal");
       ctx.setEraLook();
       ctx.R.rebuildTrack(); // new street surfaces for the new era
+      ctx.R.rebuildStations(); // stop shelters in the new style
+      ctx.R.rebuildBuildings(); // and the city's new looks (modernist blocks, the Million Programme, eco quarters)
       ctx.showCard(`<h2 class="withIcon">${pic("🗓️", 24)} ${e.year}: ${ctx.esc(e.title)}</h2><p>${ctx.esc(e.text)}</p><p class="muted">New in the shop: ${Object.entries(KIND_LABEL).map(([k, label]) => { const list = MODELS.filter((q) => G.YEAR_OF[q.id] === e.year && q.kind === k).sort((a, b) => (isLocal(a, G.CITY.name) ? 0 : 1) - (isLocal(b, G.CITY.name) ? 0 : 1)); return list.length ? `${label}: ${list.map((q) => `<b>${ctx.esc(q.short ?? q.name)}</b>`).join(", ")}` : ""; }).filter(Boolean).join(" · ")}. More arrive year by year as your city grows, and it grows busier too.</p>`, [{ label: "Onwards!", cls: "dark", do: () => {} }], () => {});
       ctx.news(`${e.year}: ${e.title}. ${e.text}`);
       ctx.chron("🗓️", `${e.year}: ${e.title}. ${e.text}`);

@@ -564,11 +564,48 @@ export function createLandmarks(ctx) {
       g.add(grp);
     }
     g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    // floodlights at night: warm pools of light at the foot of every landmark and up its face,
+    // and coloured bulbs round the big wheel
+    const pts = [], cols = [], c = new THREE.Color();
+    g.updateMatrixWorld(true);
+    for (const grp of g.children) {
+      const box = new THREE.Box3().setFromObject(grp);
+      if (!isFinite(box.min.x)) continue;
+      const cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2, rx = (box.max.x - box.min.x) / 2, rz = (box.max.z - box.min.z) / 2, top = box.max.y;
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        pts.push(cx + Math.cos(a) * rx * 0.9, LAND_TOP + 0.12, cz + Math.sin(a) * rz * 0.9); c.set("#ffd79a"); cols.push(c.r, c.g, c.b);
+        pts.push(cx + Math.cos(a) * rx * 0.6, LAND_TOP + (top - LAND_TOP) * 0.55, cz + Math.sin(a) * rz * 0.6); c.set("#fff1d0"); cols.push(c.r * 0.7, c.g * 0.7, c.b * 0.7);
+      }
+    }
+    if (wheel && ctx.glowTex) {
+      // bulbs on the rim, turning with it
+      const wp = [], wc = [];
+      for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2; wp.push(Math.cos(a) * 0.8, Math.sin(a) * 0.8, 0); c.set(["#ff6b5a", "#ffd24a", "#7fd0ff", "#a8f08a"][k % 4]); wc.push(c.r, c.g, c.b); }
+      const wg = new THREE.BufferGeometry();
+      wg.setAttribute("position", new THREE.Float32BufferAttribute(wp, 3));
+      wg.setAttribute("color", new THREE.Float32BufferAttribute(wc, 3));
+      const bulbs = new THREE.Points(wg, lightMat);
+      bulbs.frustumCulled = false;
+      wheel.add(bulbs);
+    }
+    if (pts.length && ctx.glowTex) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+      geo.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
+      lights = new THREE.Points(geo, lightMat);
+      lights.frustumCulled = false;
+      g.add(lights);
+    }
     ctx.world.add(g);
   }
+  let lights = null;
+  const lightMat = new THREE.PointsMaterial({ size: 0.55, map: ctx.glowTex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
+  function setGlow(v) { lightMat.opacity = v * 0.75; }
 
   return {
     buildLandmarks,
+    setGlow,
     keyOf,
     updateSkyline,
     get wheel() { return wheel; }, set wheel(v) { wheel = v; },

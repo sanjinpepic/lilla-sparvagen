@@ -1276,6 +1276,23 @@ describe("road and track types", () => {
     expect(G.buildRoad(st, lPath(44, STREET_Y, 46, STREET_Y), "highway").ok).toBe(true);
     expect(G.roadTypeAt(st, idx(45, STREET_Y)).cap).toBeGreaterThan(3);
   });
+  test("rebuilding a street as another road type puts up barriers for a few hours, in straight stretches", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    const before = (st.works ?? []).length;
+    expect(G.buildRoad(st, lPath(40, STREET_Y, 46, STREET_Y), "boulevard").ok).toBe(true);
+    const sites = st.works.slice(before).filter((w: any) => w.rebuild);
+    expect(sites.length).toBe(2); // seven tiles: four and three
+    expect(sites.every((w: any) => w.tiles.length <= 4)).toBe(true);
+    expect(G.worksAt(st, idx(43, STREET_Y))).toBe(true);
+    // the same type again rebuilds nothing
+    const n = st.works.length;
+    expect(G.buildRoad(st, lPath(40, STREET_Y, 46, STREET_Y), "boulevard").ok).toBe(true);
+    expect(st.works.length).toBe(n);
+    // and a few hours later they're gone, without a news item
+    for (let k = 0; k < G.GAME_HOUR * (G.REBUILD_HOURS + 0.5); k++) G.step(st, 1);
+    expect(st.works.some((w: any) => w.rebuild)).toBe(false);
+  });
   test("a highway takes no stops and no track; track can't cross one at grade", () => {
     const st: any = newGame();
     st.money = 1e6;

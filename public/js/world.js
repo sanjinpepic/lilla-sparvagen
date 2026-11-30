@@ -4242,6 +4242,7 @@ export function buildRoad(st, tiles, type = "street") {
   st.road ??= new Uint8Array(W * H);
   st.roadType ??= new Uint8Array(W * H);
   st.roadDir ??= new Uint8Array(W * H);
+  const conv = [], fresh = new Set(tiles.map(([x, y]) => idx(x, y)).filter((i) => st.zone[i] !== ZONE.STREET));
   for (const [k, [x, y]] of tiles.entries()) {
     const i = idx(x, y);
     if (st.zone[i] !== ZONE.STREET) {
@@ -4249,12 +4250,14 @@ export function buildRoad(st, tiles, type = "street") {
       st.zone[i] = ZONE.STREET;
       st.road[i] = 1;
     }
+    conv[k] = st.zone[i] === ZONE.STREET && st.roadType[i] !== t && !fresh.has(i);
     if (st.roadType[i] === 3 && t !== 3) { st.history ??= {}; st.history.highwayGone = (st.history.highwayGone ?? 0) + 1; } // a highway torn down
     st.roadType[i] = t;
     st.roadDir[i] = t === 1 ? roadDirAt(tiles, k) : 0;
     if (t === 3 && st.streetRule) st.streetRule[i] = 0; // a highway has no bus lanes or strollers
   }
   st.roadCount = (st.roadCount ?? 0) + 1;
+  rebuildWorks(st, tiles.filter(([x, y], k) => conv[k]));
   st.money -= plan.cost;
   st.spent += plan.cost;
   emit(st, { type: "build", cost: plan.cost, tiles: tiles.length, mode: "road" });
@@ -4396,6 +4399,31 @@ function runStrikes(st) {
   st.strike = { kind, start: st.t, end: st.t + DAY * 0.75, settled: false, buses: false };
   emit(st, { type: "news", text: `Strike! The ${STRIKE_KIND_NAME[kind]} walk out for the day: half the ${kind === "bus" ? "buses" : kind === "ferry" ? "boats" : `${kind}s`} stay in the depot. Settle it, or hire replacement buses, from the problems list (P).` });
 }
+/**
+ * A street rebuilt as another road type: barriers and a digger along it for a few hours, in
+ * straight stretches of up to four tiles (traffic crawls past, as at any roadworks).
+ */
+export const REBUILD_HOURS = 3;
+function rebuildWorks(st, tiles) {
+  if (!tiles.length || st.backdrop) return;
+  st.works ??= [];
+  const runs = [];
+  let run = [];
+  for (const [x, y] of tiles) {
+    const last = run[run.length - 1], first = run[0];
+    const straight = !last || ((x === first[0] || y === first[1]) && Math.abs(x - last[0]) + Math.abs(y - last[1]) === 1);
+    if (!straight || run.length >= 4) { runs.push(run); run = []; }
+    run.push([x, y]);
+  }
+  if (run.length) runs.push(run);
+  const near = (x, y) => st.stations.filter(isHead).sort((a, b) => Math.abs(a.x - x) + Math.abs(a.y - y) - (Math.abs(b.x - x) + Math.abs(b.y - y)))[0];
+  for (const r of runs.slice(0, 8)) {
+    const [x, y] = r[0], n = near(x, y);
+    const where = n && Math.abs(n.x - x) + Math.abs(n.y - y) <= 6 ? `by ${n.name}` : `in ${DISTRICTS[st.grid[idx(x, y)]]?.name ?? "town"}`;
+    st.works.push({ id: (st.worksId = (st.worksId ?? 0) + 1), tiles: r.map(([px, py]) => idx(px, py)), x, y, where, start: st.t, end: st.t + GAME_HOUR * REBUILD_HOURS, rebuild: true });
+  }
+  st.worksVer = (st.worksVer ?? 0) + 1;
+}
 /** Once a game second: finish the day's roadworks, and some mornings start new ones. */
 function runWorks(st) {
   st.works ??= [];
@@ -4404,7 +4432,7 @@ function runWorks(st) {
     st.works = st.works.filter((q) => q !== w);
     st.worksVer = (st.worksVer ?? 0) + 1;
     emit(st, { type: "worksDone", works: w });
-    emit(st, { type: "news", text: `The roadworks ${w.where} are done${w.hurried ? " (in record time)" : ""}: smooth new asphalt, and the cones go back in the van.` });
+    if (!w.rebuild) emit(st, { type: "news", text: `The roadworks ${w.where} are done${w.hurried ? " (in record time)" : ""}: smooth new asphalt, and the cones go back in the van.` });
   }
   if (st.mode === "challenge" || st.backdrop || st.tutorial != null) return;
   if (st.mode === "career" && st.t < WEEK) return; // the first week is for settling in
@@ -4412,7 +4440,7 @@ function runWorks(st) {
   if (Math.floor(now.hour) !== 7 || st._worksDay === now.day) return;
   st._worksDay = now.day;
   const r = st.rand ?? Math.random;
-  if (st.works.length >= WORKS_MAX || r() > WORKS_CHANCE) return;
+  if (st.works.filter((q) => !q.rebuild).length >= WORKS_MAX || r() > WORKS_CHANCE) return;
   const pick = pickWorks(st, r);
   if (!pick) return;
   const w = { id: (st.worksId = (st.worksId ?? 0) + 1), ...pick, start: st.t, end: st.t + DAY };

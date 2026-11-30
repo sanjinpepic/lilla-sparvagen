@@ -7,13 +7,16 @@ import { MapControls } from "three/addons/controls/MapControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { W, H, DISTRICTS, LANDMARKS, ZONE, CITY, CITIES } from "./map.js";
-import { signalPhase, SIGNAL_CYCLE, isStreetJunction, ctlAt, idx, HAS, TUNNEL, N, E, S, WEST, PATIENCE, VEHICLES, lineById, isWater, stationAt, rampDir, EVENT_TYPES, GAME_HOUR, isOpenDistrict, junctionTiles, trafficLevels, drivesRight, drivable, rampUpDir } from "./world.js";
+import { signalPhase, SIGNAL_CYCLE, isStreetJunction, ctlAt, idx, HAS, TUNNEL, N, E, S, WEST, PATIENCE, VEHICLES, lineById, isWater, stationAt, rampDir, EVENT_TYPES, GAME_HOUR, isOpenDistrict, junctionTiles, trafficLevels, drivesRight, drivable, rampUpDir, monthOf } from "./world.js";
+const G_CITY_SOUTH = () => CITY?.name === "Malmö"; // further south: the summer nights get a little darker
 import { MODEL, noseProfile, noseReach, colorOf } from "./fleet.js";
 import { hash, choose, colored, parts, LAND_TOP, RAIL_Y, WATER_Y, LANE, UNDER, MOUTH, DROP, PITCH, toWorld, FACADES, ROOFS, GLASS, LIT } from "./geo.js";
 export { toWorld };
 import { sectionGeo, boatGeo, jointGeo } from "./vehicleGeo.js";
 import { createConstruction } from "./construction.js";
 import { createStreetLife } from "./streetlife.js";
+import { createTownLife } from "./townlife.js";
+import { createAurora } from "./aurora.js";
 import { createLandUse } from "./landuse.js";
 import { createTrackView } from "./trackview.js";
 import { createEvents } from "./events.js";
@@ -264,6 +267,16 @@ export function createRenderer(canvas) {
     get scene() { return scene; }, get st() { return st; }, get camera() { return camera; }, get controls() { return controls; },
     get vcMat() { return vcMat; }, get eventsKit() { return eventsKit; }, get cityscapeKit() { return cityscapeKit; },
   });
+  // buskers, dog walkers, school children and joggers: see townlife.js
+  const townKit = createTownLife({
+    get scene() { return scene; }, get st() { return st; }, get vcMat() { return vcMat; },
+    get rainAmt() { return eventsKit.rainAmt; }, get season() { return cityscapeKit.season; },
+  });
+  // northern lights on clear winter nights: see aurora.js
+  const auroraKit = createAurora({
+    get scene() { return scene; }, get st() { return st; }, get camera() { return camera; },
+    get rainAmt() { return eventsKit.rainAmt; }, get snowAmt() { return eventsKit.snowAmt; },
+  });
   // the track view while building: see trackview.js
   const trackViewKit = createTrackView({ get scene() { return scene; }, get st() { return st; }, get vehicleMeshes() { return vehicleMeshes; } });
   // the land-use view: see landuse.js
@@ -271,7 +284,7 @@ export function createRenderer(canvas) {
   const { buildingIndex, pops, DAYLIGHT, daylightNow, setSeason, buildGrass, setNature, skyU, SKY_TOP, SKY_HZ, hzTmp, updateAir, buildBuildings } = cityscapeKit;
   // landmarks: see landmarks.js
   const landmarksKit = createLandmarks({
-    get plainMat() { return plainMat; }, get world() { return world; }, get st() { return st; },
+    get plainMat() { return plainMat; }, get world() { return world; }, get st() { return st; }, get glowTex() { return glowTex; },
   });
   const { buildLandmarks } = landmarksKit;
   // track geometry (double track): see tracks.js
@@ -286,7 +299,7 @@ export function createRenderer(canvas) {
     get glowPoints() { return glowPoints; }, get scene() { return scene; }, get st() { return st; },
     get stationGlowMat() { return stationGlowMat; }, get vcMat() { return vcMat; }
   });
-  const { grandHall, kioskGeo, portalGeo, platformGeo, crossingPlatformGeo, OUTER, curvePlatformGeo, cornerOf, STATION_STYLE, glassMat, straightTier, kioskTier, curveTier, buildDepots, pierModel, busStopModel, busRoutes, airportModel, updatePlanes } = stationsKit;
+  const { grandHall, kioskGeo, portalGeo, crossingPlatformGeo, OUTER, curvePlatformGeo, cornerOf, STATION_STYLE, glassMat, straightTier, kioskTier, curveTier, buildDepots, pierModel, busStopModel, busRoutes, airportModel, updatePlanes } = stationsKit;
   // private traffic: see traffic.js
   const trafficKit = createTraffic({
     get carHeadMat() { return carHeadMat; }, get carTailMat() { return carTailMat; }, get poolMat() { return poolMat; },
@@ -305,7 +318,7 @@ export function createRenderer(canvas) {
     get headGlowMat() { return headGlowMat; }, get kioskGeo() { return kioskGeo; },
     get kioskTier() { return kioskTier; }, get lastTime() { return lastTime; }, get people() { return people; },
     get pierModel() { return pierModel; }, get plainMat() { return plainMat; },
-    get boomsDown() { return boomsDown; }, get grandHall() { return grandHall; }, get platformGeo() { return platformGeo; }, get crossingPlatformGeo() { return crossingPlatformGeo; }, get portalGeo() { return portalGeo; }, get ramps() { return ramps; }, get rampsUp() { return rampsUp; },
+    get boomsDown() { return boomsDown; }, get grandHall() { return grandHall; }, get platformGeo() { return stationsKit.platformGeo; }, get crossingPlatformGeo() { return crossingPlatformGeo; }, get portalGeo() { return portalGeo; }, get ramps() { return ramps; }, get rampsUp() { return rampsUp; },
     get riderAt() { return riderAt; }, get scene() { return scene; }, get signNow() { return signNow; },
     get st() { return st; }, get stationGlowMat() { return stationGlowMat; },
     get stationsKit() { return stationsKit; }, get straightTier() { return straightTier; },
@@ -492,6 +505,7 @@ export function createRenderer(canvas) {
     buildLand();
     buildLamps();
     buildBuildings();
+    townKit.build();
     buildTrack();
     buildStations();
     waterKit.build();
@@ -523,13 +537,19 @@ export function createRenderer(canvas) {
     return 0.3;
   }
   let lastTime = { night: -1 };
+  const SNOW_GREY = new THREE.Color("#dfe6ee"), SNOW_TOP = new THREE.Color("#c9d2dc"), SNOW_SKY = new THREE.Color();
+  const WHITE_NIGHT = new THREE.Color("#4a6a9e"), WHITE_HZ = new THREE.Color("#d9a6a0"); // the blue of a June night, the pink glow where the sun hides
   function setTime(hour) {
     const [rise, set] = daylightNow();
     const span = set - rise;
     const el = Math.sin((Math.PI * (hour - rise)) / span); // sun height: up between sunrise and sunset
-    const up = hour >= rise && hour <= set ? el : -Math.abs(Math.sin((Math.PI * (((hour - set) + 24) % 24)) / (24 - span))) * 0.6;
+    // white nights: round midsummer the sun hardly goes down, and the night stays a light blue dusk
+    const deepest = st ? [1, 1, 1, 0.75, 0.38, 0.14, 0.2, 0.55, 1, 1, 1, 1][monthOf(st)] * (G_CITY_SOUTH() ? 1.25 : 1) : 1;
+    const up = hour >= rise && hour <= set ? el : -Math.abs(Math.sin((Math.PI * (((hour - set) + 24) % 24)) / (24 - span))) * 0.6 * Math.min(1, deepest);
     const day = smooth(-0.1, 0.28, up);
     const night = 1 - smooth(-0.22, 0.06, up);
+    // a white night: the sky never gets darker than a deep summer blue, the city in soft light
+    const white = Math.max(0, 1 - deepest) * (1 - day);
     const glow = 1 - smooth(-0.04, 0.22, up); // lights come on a little before dark
     const dusk = Math.max(0, 1 - Math.abs(up) / 0.32) * (1 - night * 0.5);
     const az = (Math.PI * (hour - rise)) / span;
@@ -539,32 +559,36 @@ export function createRenderer(canvas) {
     const rain = eventsKit.rainAmt;
     sun.intensity = 1.95 * day * (1 - rain * 0.55); // grey and overcast in the rain
     sun.color.copy(C("#ff9358")).lerp(C("#fff1d8"), smooth(0.02, 0.45, up));
-    hemi.intensity = (0.3 + 0.82 * day) * (1 - rain * 0.28);
+    hemi.intensity = (0.3 + 0.82 * day + 0.4 * white) * (1 - rain * 0.28);
     hemi.color.copy(C("#5d70a8")).lerp(C("#ffffff"), day);
     hemi.groundColor.copy(C("#1d2438")).lerp(C("#7fa36a"), day);
-    moon.intensity = 0.6 * night;
-    tmpC.copy(SKY.night).lerp(SKY.day, day).lerp(SKY.dusk, dusk * 0.55);
+    moon.intensity = 0.6 * night * (1 - white * 0.5);
+    tmpC.copy(SKY.night).lerp(SKY.day, day).lerp(SKY.dusk, dusk * 0.55).lerp(WHITE_NIGHT, white * 0.75);
     scene.background.copy(tmpC);
-    if (eventsKit.snowAmt > 0.01) tmpC.lerp(C("#dfe6ee"), eventsKit.snowAmt * 0.55); // a grey-white snowstorm sky
+    // a grey-white snowy sky by day, a dull grey one at night; clear on a night of northern lights
+    const snowSky = eventsKit.snowAmt * (1 - auroraKit.amount * 0.85), snowLit = 0.22 + 0.78 * day;
+    if (snowSky > 0.01) tmpC.lerp(SNOW_SKY.copy(SNOW_GREY).multiplyScalar(snowLit), snowSky * 0.55);
     if (rain > 0) tmpC.lerp(RAIN_SKY.copy(RAIN_GREY).multiplyScalar(0.35 + 0.65 * day), rain * 0.7); // low rain clouds
     scene.background.copy(tmpC);
     // the dome: overhead and at the horizon, warmer round sunrise and sunset; haze matches the horizon
     skyU.top.value.copy(SKY_TOP.night).lerp(SKY_TOP.day, day).lerp(SKY_TOP.dusk, dusk * 0.6);
     hzTmp.copy(SKY_HZ.night).lerp(SKY_HZ.day, day).lerp(SKY_HZ.dusk, dusk * 0.75);
-    if (eventsKit.snowAmt > 0.01) { hzTmp.lerp(C("#dfe6ee"), eventsKit.snowAmt * 0.6); skyU.top.value.lerp(C("#c9d2dc"), eventsKit.snowAmt * 0.6); }
+    if (snowSky > 0.01) { hzTmp.lerp(SNOW_SKY.copy(SNOW_GREY).multiplyScalar(snowLit), snowSky * 0.6); skyU.top.value.lerp(SNOW_SKY.copy(SNOW_TOP).multiplyScalar(snowLit), snowSky * 0.6); }
     if (rain > 0) { hzTmp.lerp(RAIN_SKY.copy(RAIN_GREY).multiplyScalar(0.35 + 0.65 * day), rain * 0.7); skyU.top.value.lerp(RAIN_SKY.copy(RAIN_TOP).multiplyScalar(0.3 + 0.7 * day), rain * 0.75); }
+    if (white > 0.01) { hzTmp.lerp(WHITE_HZ, white * 0.7); skyU.top.value.lerp(WHITE_NIGHT, white * 0.6); }
     skyU.horizon.value.copy(hzTmp);
     skyU.sunDir.value.copy(sun.position).sub(sun.target.position).normalize();
     skyU.sunCol.value.copy(sun.color);
     skyU.sunAmt.value = Math.max(day, dusk) * (1 - eventsKit.snowAmt * 0.8) * (1 - rain * 0.85);
     scene.fog.color.copy(hzTmp);
     waterMat.color.copy(WATER.night).lerp(WATER.day, day);
-    stars.material.opacity = night * 0.9;
+    stars.material.opacity = night * 0.9 * (1 - white);
     windowMat.uniforms.uNight.value = glow;
     windowMat.uniforms.uLit.value = litShare(hour);
     lampGlowMat.opacity = glow;
     furnitureKit.setGlow(glow);
     seasonalKit.setGlow(glow);
+    landmarksKit.setGlow(glow);
     stationGlowMat.opacity = glow * 0.9;
     headGlowMat.opacity = 0.15 + glow * 0.85;
     tailGlowMat.opacity = 0.12 + glow * 0.88;
@@ -645,9 +669,14 @@ export function createRenderer(canvas) {
     const k = Math.min(1, (now - fly.t0) / fly.ms);
     const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
     controls.target.lerpVectors(fly.from, fly.to, e);
-    const off = new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
+    const off = fly.dirTo ? fly.dir.clone().lerp(fly.dirTo, e).normalize() : new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
     camera.position.copy(controls.target).add(off.multiplyScalar(fly.d0 + (fly.d1 - fly.d0) * e));
     if (k >= 1) fly = null;
+  }
+  /** Fly to a postcard view: looking at tile (x, y) from `dist` away, from compass bearing `yaw` and `pitch` up. */
+  function postcard(x, y, dist, yaw, pitch, ms = 1400) {
+    flyTo(x, y, dist, ms);
+    fly.dirTo = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
   }
   /** Ground footprint of the view in tile coordinates (for the minimap). */
   function footprint() {
@@ -712,7 +741,8 @@ export function createRenderer(canvas) {
       }
     }
     updateAir(t);
-    if (st) { worksKit.updateWorks(t, now); lifeKit.updateStreetLife(); landKit.updateLandUse(); trackViewKit.updateTrackView(t); trackViewKit.updateLineView(); updateVehicles(t); updateBooms(now / 1000, boomDt(now)); updateWindowPeople(); updatePeople(t); updatePickMarker(t); updateFests(t); updateSnow(t); updateRain(t); animateStationPops(now); updateClouds(t, now); updateRises(now); updateOverlay(t); updateSmoke(t); updateSignals(); updateGuide(t); updatePlanes(t); updateCars(); updateBikesAndPeople(); updateTrafficView(t); }
+    auroraKit.update(t, lastTime?.night ?? 0, dt);
+    if (st) { worksKit.updateWorks(t, now); lifeKit.updateStreetLife(); townKit.update(t, !st.backdrop && camera.position.distanceTo(controls.target) < 40); landKit.updateLandUse(); trackViewKit.updateTrackView(t); trackViewKit.updateLineView(); updateVehicles(t); updateBooms(now / 1000, boomDt(now)); updateWindowPeople(); updatePeople(t); updatePickMarker(t); updateFests(t); updateSnow(t); updateRain(t); animateStationPops(now); updateClouds(t, now); updateRises(now); updateOverlay(t); updateSmoke(t); updateSignals(); updateGuide(t); updatePlanes(t); updateCars(); updateBikesAndPeople(); updateTrafficView(t); }
     stepFly(now);
     if (followKit.follow) updateFollow(dt);
     if (!followKit.follow?.cab) {
@@ -759,7 +789,7 @@ export function createRenderer(canvas) {
     furnitureCounts: () => furnitureKit.counts(), furnitureAt: (kind, n) => furnitureKit.where(kind, n),
     renderer, scene, camera, controls, setState, rebuildTrack, rebuildStations: buildStations, rebuildBuildings: buildBuildings,
     update, pick: pickTile, project, setPreview, resize, focus, pop,
-    setTime, setSeason, panBy, rotateBy, zoomBy, flyTo, footprint, heading, setInterp, get time() { return lastTime; },
+    setTime, setSeason, panBy, rotateBy, zoomBy, flyTo, postcard, daylightNow: () => daylightNow(), get auroraAmount() { return auroraKit.amount; }, footprint, heading, setInterp, get time() { return lastTime; },
     /** The current view as a PNG data URL (for the city portrait). */
     snapshot() { drawFrame(); return renderer.domElement.toDataURL("image/png"); },
     setTiltShift,

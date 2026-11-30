@@ -1,6 +1,6 @@
 // Road bridges and the insides of tunnels
 import * as THREE from "three";
-import { parts, toWorld, LAND_TOP, MOUTH, RAIL_Y, UNDER, LANE } from "./geo.js";
+import { parts, toWorld, LAND_TOP, MOUTH, RAIL_Y, UNDER, LANE, hash } from "./geo.js";
 import { W, H, ZONE } from "./map.js";
 import { idx, HAS, stationAt, bitsAt, linkOf } from "./world.js";
 
@@ -46,6 +46,21 @@ export function createTunnels(ctx) {
   const tunnelRedMat = ctx.glowMat(0.12, "#ff4a3a");
   tunnelRedMat.opacity = 0.95;
   const TUBE_W = 0.37; // half-width inside
+  // a station's name, white on T-bana blue
+  const boards = new Map();
+  function nameBoard(name) {
+    if (boards.has(name)) return boards.get(name);
+    const cv = document.createElement("canvas");
+    cv.width = 512; cv.height = 78;
+    const g = cv.getContext("2d");
+    g.fillStyle = "#1f5fae"; g.fillRect(0, 0, 512, 78);
+    g.fillStyle = "#ffffff"; g.font = "bold 46px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(name, 256, 41, 490);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    boards.set(name, tex);
+    return tex;
+  }
   function buildTunnels() {
     if (tunnelGroup) ctx.scene.remove(tunnelGroup);
     tunnelGroup = new THREE.Group();
@@ -188,6 +203,49 @@ export function createTunnels(ctx) {
         sweep(q.pts, plat, true, TUBE_W - 0.07);
         sweep(q.pts, plat.map(([a, b, c]) => [[-a[0], a[1]], [-b[0], b[1]], c]), true, -(TUBE_W - 0.07));
       }
+    }
+    // station halls, as the driver pulls in: the name on blue boards along both walls, benches,
+    // and the people waiting (as many as wait up top), painted cave art in some (Stockholm style)
+    for (let i = 0; i < W * H; i++) {
+      const tx = i % W, ty = (i / W) | 0, s = stationAt(ctx.st, tx, ty, 1);
+      if (!s) continue;
+      const t = bitsAt(ctx.st, i, 1);
+      const ns = (t & ctx.BIT.N) && (t & ctx.BIT.S), ew = (t & ctx.BIT.E) && (t & ctx.BIT.W);
+      if (!ns === !ew) continue; // straight through only
+      const head = ctx.st.stations.find((q) => q.id === (s.group ?? s.id)) ?? s;
+      const [cx, cz] = toWorld(tx, ty), y0 = railY(1);
+      const g = new THREE.Group();
+      g.position.set(cx, y0, cz);
+      g.rotation.y = ns ? Math.PI / 2 : 0; // local x runs along the track
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.07), new THREE.MeshBasicMaterial({ map: nameBoard(head.name), fog: false }));
+      for (const side of [-1, 1]) {
+        const m = sign.clone();
+        m.position.set(0, 0.3, side * (TUBE_W - 0.004));
+        m.rotation.y = side > 0 ? Math.PI : 0;
+        g.add(m);
+      }
+      const p = parts();
+      const art = ["#c8553d", "#3f7fbf", "#f2c23a", "#2f9d6a"][Math.floor(hash(i, 7) * 4)];
+      for (const side of [-1, 1]) {
+        for (const x of [-0.28, 0.28]) {
+          p.add(new THREE.BoxGeometry(0.1, 0.012, 0.03), "#8a6a4a", { x, y: 0.09, z: side * 0.33 });
+          p.add(new THREE.BoxGeometry(0.1, 0.03, 0.006), "#8a6a4a", { x, y: 0.105, z: side * 0.345 });
+        }
+        if (hash(i, 8) < 0.6) for (let k = 0; k < 5; k++) // splashes of colour on the rock
+          p.add(new THREE.SphereGeometry(0.03 + hash(i, 20 + k) * 0.04, 8, 6), k % 2 ? art : "#f4f1ea", { x: -0.4 + k * 0.2, y: 0.19 + hash(i, 30 + k) * 0.05, z: side * (TUBE_W + 0.02) });
+        const n = Math.min(6, Math.ceil((head.waiting?.length ?? 0) / 8) + 1);
+        for (let k = 0; k < n; k++) {
+          const coat = ["#2f5d8a", "#c8352b", "#f2c23a", "#2f7d5b", "#1d2329", "#7a3d8c"][Math.floor(hash(i, 40 + k + side * 9) * 6)];
+          const x = -0.42 + hash(i, 50 + k + side * 9) * 0.84, z = side * (0.27 + hash(i, 60 + k) * 0.06);
+          p.add(new THREE.CapsuleGeometry(0.016, 0.03, 2, 6), coat, { x, y: 0.092, z });
+          p.add(new THREE.SphereGeometry(0.014, 8, 6), "#f1c9a5", { x, y: 0.132, z });
+        }
+        p.add(new THREE.BoxGeometry(0.012, 0.1, 0.012), "#3b4248", { x: 0.45, y: 0.11, z: side * 0.33 }); // and a clock on a post
+        p.add(new THREE.CylinderGeometry(0.03, 0.03, 0.01, 12), "#ffffff", { x: 0.45, y: 0.18, z: side * 0.33, rx: Math.PI / 2 });
+      }
+      const m = new THREE.Mesh(p.merge(), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+      g.add(m);
+      tunnelGroup.add(g);
     }
     // junction halls: floor and a flat roof over the whole tile, a wall on each side with no
     // branch, and on each side with one, a frame filling in round the tunnel's arch
