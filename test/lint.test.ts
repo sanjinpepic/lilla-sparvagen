@@ -85,7 +85,43 @@ function loadOrder(f: string, a: Analysis, bad: string[]) {
     }
 }
 
-const CHECKS = { dupes, shadows, unknown, loadOrder };
+/**
+ * The renderer and main.js build their pieces with createX({ get name() { ... }, ... }). Every
+ * ctx.name a piece reads must be passed in at its call, or it's undefined at run time.
+ */
+function ctxNames(files: Map<string, Analysis>) {
+  const walk = (n: any, fn: (n: any) => void) => {
+    if (!n || typeof n.type !== "string") return;
+    fn(n);
+    for (const k in n) { if (k === "loc") continue; const v = n[k]; if (Array.isArray(v)) v.forEach((c) => walk(c, fn)); else if (v && typeof v.type === "string") walk(v, fn); }
+  };
+  const needs = new Map<string, { file: string; names: Map<string, number> }>(); // factory -> ctx.name -> line
+  const given = new Map<string, Set<string>>(); // factory -> names passed
+  for (const [f, a] of files) {
+    for (const st of a.ast.body) {
+      const d = st.type === "ExportNamedDeclaration" ? st.declaration : st;
+      if (d?.type !== "FunctionDeclaration" || !/^create[A-Z]/.test(d.id.name) || d.params[0]?.name !== "ctx") continue;
+      const names = new Map<string, number>();
+      walk(d.body, (n) => { if (n.type === "MemberExpression" && !n.computed && n.object.type === "Identifier" && n.object.name === "ctx") names.set(n.property.name, n.loc.start.line); });
+      needs.set(d.id.name, { file: f, names });
+    }
+    walk(a.ast, (n) => {
+      if (n.type !== "CallExpression" || n.callee.type !== "Identifier" || !/^create[A-Z]/.test(n.callee.name) || n.arguments[0]?.type !== "ObjectExpression") return;
+      const set = given.get(n.callee.name) ?? new Set<string>();
+      for (const p of n.arguments[0].properties) if (p.type === "Property" && !p.computed) set.add(p.key.name ?? p.key.value);
+      given.set(n.callee.name, set);
+    });
+  }
+  const bad: string[] = [];
+  for (const [fn, { file, names }] of needs) {
+    const set = given.get(fn);
+    if (!set) continue; // not built with a ctx object literal anywhere we can see
+    for (const [name, line] of names) if (!set.has(name)) bad.push(`ctx.${name} at ${file}:${line} is not passed to ${fn}()`);
+  }
+  return bad;
+}
+
+const CHECKS = { dupes, shadows, unknown, loadOrder, ctxNames };
 const run = (check: (f: string, a: Analysis, bad: string[]) => void, files = parsed) => {
   const bad: string[] = [];
   for (const [f, a] of files) check(f, a, bad);
@@ -98,6 +134,7 @@ describe("lint", () => {
   test("no local name hides an import or a top-level function of its file", () => expect(run(shadows)).toEqual([]));
   test("every name refers to something", () => expect(run(unknown)).toEqual([]));
   test("code that runs at load never reaches a let or const before its line", () => expect(run(loadOrder)).toEqual([]));
+  test("every ctx.name a module reads is passed in where it's built", () => expect(ctxNames(parsed)).toEqual([]));
 
   test("the checks catch the mistakes they are for", () => {
     const lines = (...l: string[]) => snippet(l.join("\n"));
@@ -110,6 +147,7 @@ describe("lint", () => {
     expect(run(loadOrder, lines("const x = later + 1;", "let later = 2;"))).toHaveLength(1);
     // fine: the late const is only reached from a handler, after load
     expect(run(loadOrder, lines("function f() { return late; }", "addEventListener('click', () => f());", "const late = 1;"))).toEqual([]);
-    expect(Object.keys(CHECKS)).toHaveLength(4);
+    expect(ctxNames(lines("export function createRain(ctx) { return ctx.camera.position; }", "createRain({ get scene() { return 1; } });"))).toHaveLength(1);
+    expect(Object.keys(CHECKS)).toHaveLength(5);
   });
 });
