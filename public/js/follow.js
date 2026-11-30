@@ -1,5 +1,8 @@
 // following a vehicle, and the view from the cab
 import * as THREE from "three";
+import { interiorGeo } from "./vehicleGeo.js";
+import { hash } from "./geo.js";
+import { VEHICLES } from "./world.js";
 
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
 export function createFollow(ctx) {
@@ -38,13 +41,82 @@ export function createFollow(ctx) {
       if (off.length() > 16) { off.setLength(16); ctx.camera.position.copy(ctx.controls.target).add(off); }
     }
   }
-  function setCab(on) {
+  // ---- the passenger seat: the carriage you sit in swaps its shell for its inside, and you get a
+  // window seat, looking out a little ahead
+  const hiddenMat = new THREE.MeshBasicMaterial({ visible: false });
+  const riderMat = new THREE.MeshLambertMaterial({ color: "#ffffff" });
+  const riderGeo = new THREE.CapsuleGeometry(0.016, 0.05, 2, 6).translate(0, 0.04, 0);
+  const RIDER_WEAR = ["#2f5d8a", "#c8352b", "#f2c23a", "#2f7d5b", "#e8e2d6", "#7a3d8c", "#1d2329", "#d9784a"];
+  function seatSection(g) {
+    const secs = g.userData.secs.filter((q) => q.userData.inside?.panes.length);
+    return secs[Math.floor(secs.length / 2)] ?? null;
+  }
+  function sitIn(g) {
+    const sec = seatSection(g);
+    if (!sec) return false;
+    const inside = sec.userData.inside;
+    sec.userData.bodyMat = sec.material;
+    sec.material = hiddenMat;
+    sec.userData.hidden = sec.children.filter((ch) => ch.visible);
+    for (const ch of sec.userData.hidden) ch.visible = false;
+    const room = new THREE.Mesh(interiorGeo(g.userData.def, sec.userData.sec, inside), ctx.vcMat);
+    const riders = new THREE.InstancedMesh(riderGeo, riderMat, inside.panes.length * 2);
+    riders.count = 0;
+    room.add(riders);
+    sec.add(room);
+    sec.userData.seated = { room, riders, filled: -1 };
+    // our seat: the window seat nearest the middle, on the right-hand side
+    const pane = [...inside.panes].sort((a, b) => Math.abs(a[0]) - Math.abs(b[0]))[0];
+    follow.seat = { sec, x: pane[0], inside };
+    return true;
+  }
+  function standUp() {
+    const sec = follow?.seat?.sec;
+    if (!sec?.userData.seated) return;
+    sec.remove(sec.userData.seated.room);
+    sec.material = sec.userData.bodyMat;
+    for (const ch of sec.userData.hidden ?? []) ch.visible = true;
+    sec.userData.seated = null;
+    follow.seat = null;
+  }
+  /** The others riding in our carriage, in the seats, as many as are aboard. */
+  function fillSeats(v) {
+    const st = follow.seat.sec.userData.seated, { inside, x: myX } = follow.seat;
+    const share = Math.min(1, (v.load?.length ?? 0) / Math.max(1, VEHICLES[v.type]?.cap ?? 40));
+    const want = Math.round(share * 100);
+    if (want === st.filled) return;
+    st.filled = want;
+    const m = new THREE.Matrix4(), c = new THREE.Color();
+    let n = 0;
+    inside.panes.forEach(([x], k) => {
+      for (const sg of [-1, 1]) {
+        if (x === myX && sg === 1) continue; // that's us
+        if (hash(k * 2 + (sg > 0 ? 1 : 0), v.id * 7 + 3) > share * 1.05) continue;
+        m.makeTranslation(x + 0.004, inside.f + 0.066, sg * inside.wd * 0.94 * 0.27);
+        st.riders.setMatrixAt(n, m);
+        st.riders.setColorAt(n, c.set(RIDER_WEAR[Math.floor(hash(k + 11, v.id + sg) * RIDER_WEAR.length)]));
+        n++;
+      }
+    });
+    st.riders.count = n;
+    st.riders.instanceMatrix.needsUpdate = true;
+    if (st.riders.instanceColor) st.riders.instanceColor.needsUpdate = true;
+  }
+
+  /** mode: "cab" (the driver's seat) or "seat" (a passenger's window seat). */
+  function setCab(on, mode = "cab") {
     if (!follow) return;
+    if (follow.seat) standUp();
+    if (on && mode === "seat") {
+      const g = ctx.vehicleMeshes.get(follow.id);
+      if (!g || !sitIn(g)) mode = "cab";
+    }
+    follow.mode = on ? mode : null;
     follow.cab = on;
     if (ctx.tunnelGroup) ctx.tunnelGroup.visible = on;
     ctx.controls.enabled = !on;
     ctx.camera.near = on ? 0.02 : 0.3;
-    ctx.camera.fov = on ? 62 : BASE_FOV;
+    ctx.camera.fov = on ? (mode === "seat" ? 70 : 62) : BASE_FOV;
     ctx.camera.updateProjectionMatrix();
     const g = ctx.vehicleMeshes.get(follow.id);
     if (on) { follow.yaw = 0; follow.pitch = 0; follow.look = null; follow.headYaw = null; follow.lastEye = null; follow.saved = { pos: ctx.camera.position.clone(), target: ctx.controls.target.clone() }; }
@@ -66,7 +138,7 @@ export function createFollow(ctx) {
     follow.pitch = Math.max(-0.6, Math.min(0.5, follow.pitch - dy * 0.004));
     follow.held = performance.now();
   }
-  const lookTmp = new THREE.Vector3(), eyeTmp = new THREE.Vector3();
+  const lookTmp = new THREE.Vector3(), eyeTmp = new THREE.Vector3(), seatQ = new THREE.Quaternion();
   function updateFollow(dt) {
     const g = ctx.vehicleMeshes.get(follow.id);
     if (!g?.userData.cab) {
@@ -74,6 +146,30 @@ export function createFollow(ctx) {
       return;
     }
     const c = g.userData.cab;
+    if (follow.mode === "seat") {
+      // the vehicle got rebuilt (a new colour, say): sit down again in the new one
+      if (!follow.seat || !g.userData.secs.includes(follow.seat.sec)) { if (follow.seat) follow.seat = null; if (!sitIn(g)) { setCab(true, "cab"); return; } }
+      const v = ctx.st.vehicles.find((q) => q.id === follow.id);
+      if (v) fillSeats(v);
+      const { sec, x, inside } = follow.seat;
+      follow.deep = Math.max(0, Math.min(1, (c.eye.d - 0.35) / 0.4));
+      if (performance.now() - (follow.held ?? 0) > 1800) { follow.yaw *= 1 - Math.min(1, dt * 1.5); follow.pitch *= 1 - Math.min(1, dt * 1.5); }
+      // which way along the carriage is forward right now
+      sec.updateWorldMatrix(true, false);
+      lookTmp.set(c.nose.x - c.eye.x, 0, c.nose.z - c.eye.z);
+      const fx = Math.sign(lookTmp.dot(new THREE.Vector3(1, 0, 0).applyQuaternion(sec.getWorldQuaternion(seatQ)))) || 1;
+      const iw = inside.wd * 0.94;
+      // eyes at the lower part of the window (the toy's windows sit high)
+      const lo = Math.min(...inside.panes.map(([, y, , hh]) => y - hh / 2)), hi = Math.max(...inside.panes.map(([, y, , hh]) => y + hh / 2));
+      eyeTmp.set(x - fx * 0.012, lo + (hi - lo) * 0.35, iw * 0.2);
+      const a = Math.atan2(1, fx * 0.55) + follow.yaw * -fx, p = -0.05 + follow.pitch;
+      lookTmp.set(eyeTmp.x + Math.cos(a) * Math.cos(p), eyeTmp.y + Math.sin(p), eyeTmp.z + Math.sin(a) * Math.cos(p));
+      sec.localToWorld(eyeTmp);
+      sec.localToWorld(lookTmp);
+      ctx.camera.position.copy(eyeTmp);
+      ctx.camera.lookAt(lookTmp);
+      return;
+    }
     if (!follow.cab) {
       const k = 1 - Math.exp(-dt * 6);
       const dx = (c.mid.x - ctx.controls.target.x) * k, dz = (c.mid.z - ctx.controls.target.z) * k;

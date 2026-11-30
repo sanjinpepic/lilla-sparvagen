@@ -38,7 +38,7 @@ function helpCard() {
         <dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Turn</dd>
         <dt><kbd>Z</kbd> <kbd>X</kbd> / <kbd>+</kbd> <kbd>−</kbd></dt><dd>Zoom</dd>
         <dt>Double-click</dt><dd>Fly there</dd>
-        <dt>Click a vehicle</dt><dd>Follow it · <kbd>C</kbd> cab view · <kbd>Esc</kbd> stop</dd>
+        <dt>Click a vehicle</dt><dd>Follow it · <kbd>C</kbd> cab view · <kbd>V</kbd> window seat · <kbd>Esc</kbd> stop</dd>
         <dt><kbd>Home</kbd></dt><dd>Back to the city centre</dd>
         <dt>Minimap</dt><dd>Click or drag to jump</dd>
       </dl></div>

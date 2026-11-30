@@ -263,9 +263,10 @@ export function createRenderer(canvas) {
     get zebraAt() { return zebraAt; }, get zebraBusy() { return zebraBusy; },
     get zebraPeople() { return zebraPeople; }
   });
-  const { setStreetLife, crossing, updateCars, trafficHum, strollMeshes, pDummy, pickUnit, selectUnit, updatePickMarker, updateBikesAndPeople, popStation, buildStations, animateStationPops, vehicleMeshes, setInterp, soundscape, updateVehicles } = trafficKit;
+  const { setStreetLife, crossing, updateCars, trafficHum, strollMeshes, pDummy, pickUnit, selectUnit, updatePickMarker, updateBikesAndPeople, popStation, buildStations, animateStationPops, vehicleMeshes, setInterp, soundscape, updateWindowPeople, updateVehicles } = trafficKit;
   // following a vehicle, and the view from the cab: see follow.js
   const followKit = createFollow({
+    get vcMat() { return vcMat; },
     get camera() { return camera; }, get canvas() { return canvas; }, get controls() { return controls; },
     get ray() { return ray; }, get st() { return st; }, get tunnelGroup() { return tunnelsKit.tunnelGroup; },
     get v2() { return v2; }, get v3() { return v3; }, get vehicleMeshes() { return vehicleMeshes; }
@@ -630,7 +631,7 @@ export function createRenderer(canvas) {
       }
     }
     updateAir(t);
-    if (st) { updateVehicles(t); updatePeople(t); updatePickMarker(t); updateFests(t); updateSnow(t); updateRain(t); animateStationPops(now); updateClouds(t, now); updateRises(now); updateOverlay(t); updateSmoke(t); updateSignals(); updateGuide(t); updatePlanes(t); updateCars(); updateBikesAndPeople(); updateTrafficView(t); }
+    if (st) { updateVehicles(t); updateWindowPeople(); updatePeople(t); updatePickMarker(t); updateFests(t); updateSnow(t); updateRain(t); animateStationPops(now); updateClouds(t, now); updateRises(now); updateOverlay(t); updateSmoke(t); updateSignals(); updateGuide(t); updatePlanes(t); updateCars(); updateBikesAndPeople(); updateTrafficView(t); }
     stepFly(now);
     if (followKit.follow) updateFollow(dt);
     if (!followKit.follow?.cab) {
@@ -680,7 +681,7 @@ export function createRenderer(canvas) {
     setTiltShift,
     /** How far tile (x, y) is from the middle of the view, in tiles, and how far the camera is. */
     viewDistance(x, y) { const [wx, wz] = toWorld(x, y); return { tiles: Math.hypot(wx - controls.target.x, wz - controls.target.z), cam: camera.position.distanceTo(controls.target) }; },
-    scene, controls, trafficHum, soundscape, pickUnit, selectUnit, setNature, rebuildTrafficControls: () => buildTrafficControls(), get pickedUnit() { return trafficKit.picked; }, setTrafficView, showTrip, setStreetLife, setGraphics, setGuide, addPlace, setOverlay, openDistrict, popStation, pickVehicle, followVehicle, setCab, cabLook, get following() { return followKit.follow ? { id: followKit.follow.id, cab: followKit.follow.cab, deep: followKit.follow.deep ?? 0 } : null; },
+    scene, controls, trafficHum, soundscape, pickUnit, selectUnit, setNature, rebuildTrafficControls: () => buildTrafficControls(), get pickedUnit() { return trafficKit.picked; }, setTrafficView, showTrip, setStreetLife, setGraphics, setGuide, addPlace, setOverlay, openDistrict, popStation, pickVehicle, followVehicle, setCab, cabLook, get following() { return followKit.follow ? { id: followKit.follow.id, cab: followKit.follow.cab, mode: followKit.follow.mode ?? null, deep: followKit.follow.deep ?? 0 } : null; },
     festVenues: () => eventsKit.fests.map((f) => ({ uid: f.e.uid, x: f.tile[0] + 0.5, y: f.tile[1] + 0.5 })),
   };
 }

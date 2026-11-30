@@ -70,7 +70,7 @@ function savePhoto() {
 
 // ---------------------------------------------------------------- what's new
 // Shown once after an update, the first time you enter a city (and any time from the main menu).
-const NEWS_ID = "2026-11-water";
+const NEWS_ID = "2026-12-rain";
 function whatsNew(force, back = () => {}) {
   let seen = null;
   try { seen = localStorage.getItem("lilla.news"); } catch {}
@@ -80,13 +80,13 @@ function whatsNew(force, back = () => {}) {
   try { localStorage.setItem("lilla.news", NEWS_ID); } catch {}
   const item = (t, d) => `<li><b>${t}</b> ${d}</li>`;
   ctx.showCard(`<h2>What's new</h2><ul class="newsList">
-    ${item("Ferries.", "Press <kbd>8</kbd> twice for a pier on the shore, link two with the Line tool, and boats sail over the water: no bridge needed.")}
-    ${item("Night lines.", "The clock button on a line: day only (rest overnight, cost nothing) or night only, a nattbuss.")}
-    ${item("One-click fixes.", "The problems list (<kbd>P</kbd>) says how many vehicles a packed line needs, with a Buy button.")}
-    ${item("Photo mode.", "Press <kbd>K</kbd>: hide the interface, pick the light, blur the edges for a miniature look, and save a picture.")}
-    ${item("Share as a link.", "In the menu: the whole city in one link, nothing uploaded.")}
-    ${item("Livelier streets.", "Doors open at stops, buses puff, trams lean in the bends, and cars take turns at junctions.")}
-    ${item("A fairer council.", "Longer deadlines, fewer requests at once, and trust that recovers.")}
+    ${item("Rain.", "Grey skies, wet shiny streets and umbrellas. Cyclists take the tram instead, and whoever doesn't fit under a stop's roof gives up sooner: a good day for station upgrades.")}
+    ${item("Ride as a passenger.", "Follow a tram and press <kbd>V</kbd> for a window seat, among the other riders. <kbd>C</kbd> is still the driver's cab.")}
+    ${item("People at the windows.", "Zoom in: the riders sit at the windows, as many as are aboard, and show up against the lit windows at night.")}
+    ${item("Göteborg and Malmö challenges.", "A ferry over the älv, Way Out West, Malmöfestivalen, a line out to Turning Torso, and a very wet day.")}
+    ${item("Build menus.", "Transport and Roads open menus with tabs, like a city builder. Roads ▸ Traffic has lights, roundabouts and signs; the city paints its own crossings.")}
+    ${item("Tunnels and nature.", "Lit tunnels from the cab, grass and trees that sway in the wind, a sky dome and morning mist.")}
+    ${item("Ferries.", "Transport ▸ Ferry: a pier on each shore, link them with the Line tool, and boats sail over the water.")}
   </ul>`, [{ label: "Let's go", cls: "dark", do: back }], back);
 }
 

@@ -17,7 +17,7 @@ The start screen offers four modes, from a ten-minute puzzle to a long campaign:
 | Mode | How long | What it is |
 |---|---|---|
 | 🏙️ **Grow Stockholm** | Hours | The career, in three save slots. Pick Stockholm, Göteborg or Malmö, start in 1904 with three districts and vintage trams, and grow through the eras. Later, connect other cities by train and plane. A guided tutorial is offered on your first career. |
-| 🎯 **Challenges** | 4–12 minutes each | 18 puzzles, each with three stars to earn: Morning rush, Bottleneck at Slussen, Midsummer at Skansen, Snowstorm Monday, Kista on a budget, Spread the map, Bunched up (timetables), Worn out (depots), Bridge to Lidingö, Island hopper, Derby day, Nobel night, Night owls, and five about traffic and history: Dagen H, Car-free Gamla stan, Oil crisis 1973, Fewer cars into Kista and Bike city. The game starts paused, so build first, then start the clock. |
+| 🎯 **Challenges** | 4–12 minutes each | 23 puzzles in three cities, each with three stars to earn: Morning rush, Bottleneck at Slussen, Midsummer at Skansen, Snowstorm Monday, Kista on a budget, Spread the map, Bunched up (timetables), Worn out (depots), Bridge to Lidingö, Island hopper, Derby day, Nobel night, Night owls, and five about traffic and history: Dagen H, Car-free Gamla stan, Oil crisis 1973, Fewer cars into Kista and Bike city. In Göteborg: A wet day (rain all day), Over the älv (a ferry to Lindholmen) and Way Out West. In Malmö: Malmöfestivalen and Out to Turning Torso. The picker groups them by city. The game starts paused, so build first, then start the clock. |
 | 📅 **City of the day** | One game week (about 28 minutes at 1×) | A different starting city every day, the same for everyone. Play one week and beat your best score: happy riders count most, profit helps. |
 | 🧪 **Free build** | As long as you like | All of Stockholm, five million kronor, no council. |
 
@@ -391,7 +391,11 @@ Click any tram or train to follow it. The bar at the top shows the vehicle, its 
 
 **Inside the tunnels:** arched concrete tunnels with rails, lamps every half tile and pools of light on the walls. Underground stations have white tiled walls, a band in the line's colour and platforms with yellow edges. Where a tunnel splits there's a hall with an opening into each branch, and a dead end finishes at a wall with red buffer lamps.
 
-Press **C** again for the map, or **Esc** to stop following.
+**A window seat:** press **V** (or *Seat*) to ride as a passenger instead. The carriage you're in swaps its shell for its inside: a floor, seats facing forward at every window, pillars, a ceiling with a strip of lights, yellow poles by the doors, and as many fellow riders as are aboard. You sit by a window, looking out and a little ahead; drag to look around.
+
+**People at the windows:** zoomed in, every tram, train and bus shows its riders sitting at the windows, as many as it carries (the same people keep the same seats). By day they're in their own colours; at night they're dark shapes against the warm lit windows.
+
+Press **C** or **V** again for the map, or **Esc** to stop following.
 
 ## Who's that? (click a car, a cyclist or a rider)
 

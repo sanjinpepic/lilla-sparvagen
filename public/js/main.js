@@ -750,10 +750,11 @@ window.addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
   if ((e.ctrlKey || e.metaKey) && k === "y") { e.preventDefault(); redo(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (R.following && (k === "c" || k === "v")) { toggleCab(); return; }
+  if (R.following && k === "c") { toggleCab("cab"); return; }
+  if (R.following && k === "v") { toggleCab("seat"); return; }
   if (extrasKit.photo && k === "escape") { photoMode(false); return; }
   if (k === "escape" && catOpen && tool === "look") { openCat(null); return; }
-  if (R.following && k === "escape") { if (R.following.cab) toggleCab(); else stopFollow(); return; }
+  if (R.following && k === "escape") { if (R.following.cab) toggleCab(R.following.mode ?? "cab"); else stopFollow(); return; }
   if (R.following?.cab && CAMERA_KEYS.has(k)) return;
   if (CAMERA_KEYS.has(k)) { held.add(k); e.preventDefault(); return; }
   if (k === "8" && tool === "busstop") { stopMode = stopMode === "bus" ? "pier" : "bus"; showHint(); syncToolButtons(); play("click"); }
@@ -880,15 +881,18 @@ function stopFollow() {
   $("followBar").hidden = true;
   document.body.classList.remove("following");
   $("cabHud").hidden = true;
-  document.body.classList.remove("in-cab");
+  document.body.classList.remove("in-cab", "in-seat");
 }
-function toggleCab() {
+/** The driver's cab ("cab") or a passenger's window seat ("seat"); the same again goes back to the map. */
+function toggleCab(mode = "cab") {
   const f = R.following;
   if (!f) return;
-  R.setCab(!f.cab);
-  play(f.cab ? "click" : "ding");
-  document.body.classList.toggle("in-cab", !f.cab);
-  $("cabHud").hidden = f.cab;
+  const on = !(f.cab && f.mode === mode);
+  R.setCab(on, mode);
+  play(on ? "ding" : "click");
+  document.body.classList.toggle("in-cab", on);
+  document.body.classList.toggle("in-seat", on && R.following?.mode === "seat");
+  $("cabHud").hidden = !on;
   updateFollowHud();
 }
 /** The next station this vehicle will stop at. */
@@ -912,7 +916,8 @@ function updateFollowHud() {
   const html = `<span class="chip" style="background:${l?.color}">${l?.number ?? "?"}</span>
     <div class="fbMain"><b>${esc(m.name)}</b><small>${esc(m.city)} · ${v.load.length}/${m.cap} aboard · ${kmh} km/h</small></div>
     <div class="fbNext">${nextText}</div>
-    <button class="btn ${f.cab ? "" : "dark"}" data-fact="cab" type="button">${f.cab ? icon("map", 17) + " Map view" : icon("camera", 17) + " Cab view"} <kbd>C</kbd></button>
+    <button class="btn ${f.mode === "cab" ? "" : "dark"}" data-fact="cab" type="button">${f.mode === "cab" ? icon("map", 17) + " Map view" : icon("camera", 17) + " Cab"} <kbd>C</kbd></button>
+    <button class="btn ${f.mode === "seat" ? "" : "dark"}" data-fact="seat" type="button">${f.mode === "seat" ? icon("map", 17) + " Map view" : icon("people", 17) + " Seat"} <kbd>V</kbd></button>
     <button class="btn ghost" data-fact="stop" type="button" title="Stop following (Esc)">✕</button>`;
   const bar = $("followBar");
   if (bar._html !== html) { bar.innerHTML = html; bar._html = html; }
@@ -930,7 +935,7 @@ function updateFollowHud() {
 $("followBar").addEventListener("click", (e) => {
   const b = e.target.closest("[data-fact]");
   if (!b) return;
-  if (b.dataset.fact === "cab") toggleCab(); else stopFollow();
+  if (b.dataset.fact === "cab" || b.dataset.fact === "seat") toggleCab(b.dataset.fact); else stopFollow();
 });
 
 // ---------------------------------------------------------------- problems: see what's wrong, fly to it

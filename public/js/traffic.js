@@ -886,6 +886,9 @@ export function createTraffic(ctx) {
         mesh.userData.doors = { opening: parts3[0], L: parts3[1], R: parts3[2], slide: d.slide };
       }
       if (geo.spark) mesh.userData.spark = new THREE.Vector3(...geo.spark);
+      mesh.userData.slots = geo.slots ?? [];
+      mesh.userData.inside = geo.inside ?? null;
+      mesh.userData.sec = sec;
       if (geo.funnel) mesh.userData.funnel = new THREE.Vector3(...geo.funnel);
       g.add(mesh);
       return mesh;
@@ -897,7 +900,7 @@ export function createTraffic(ctx) {
       g.add(j);
       return j;
     });
-    g.userData = { secs, joints, color, type: v.type, id: v.id };
+    g.userData = { secs, joints, color, type: v.type, id: v.id, def };
     ctx.scene.add(g);
     return g;
   }
@@ -1021,6 +1024,59 @@ export function createTraffic(ctx) {
       doors: doorQueue.splice(0),
     };
   }
+  // ---- people at the windows: seated riders seen through the glass, as many as the vehicle carries.
+  // Colourful by day; dark against the warm lit windows at night. Only drawn close up.
+  const WIN_MAX = 2400;
+  const winHeadGeo = new THREE.SphereGeometry(1, 8, 6).scale(0.0135, 0.015, 0.0012).translate(0, 0.031, 0);
+  const winBodyGeo = new THREE.BoxGeometry(0.04, 0.026, 0.0012).translate(0, 0.009, 0);
+  const winMat = (op) => new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: op, depthWrite: false });
+  const winHeads = new THREE.InstancedMesh(winHeadGeo, winMat(0.85), WIN_MAX), winBodies = new THREE.InstancedMesh(winBodyGeo, winMat(0.8), WIN_MAX);
+  for (const m of [winHeads, winBodies]) { m.frustumCulled = false; m.count = 0; m.renderOrder = 3; ctx.scene.add(m); }
+  const SKIN = ["#f1c9a5", "#e0ac84", "#c68863", "#8d5a3b", "#f5d6bd", "#5a3a29"], WEAR = ["#2f5d8a", "#c8352b", "#f2c23a", "#2f7d5b", "#e8e2d6", "#7a3d8c", "#1d2329", "#d9784a"];
+  const winM = new THREE.Matrix4(), winL = new THREE.Matrix4(), winC = new THREE.Color(), WIN_NIGHT = new THREE.Color("#2a2420");
+  function updateWindowPeople() {
+    const camDist = ctx.camera.position.distanceTo(ctx.controls.target);
+    let n = 0;
+    if (camDist < 24) {
+      const near = Math.max(6, camDist * 1.4);
+      for (const v of ctx.st.vehicles) {
+        const g = vehicleMeshes.get(v.id);
+        if (!g?.visible || !v.load?.length) continue;
+        const cap = Math.max(1, VEHICLES[v.type]?.cap ?? 40);
+        const share = Math.min(1, v.load.length / cap);
+        for (const sec of g.userData.secs) {
+          if (!sec.visible || !sec.userData.slots?.length || sec.userData.seated) continue;
+          if (Math.hypot(sec.position.x - ctx.controls.target.x, sec.position.z - ctx.controls.target.z) > near) continue;
+          const slots = sec.userData.slots;
+          sec.updateWorldMatrix(true, false); // where it is this frame, not the last
+          for (let k = 0; k < slots.length && n < WIN_MAX; k++) {
+            // the same people keep the same seats while they ride
+            if (hash(k, v.id * 7 + 3) > share * 1.05) continue;
+            const q = slots[k];
+            const sc = Math.min(1, q.h / 0.05);
+            winL.makeScale(sc, sc, 1).setPosition(q.x, q.y + 0.002, q.z * (sec.userData.inside.wd / 2 + 0.0038));
+            winM.multiplyMatrices(sec.matrixWorld, winL);
+            winHeads.setMatrixAt(n, winM);
+            winBodies.setMatrixAt(n, winM);
+            winHeads.setColorAt(n, winC.set(SKIN[Math.floor(hash(k, v.id) * SKIN.length)]));
+            winBodies.setColorAt(n, winC.set(WEAR[Math.floor(hash(k + 11, v.id) * WEAR.length)]));
+            n++;
+          }
+        }
+      }
+    }
+    for (const m of [winHeads, winBodies]) {
+      m.count = n;
+      if (!n) continue;
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
+    // at night they're shapes against the lit windows
+    const glow = ctx.lastTime.glow ?? 0;
+    winHeads.material.color.setRGB(1, 1, 1).lerp(WIN_NIGHT, glow * 0.9);
+    winBodies.material.color.setRGB(1, 1, 1).lerp(WIN_NIGHT, glow * 0.9);
+  }
+
   function updateVehicles(t) {
     const alive = new Set();
     let sparkN = 0;
@@ -1163,6 +1219,7 @@ export function createTraffic(ctx) {
     vehicleMeshes,
     setInterp,
     soundscape,
+    updateWindowPeople,
     updateVehicles,
     get cars() { return cars; }, set cars(v) { cars = v; },
     get carKey() { return carKey; }, set carKey(v) { carKey = v; },

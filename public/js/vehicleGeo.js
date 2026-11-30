@@ -266,14 +266,17 @@ export function sectionGeo(model, sec, lineColor, tail = false) {
   const fm = S.frame ?? 0.012;
   const frameCol = c.frame ?? c.window;
   const pillarCol = fm > 0.02 ? frameCol : c.upper;
-  const pane = (x, y, w, hh) => {
+  const panes = []; // passenger windows: [x, y, w, h], for the people sitting at them
+  const pane = (x, y, w, hh, seat = !loco) => {
     p.add(Box(w + fm, hh + fm, wd + 0.003), frameCol, { x, y });
     glass.add(Box(w, hh, wd + 0.006), "#ffffff", { x, y });
+    if (seat) panes.push([x, y, w, hh]);
   };
   const band = (y, hh) => {
     const w = len * 0.94;
-    pane(0, y, w, hh);
     const nm = Math.max(2, Math.round(w / 0.115));
+    pane(0, y, w, hh, false);
+    for (let k = 0; k < nm; k++) panes.push([-w / 2 + ((k + 0.5) * w) / nm, y, w / nm, hh]);
     for (let k = 1; k < nm; k++) p.add(Box(0.012, hh, wd + 0.008), pillarCol, { x: -w / 2 + (k * w) / nm, y });
   };
   let glassTop = f + h * 0.87, glassBottom = null;
@@ -489,9 +492,56 @@ export function sectionGeo(model, sec, lineColor, tail = false) {
   p.add(new RoundedBoxGeometry(len * 0.6, 0.008, 0.04, 1, 0.003), lineColor, { y: roofTop + 0.003 });
   const body = mergeGeometries([p.merge(), ...list].map((g) => (g.attributes.uv ? (g.deleteAttribute("uv"), g) : g)));
   const out = { body, glass: glass.merge(), lamps, tails, spark };
+  // where people sit: a window seat on each side of every pane that isn't a door, and what the
+  // carriage looks like inside (for the passenger seat view)
+  const seatPanes = loco ? [] : panes.filter(([x, , w]) => !doorXs.some((dx) => Math.abs(dx - x) < (doorW + w) / 2 - 0.01) && Math.abs(x) < len / 2 - 0.05);
+  out.slots = [];
+  for (const [x, y, w, hh] of seatPanes) for (const sg of [-1, 1]) out.slots.push({ x, y: y - hh / 2, h: hh, z: sg });
+  out.inside = { len, f, h, top, wd, panes: seatPanes, doorXs: loco ? [] : doorXs, seat: c.seat ?? (vintage ? "#8a5a36" : bus ? "#2f4f7a" : "#2f5d8a"), wall: c.inside ?? (vintage ? "#d9c7a2" : "#ece6d8") };
   if (!loco && doorXs.length) out.doors = { opening: opening.merge(), leafL: leafL.merge(), leafR: leafR.merge(), slide: doorW * 0.46 };
   sectionCache.set(key, out);
   return out;
+}
+
+const interiorCache = new Map();
+/**
+ * Inside a carriage, for the passenger seat view: floor, seats facing forward at every window,
+ * walls under and over the windows, pillars between them, a ceiling with lights, and poles by
+ * the doors. The windows themselves are left open, so you look straight out.
+ */
+export function interiorGeo(model, sec, inside) {
+  const key = `${model.id}|${sec.len}|${sec.cab ?? 0}|${sec.role ?? ""}`;
+  if (interiorCache.has(key)) return interiorCache.get(key);
+  const { len, f, h, top, wd, panes, doorXs, seat, wall } = inside;
+  const p = parts();
+  const lo = panes.length ? Math.min(...panes.map(([, y, , hh]) => y - hh / 2)) : f + h * 0.45;
+  const hi = panes.length ? Math.max(...panes.map(([, y, , hh]) => y + hh / 2)) : f + h * 0.85;
+  const L = len * 0.97, iw = wd * 0.94;
+  p.add(Box(L, 0.006, iw), "#4a4d50", { y: f + 0.003 }); // floor
+  p.add(Box(L, 0.0065, iw * 0.24), "#6b6f73", { y: f + 0.0035 }); // the aisle
+  for (const sg of [-1, 1]) {
+    const z = sg * (iw / 2 - 0.004);
+    p.add(Box(L, lo - f, 0.008), wall, { y: (f + lo) / 2, z }); // under the windows
+    p.add(Box(L, top - hi, 0.008), wall, { y: (hi + top) / 2, z }); // over them
+    for (const [x, , w] of panes) for (const e of [-1, 1]) p.add(Box(0.01, hi - lo, 0.01), "#b9b2a2", { x: x + (e * w) / 2, y: (lo + hi) / 2, z }); // pillars
+  }
+  for (const e of [-1, 1]) {
+    p.add(Box(0.008, lo - f, iw), wall, { x: e * (L / 2), y: (f + lo) / 2 }); // end walls, open at window height
+    p.add(Box(0.008, top - hi, iw), wall, { x: e * (L / 2), y: (hi + top) / 2 });
+  }
+  p.add(Box(L, 0.006, iw), "#f6f1e6", { y: top - 0.003 }); // ceiling
+  p.add(Box(L * 0.9, 0.004, 0.02), "#fff6d8", { y: top - 0.008 }); // a strip of lights
+  // seats: a cushion and a back, facing forward, at every window, both sides of the aisle
+  for (const [x] of panes) for (const sg of [-1, 1]) {
+    const z = sg * iw * 0.27;
+    p.add(Box(0.045, 0.012, iw * 0.38), seat, { x, y: f + 0.06, z });
+    p.add(Box(0.01, 0.065, iw * 0.38), seat, { x: x - 0.024, y: f + 0.095, z });
+    p.add(Box(0.012, 0.05, 0.012), "#3b4248", { x, y: f + 0.03, z }); // the seat's leg
+  }
+  for (const x of doorXs) for (const sg of [-1, 1]) p.add(new THREE.CylinderGeometry(0.004, 0.004, top - f, 6), "#f2c23a", { x: x + sg * 0.03, y: (f + top) / 2 });
+  const g = p.merge();
+  interiorCache.set(key, g);
+  return g;
 }
 
 /**
