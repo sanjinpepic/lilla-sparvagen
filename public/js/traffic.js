@@ -764,6 +764,34 @@ export function createTraffic(ctx) {
     }
     return null;
   }
+  /**
+   * The Grand Central's hall, beside the tracks on whichever side has plots for it (three tiles along
+   * the track), facing the city. The houses there make way for it.
+   */
+  function grandCentral(s) {
+    const m = bitsAt(ctx.st, idx(s.x, s.y), s.high ? 2 : s.under ? 1 : 0) & 15;
+    const along = (m & (N | S)) && !(m & (E | WEST)) ? [0, 1] : [1, 0];
+    const lateral = [along[1], along[0]];
+    const fits = (side) => [-1, 0, 1].every((k) => {
+      const x = s.x + lateral[0] * side + along[0] * k, y = s.y + lateral[1] * side + along[1] * k;
+      if (x < 0 || y < 0 || x >= W || y >= H) return false;
+      const i = idx(x, y);
+      return ctx.st.zone[i] !== ZONE.STREET && ctx.st.grid[i] !== "~" && ctx.st.landmark[i] < 0 && !stationAt(ctx.st, x, y) && !(ctx.st.track[i] & 16);
+    });
+    const side = fits(1) ? 1 : fits(-1) ? -1 : 1;
+    const hall = ctx.grandHall(ctx.st.city ?? "stockholm");
+    const g = new THREE.Group();
+    g.userData.sid = s.id;
+    g.add(new THREE.Mesh(hall.geo, ctx.vcMat), ctx.glowPoints(hall.glow, ctx.stationGlowMat));
+    const cx = s.x + lateral[0] * side, cy = s.y + lateral[1] * side;
+    const [wx, wz] = toWorld(cx, cy);
+    g.position.set(wx, LAND_TOP, wz);
+    // the model's long side runs along x and its front faces +z: turn it so the front faces away from the tracks
+    g.rotation.y = Math.atan2(lateral[0] * side, lateral[1] * side);
+    g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    ctx.stationsKit.stationGroup.add(g);
+    if (fits(side)) for (const k of [-1, 0, 1]) nextEntrances.add(idx(cx + along[0] * k, cy + along[1] * k));
+  }
   let nextEntrances = new Set();
   function buildStations() {
     nextEntrances = new Set();
@@ -777,7 +805,8 @@ export function createTraffic(ctx) {
       const vertical = (m & (N | S)) && !(m & (E | WEST));
       const corner = !s.under ? ctx.cornerOf(m) : null;
       const head = ctx.st.stations.find((q) => q.id === (s.group ?? s.id)) ?? s;
-      const tier = head.id === ctx.st.central ? 2 : head.tier ?? 0; // Centralen always gets the grand hall
+      const tier = Math.min(2, Math.max(head.id === ctx.st.central ? 2 : 0, head.tier ?? 0)); // Centralen always gets the big hall
+      if (s.id === head.id && (head.tier ?? 0) >= 3) grandCentral(s);
       if (s.airport) { ctx.stationsKit.stationGroup.add(ctx.airportModel(s)); continue; }
       if (s.bus) { ctx.stationsKit.stationGroup.add(ctx.busStopModel(s)); continue; }
       if (s.ferry) { ctx.stationsKit.stationGroup.add(ctx.pierModel(s)); continue; }

@@ -427,7 +427,67 @@ export function createStations(ctx) {
     }
   }
 
+  // ---------------------------------------------------------------- the Grand Central
+  // Modelled on Stockholm Central (1871): a long hall with rows of tall arched windows, a pavilion
+  // at each end, a grand entrance with a clock tower in the middle, and copper roofs gone green.
+  // Göteborg and Malmö get their own stone and roofs. The front (+z) faces the city, the tracks behind.
+  const HALL_STYLE = {
+    stockholm: { wall: "#d9b77e", trim: "#f0e2c0", roof: "#6fa58e", base: "#9c8566" },
+    goteborg: { wall: "#cdb48c", trim: "#efe6d2", roof: "#55646d", base: "#8d7a62" },
+    malmo: { wall: "#a8503d", trim: "#e9d6b6", roof: "#4a5960", base: "#6d3a2e" },
+  };
+  const hallCache = new Map();
+  function grandHall(cityId) {
+    if (hallCache.has(cityId)) return hallCache.get(cityId);
+    const c = HALL_STYLE[cityId] ?? HALL_STYLE.stockholm, p = parts();
+    const WIN = "#2f3a44";
+    p.add(new THREE.BoxGeometry(2.86, 0.06, 0.88), c.base, { y: 0.03 });
+    // the long hall, its cornice and its copper roof (two slopes)
+    p.add(new THREE.BoxGeometry(2.2, 0.44, 0.7), c.wall, { y: 0.28 });
+    p.add(new THREE.BoxGeometry(2.22, 0.04, 0.72), c.trim, { y: 0.5 });
+    for (const sd of [-1, 1]) p.add(new THREE.BoxGeometry(2.2, 0.025, 0.42), c.roof, { y: 0.6, z: sd * 0.16, rx: sd * 0.55 });
+    // tall arched windows along the front and back, and a row of small ones above
+    for (let x = -0.98; x <= 0.99; x += 0.18) {
+      if (Math.abs(x) < 0.3) continue;
+      for (const z of [0.352, -0.352]) {
+        p.add(new THREE.BoxGeometry(0.08, 0.2, 0.01), WIN, { x, y: 0.24, z });
+        p.add(new THREE.CylinderGeometry(0.04, 0.04, 0.01, 10, 1, false, 0, Math.PI).rotateX(Math.PI / 2), WIN, { x, y: 0.34, z });
+        p.add(new THREE.BoxGeometry(0.06, 0.06, 0.01), WIN, { x, y: 0.43, z });
+      }
+    }
+    // the end pavilions, a little taller, with pyramid roofs
+    for (const sx of [-1.24, 1.24]) {
+      p.add(new THREE.BoxGeometry(0.4, 0.54, 0.84), c.wall, { x: sx, y: 0.33 });
+      p.add(new THREE.BoxGeometry(0.42, 0.04, 0.86), c.trim, { x: sx, y: 0.6 });
+      p.add(new THREE.ConeGeometry(0.33, 0.24, 4).rotateY(Math.PI / 4), c.roof, { x: sx, y: 0.74 });
+      for (const z of [0.422, -0.422]) for (const dx of [-0.1, 0.1]) p.add(new THREE.BoxGeometry(0.07, 0.22, 0.01), WIN, { x: sx + dx, y: 0.3, z });
+    }
+    // the grand entrance: a taller block with an arched doorway, and the clock tower above it
+    p.add(new THREE.BoxGeometry(0.56, 0.66, 0.8), c.wall, { y: 0.39 });
+    p.add(new THREE.BoxGeometry(0.58, 0.05, 0.82), c.trim, { y: 0.72 });
+    p.add(new THREE.BoxGeometry(0.22, 0.24, 0.01), WIN, { y: 0.18, z: 0.402 });
+    p.add(new THREE.CylinderGeometry(0.11, 0.11, 0.01, 12, 1, false, 0, Math.PI).rotateX(Math.PI / 2), WIN, { y: 0.3, z: 0.402 });
+    p.add(new THREE.BoxGeometry(0.44, 0.08, 0.01), c.trim, { y: 0.5, z: 0.402 }); // the name board
+    p.add(new THREE.BoxGeometry(0.24, 0.3, 0.24), c.wall, { y: 0.9 });
+    p.add(new THREE.CylinderGeometry(0.075, 0.075, 0.012, 18).rotateX(Math.PI / 2), "#f6f2e6", { y: 0.93, z: 0.125 }); // the clock
+    p.add(new THREE.BoxGeometry(0.006, 0.05, 0.004), "#20262b", { y: 0.945, z: 0.133 });
+    p.add(new THREE.BoxGeometry(0.04, 0.006, 0.004), "#20262b", { x: 0.016, y: 0.93, z: 0.133 });
+    p.add(new THREE.ConeGeometry(0.2, 0.3, 4).rotateY(Math.PI / 4), c.roof, { y: 1.2 });
+    p.add(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 4), "#c9a24a", { y: 1.41 }); // the spire
+    // out front: the T-bana sign and a bus shelter
+    p.add(new THREE.CylinderGeometry(0.014, 0.014, 0.5, 6), "#4b5560", { x: 0.62, y: 0.25, z: 0.56 });
+    p.add(new THREE.BoxGeometry(0.12, 0.12, 0.02), "#1d5fae", { x: 0.62, y: 0.52, z: 0.56 });
+    p.add(new THREE.BoxGeometry(0.07, 0.016, 0.022), "#ffffff", { x: 0.62, y: 0.55, z: 0.56 });
+    p.add(new THREE.BoxGeometry(0.016, 0.07, 0.022), "#ffffff", { x: 0.62, y: 0.52, z: 0.56 });
+    p.add(new THREE.BoxGeometry(0.46, 0.02, 0.16), "#59636b", { x: -0.8, y: 0.26, z: 0.56 });
+    for (const dx of [-0.2, 0.2]) p.add(new THREE.CylinderGeometry(0.01, 0.01, 0.26, 5), "#4b5560", { x: -0.8 + dx, y: 0.13, z: 0.6 });
+    const out = { geo: p.merge(), glow: [[0, 0.3, 0.42], [-0.7, 0.26, 0.37], [0.7, 0.26, 0.37], [0, 0.93, 0.14]] };
+    hallCache.set(cityId, out);
+    return out;
+  }
+
   return {
+    grandHall,
     kioskGeo,
     portalGeo,
     platformGeo,

@@ -34,8 +34,14 @@ export const STATION_LEVELS = [
   { name: "Stop", cost: 0, cap: 48, patience: 90, dwell: 2.2, radius: 3, draw: 1.0, perks: [] },
   { name: "Station", cost: 6000, cap: 100, patience: 125, dwell: 1.6, radius: 3, draw: 1.15, perks: ["Shelters and departure boards: passengers wait longer", "Wider doors on the platform: boarding 25% faster", "Room for 100 waiting"] },
   { name: "Hub", cost: 18000, cap: 180, patience: 160, dwell: 1.1, radius: 4, draw: 1.35, perks: ["Big hall: room for 180 waiting", "Boarding twice as fast as a stop", "Serves a wider area (4 tiles)", "Draws 35% more riders"] },
+  { name: "Grand Central", cost: 80000, cap: 400, patience: 220, dwell: 0.8, radius: 5, draw: 1.7, grand: true, perks: ["The city's grand station hall, with a clock tower, beside the tracks", "Room for 400 waiting; boarding almost three times as fast as a stop", "Serves a wide area (5 tiles) and draws 70% more riders", "Intercity trains call here: it becomes your Centralen"] },
 ];
-export const stationLevel = (s) => STATION_LEVELS[s?.tier ?? 0] ?? STATION_LEVELS[0];
+// An interchange (two or more kinds of transport calling: trams, buses, metro, trains, ferries) gets
+// signs to every platform: people wait a bit longer, and more of them come.
+export const INTERCHANGE = { draw: 1.15, patience: 1.15 };
+const INTER_LEVELS = STATION_LEVELS.map((l) => ({ ...l, draw: l.draw * INTERCHANGE.draw, patience: l.patience * INTERCHANGE.patience }));
+export const stationLevel = (s) => ((s?.modes?.length ?? 0) >= 2 ? INTER_LEVELS : STATION_LEVELS)[s?.tier ?? 0] ?? STATION_LEVELS[0];
+export const GRAND = STATION_LEVELS.length - 1;
 export const DAY = 240; // seconds per in-game day (a game starts on Monday at 06:00)
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const DWELL = 2.2;
@@ -752,20 +758,64 @@ export function stationNextTo(st, x, y) {
   return null;
 }
 
+/**
+ * The kinds of transport calling at a station: its lines' vehicles (tram, metro, train), and buses
+ * and ferries stopping right beside any of its platforms.
+ */
+export function modesAt(st, head) {
+  const out = new Set();
+  if (!head) return out;
+  const plats = platformsOf(st, head.id);
+  const tiles = new Set(plats.flatMap((p) => platformTiles(st, p)));
+  const ids = new Set(plats.map((p) => p.id));
+  // stops right beside the platforms (a bus stop on the street outside, a pier on the quay)
+  for (const q of st.stations) {
+    if (ids.has(q.id) || !(q.bus || q.ferry)) continue;
+    if ([...tiles].some((t) => Math.abs((t % W) - q.x) <= 1 && Math.abs(((t / W) | 0) - q.y) <= 1)) ids.add(q.id);
+  }
+  for (const l of st.lines) {
+    if (!l.stations.some((x) => ids.has(x))) continue;
+    for (const v of st.vehicles) if (v.line === l.id) { const k = VEHICLES[v.type]?.kind; if (k) out.add(k); }
+  }
+  return out;
+}
+/** Keep every station's list of the transport calling there up to date (interchanges). */
+function updateModes(st) {
+  for (const s of st.stations) {
+    if (s.group != null && s.group !== s.id) continue;
+    const m = [...modesAt(st, s)].sort();
+    if (m.join() !== (s.modes ?? []).join()) {
+      const wasInter = (s.modes?.length ?? 0) >= 2;
+      s.modes = m;
+      for (const p of platformsOf(st, s.id)) p.modes = m;
+      if (!wasInter && m.length >= 2 && !s.bus && !s.ferry) emit(st, { type: "news", text: `${s.name} is an interchange now: ${m.join(", ")} meet here. Signs to every platform, and more riders.` });
+    }
+  }
+}
+/** Why this station can't become the Grand Central (null if it can). */
+export function grandLock(st, head) {
+  const other = st.stations.find((q) => (q.tier ?? 0) >= GRAND && q.id !== head?.id);
+  if (other) return `${other.name} is already the city's Grand Central: there's only one.`;
+  const m = new Set(head?.modes ?? []);
+  const miss = [!m.has("train") && "trains", !m.has("metro") && "the metro", !(m.has("tram") || m.has("bus")) && "trams or buses"].filter(Boolean);
+  return miss.length ? `A Grand Central needs trains, the metro, and trams or buses all calling here. Still missing: ${miss.join(", ")}.` : null;
+}
 /** Upgrade a station (all its platforms) to the next level. */
 export function upgradeStation(st, id) {
   const head = headOf(st, id);
   if (!head) return { ok: false, reason: "That station is gone." };
   const tier = head.tier ?? 0;
   const next = STATION_LEVELS[tier + 1];
-  if (!next) return { ok: false, reason: `${head.name} is already a hub.` };
+  if (!next) return { ok: false, reason: `${head.name} is already the Grand Central.` };
+  if (next.grand) { head.modes = [...modesAt(st, head)].sort(); const lock = grandLock(st, head); if (lock) return { ok: false, reason: lock }; }
   if (next.cost > st.money) return { ok: false, reason: "Not enough money." };
   head.tier = tier + 1;
   for (const p of platformsOf(st, head.id)) p.tier = head.tier;
+  if (next.grand) { st.central = head.id; emit(st, { type: "news", text: `${head.name} is the Grand Central! A stone hall with a clock tower, the metro below, trams and buses at the door, and the intercity trains call here.` }); }
   st.money -= next.cost;
   st.spent += next.cost;
   updateCatchment(st, head);
-  emit(st, { type: "news", text: next.name === "Hub" ? `${head.name} becomes a hub! There's a bakery in the concourse now.` : `${head.name} gets shelters and departure boards. Commuters cautiously delighted.` });
+  if (!next.grand) emit(st, { type: "news", text: next.name === "Hub" ? `${head.name} becomes a hub! There's a bakery in the concourse now.` : `${head.name} gets shelters and departure boards. Commuters cautiously delighted.` });
   emit(st, { type: "upgrade", station: head.id, tier: head.tier });
   return { ok: true, tier: head.tier, level: next };
 }
@@ -1915,6 +1965,7 @@ export function step(st, dt) {
     runHistory(st);
     runWorks(st);
     advanceEra(st);
+    if (Math.floor(st.t) % 5 === 0) updateModes(st);
     for (const s of st.stations) updateCatchment(st, s);
     checkGoals(st);
   }
@@ -2341,7 +2392,7 @@ export function problemReport(st) {
       // a line already queueing nose to tail gains nothing from more vehicles: quicker boarding, or bigger ones, help instead
       const jammed = busiest && lineJammed(st, busiest.l);
       const next = STATION_LEVELS[(s.tier ?? 0) + 1];
-      const upgrade = jammed && next ? { id: s.id, cost: next.cost, name: next.name } : null;
+      const upgrade = jammed && next && !next.grand ? { id: s.id, cost: next.cost, name: next.name } : null;
       const swap = jammed && !upgrade ? biggerVehicles(st, busiest.l) : null;
       const buy = busiest && !jammed ? moreVehicles(st, busiest.l, Math.max(load, busiest.load)) : null;
       out.list.push({ kind: "station", sev: 1 + load + Math.min(2, angry * 0.2), x: s.x, y: s.y, id: s.id, buy, upgrade, swap,

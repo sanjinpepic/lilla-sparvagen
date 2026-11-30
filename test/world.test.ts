@@ -2377,3 +2377,45 @@ describe("railway and street track", () => {
     expect(l2.rail).toBe(true);
   });
 });
+
+describe("interchanges and the Grand Central", () => {
+  test("trams, metro and trains at one station make an interchange, and it can become the Grand Central", () => {
+    const st: any = startMode("free", { seed: 3 }); st.money = 1e7;
+    const [ua, ub] = railStarter(st, 24, 40); // a tunnel under Hornsgatan
+    const train = createLine(st, [ua.id, ub.id]).line;
+    expect(buyVehicle(st, train.id, "train").ok).toBe(true);
+    const metro = createLine(st, [ua.id, ub.id]).line;
+    expect(buyVehicle(st, metro.id, "sthlm_c20").ok).toBe(true);
+    // street track above, with a street platform at the same spot as the tunnel one
+    buildTrack(st, lPath(24, STREET_Y, 34, STREET_Y));
+    const top = placeStation(st, 24, STREET_Y).station, far = placeStation(st, 34, STREET_Y).station;
+    const tram = createLine(st, [top.id, far.id]).line;
+    expect(buyVehicle(st, tram.id, "tram").ok).toBe(true);
+    for (let k = 0; k < 60; k++) step(st, 0.1);
+    const head = G.headOf(st, ua.id);
+    expect(head.modes).toEqual(["metro", "train", "tram"]);
+    expect(G.stationLevel(head).draw).toBeGreaterThan(G.STATION_LEVELS[head.tier ?? 0].draw); // interchange
+    // up to a hub, then the Grand Central: it becomes Centralen
+    upgradeStation(st, head.id); upgradeStation(st, head.id);
+    expect(G.STATION_LEVELS[(head.tier ?? 0) + 1].grand).toBe(true);
+    const r = upgradeStation(st, head.id);
+    expect(r.ok).toBe(true);
+    expect(head.tier).toBe(G.GRAND);
+    expect(st.central).toBe(head.id);
+    // only one per city, and a plain hub can't be one
+    const other = G.headOf(st, ub.id);
+    other.tier = 2;
+    expect(G.grandLock(st, other)).toMatch(/already/);
+  });
+  test("a hub with only trams can't be the Grand Central", () => {
+    const st: any = startMode("free", { seed: 3 }); st.money = 1e7;
+    const [a, b] = starter(st, 24, 34);
+    const l = createLine(st, [a.id, b.id]).line;
+    buyVehicle(st, l.id, "tram");
+    for (let k = 0; k < 60; k++) step(st, 0.1);
+    upgradeStation(st, a.id); upgradeStation(st, a.id);
+    const r = upgradeStation(st, a.id);
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/trains/);
+  });
+});

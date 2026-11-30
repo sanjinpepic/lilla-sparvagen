@@ -271,9 +271,10 @@ function infoHtml() {
       <span>Passengers dropped off</span><b>${s.served}</b>
       ${s.grown?.storeys ? `<span>Grown round it</span><b>+${s.grown.homes} homes · +${s.grown.jobs} jobs<small class="muted"> (${s.grown.storeys} new storeys${s.grown.shops ? `, ${s.grown.shops} new shop${s.grown.shops > 1 ? "s" : ""}` : ""})</small></b>` : `<span>Grown round it</span><b class="muted" title="Busy stations grow the town round them">Nothing yet</b>`}
     </div>
-    ${next ? `<div class="upgrade"><b>Upgrade to ${next.name}</b><ul>${next.perks.map((p) => `<li>${ctx.esc(p)}</li>`).join("")}</ul>
-      <button class="btn dark" data-act="upgrade" data-station="${s.id}" ${ctx.st.money < next.cost ? "disabled" : ""}>Upgrade · ${ctx.kr(next.cost)}</button></div>`
-      : `<div class="tip-note">${icon("star", 14)} ${ctx.esc(s.name)} is a fully upgraded hub.</div>`}
+    ${(s.modes?.length ?? 0) >= 2 ? `<div class="tip-note interNote">${icon("route", 14)} Interchange: ${s.modes.map((k) => ({ tram: "trams", metro: "the metro", train: "trains", bus: "buses", ferry: "ferries" })[k] ?? k).join(", ")} meet here. People wait longer, and more of them come.</div>` : ""}
+    ${next ? (() => { const lock = next.grand ? G.grandLock(ctx.st, s) : null; return `<div class="upgrade${next.grand ? " grand" : ""}"><b>Upgrade to ${next.name}</b><ul>${next.perks.map((p) => `<li>${ctx.esc(p)}</li>`).join("")}</ul>${lock ? `<small class="bad">${ctx.esc(lock)}</small>` : ""}
+      <button class="btn dark" data-act="upgrade" data-station="${s.id}" ${lock || ctx.st.money < next.cost ? "disabled" : ""}>Upgrade · ${ctx.kr(next.cost)}</button></div>`; })()
+      : `<div class="tip-note">${icon("star", 14)} ${ctx.esc(s.name)} is the city's Grand Central.</div>`}
     ${s.airport ? `<div class="tip-note">${icon("bolt", 14)} ${ctx.esc(s.name)}: flights land and take off here. Connect it with a line so travellers can reach town.</div>`
       : ctx.st.central === s.id ? `<div class="centralBadge">${icon("star", 15)} Centralen: intercity trains arrive here</div>`
       : (ctx.st.mode === "career" || ctx.st.mode === "free") ? `<div class="upgrade"><b>Make this your Centralen</b><ul><li>Intercity trains to other cities arrive and leave here</li><li>Pick a well-connected station: travellers ride your lines into town</li></ul><button class="btn" data-act="central" data-station="${s.id}" ${ctx.st.money < G.CENTRAL_COST ? "disabled" : ""}>${ctx.st.central ? "Move Centralen here" : "Make it Centralen"} · ${ctx.kr(G.CENTRAL_COST)}</button></div>` : ""}

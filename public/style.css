@@ -274,6 +274,7 @@ button { font: inherit; color: inherit; }
 .tierBadge { font: 700 12px var(--font-sign); letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 8px; border-radius: 5px; background: var(--cream-2); color: var(--muted); }
 .tierBadge.t1 { background: #dbe8f6; color: #1d5fae; }
 .tierBadge.t2 { background: #f4e2b0; color: var(--brass-text); }
+.tierBadge.t3 { background: var(--navy); color: var(--brass); }
 .upgrade { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 .upgrade ul { margin: 0; padding-left: 18px; font-size: 13.5px; color: var(--muted); display: grid; gap: 2px; }
 .platforms { display: grid; gap: 6px; }
@@ -1172,6 +1173,9 @@ h2.withIcon { display: flex; align-items: center; gap: 8px; }
 .lpCouple span { flex: 1; min-width: 0; }
 .lpCouple span small { display: block; margin-top: 2px; }
 .lpCouple .btn { flex: none; white-space: nowrap; }
+.upgrade.grand { border-color: var(--brass); background: linear-gradient(180deg, #fbf3df, var(--paper)); }
+.upgrade small.bad { display: block; margin: 4px 0 6px; }
+.interNote { border-left: 3px solid var(--brass); }
 .platform .plen { font: 700 11.5px var(--font-body); color: var(--muted); font-variant-numeric: tabular-nums; }
 .platform .btn.small { margin-left: auto; }
 .tag.warn { background: #fbeee0; color: #9a4b12; border-color: #ecc9a3; }

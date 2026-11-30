@@ -272,7 +272,7 @@ export function createRenderer(canvas) {
     get glowPoints() { return glowPoints; }, get scene() { return scene; }, get st() { return st; },
     get stationGlowMat() { return stationGlowMat; }, get vcMat() { return vcMat; }
   });
-  const { kioskGeo, portalGeo, platformGeo, crossingPlatformGeo, OUTER, curvePlatformGeo, cornerOf, STATION_STYLE, glassMat, straightTier, kioskTier, curveTier, buildDepots, pierModel, busStopModel, busRoutes, airportModel, updatePlanes } = stationsKit;
+  const { grandHall, kioskGeo, portalGeo, platformGeo, crossingPlatformGeo, OUTER, curvePlatformGeo, cornerOf, STATION_STYLE, glassMat, straightTier, kioskTier, curveTier, buildDepots, pierModel, busStopModel, busRoutes, airportModel, updatePlanes } = stationsKit;
   // private traffic: see traffic.js
   const trafficKit = createTraffic({
     get carHeadMat() { return carHeadMat; }, get carTailMat() { return carTailMat; }, get poolMat() { return poolMat; },
@@ -291,7 +291,7 @@ export function createRenderer(canvas) {
     get headGlowMat() { return headGlowMat; }, get kioskGeo() { return kioskGeo; },
     get kioskTier() { return kioskTier; }, get lastTime() { return lastTime; }, get people() { return people; },
     get pierModel() { return pierModel; }, get plainMat() { return plainMat; },
-    get boomsDown() { return boomsDown; }, get platformGeo() { return platformGeo; }, get crossingPlatformGeo() { return crossingPlatformGeo; }, get portalGeo() { return portalGeo; }, get ramps() { return ramps; }, get rampsUp() { return rampsUp; },
+    get boomsDown() { return boomsDown; }, get grandHall() { return grandHall; }, get platformGeo() { return platformGeo; }, get crossingPlatformGeo() { return crossingPlatformGeo; }, get portalGeo() { return portalGeo; }, get ramps() { return ramps; }, get rampsUp() { return rampsUp; },
     get riderAt() { return riderAt; }, get scene() { return scene; }, get signNow() { return signNow; },
     get st() { return st; }, get stationGlowMat() { return stationGlowMat; },
     get stationsKit() { return stationsKit; }, get straightTier() { return straightTier; },
