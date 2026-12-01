@@ -158,9 +158,30 @@ export function placeDepot(st, x, y) {
   emit(st, { type: "depot", x, y });
   return { ok: true, depot: d };
 }
-/** Depots a line can reach along the track. */
+/** Depots a line can reach along the track. Remembered until the track, the depots or the line
+ * change (the panels ask for every line each time they're drawn). */
+const reachCache = new WeakMap(); // st -> { key, by: Map(line id -> depots) }
+function networkKey(st) {
+  let h = 0;
+  for (let i = 0; i < st.track.length; i++) if (st.track[i]) h = (h * 31 + st.track[i] * (i + 1)) >>> 0;
+  if (st.deep) for (let i = 0; i < st.deep.length; i++) if (st.deep[i]) h = (h * 37 + st.deep[i] * (i + 7)) >>> 0;
+  if (st.high) for (let i = 0; i < st.high.length; i++) if (st.high[i]) h = (h * 41 + st.high[i] * (i + 3)) >>> 0;
+  if (st.zone) for (let i = 0; i < st.zone.length; i++) h = (h * 3 + st.zone[i]) >>> 0; // streets, for buses
+  return `${h}|${(st.depots ?? []).map((d) => `${d.id}:${d.x},${d.y}`).join(";")}`;
+}
 export function depotsFor(st, line) {
   if (!st.depots?.length || !line?.path) return [];
+  let c = reachCache.get(st);
+  // the full key only when the clock moved or something happened since (one scan per panel draw, not per line)
+  const quick = `${st.t}|${st.evN ?? 0}`;
+  const key = c?.quick === quick ? c.key : networkKey(st);
+  if (c?.key !== key) { c = { key, by: new Map() }; reachCache.set(st, c); }
+  c.quick = quick;
+  const lk = `${line.id}|${line.bus ? 1 : 0}|${line.path.map((p) => p.join(",")).join(";")}`;
+  if (!c.by.has(lk)) c.by.set(lk, reachableDepots(st, line));
+  return c.by.get(lk);
+}
+function reachableDepots(st, line) {
   // buses use any depot they can drive to: a bus garage, or a tram depot by (or on) a street
   if (line.bus) return st.depots.filter((d) => garageRoute(st, d, line));
   const onLine = new Set(line.path.map(([x, y]) => idx(x, y)));

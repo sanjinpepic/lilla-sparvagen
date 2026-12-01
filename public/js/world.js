@@ -362,6 +362,7 @@ export function lineById(st, id) {
 }
 
 export function emit(st, ev) {
+  st.evN = (st.evN ?? 0) + 1; // counts every event: a cheap sign that something changed
   st.events.push(ev);
   if (st.events.length > 400) st.events.splice(0, st.events.length - 400);
 }
