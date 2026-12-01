@@ -1977,7 +1977,8 @@ export function step(st, dt) {
   st.t += dt;
   const r = st.rand;
 
-  for (const v of st.vehicles) { if (v.resting) continue; const c = VEHICLES[v.type].run * dt; st.money -= c; st.runCost = (st.runCost ?? 0) + c; }
+  const wage = wageOf(st);
+  for (const v of st.vehicles) { if (v.resting) continue; const c = VEHICLES[v.type].run * wage * dt; st.money -= c; st.runCost = (st.runCost ?? 0) + c; }
   for (const l of st.links ?? []) { const c = linkRunCost(l) * dt / GAME_HOUR; st.money -= c; st.runCost = (st.runCost ?? 0) + c; }
   runFreight(st, dt);
 
@@ -2468,6 +2469,19 @@ export function deserialize(json) {
 // ---------------------------------------------------------------- weeks, the council, and money trouble
 export const WEEK = DAY * 7;
 export const GRANT = 4000; // the council's weekly grant at full happiness
+// Wages and everything else rise with the decades: running a vehicle costs more in each era, so a
+// network that carries more people in later years doesn't simply print money.
+export const WAGES = [1, 1.2, 1.45, 1.7];
+/** The wage level now: it climbs to the new era's over the era's first week, not overnight. */
+export function wageOf(st) {
+  if (st.mode !== "career") return 1;
+  const now = WAGES[(st.era ?? 1) - 1] ?? 1, before = WAGES[(st.era ?? 1) - 2];
+  if (before == null || st.eraAt == null) return now;
+  return before + (now - before) * Math.min(1, Math.max(0, (st.t - st.eraAt) / WEEK));
+}
+/** How much of the grant the council pays at this happiness: a little even in a bad week (no cliff). */
+export const grantShare = (happy) => Math.max(0, Math.min(1, (happy - 0.3) / 0.6));
+export const GRANT_TAPER = 0.4, TAPER_FROM = 100000; // the council keeps back this share of a week's operating surplus above 100 000 kr
 export const INTEREST = 0.02; // per day, on a negative balance
 export const BANKRUPT = -30000; // below this at the end of a week, the council sells vehicles
 export const CAREER_FARE = 0.65; // careers pay a little less per ride, so money stays worth something
@@ -2550,12 +2564,14 @@ export function closeWeek(st) {
   const fares = st.earned - w0.earned;
   const running = Math.round((st.runCost ?? 0) - w0.runCost);
   const built = st.spent - w0.spent;
-  // the grant: a base sum plus a fifth of the fares, all of it when people are happy, none below 50%
+  // the grant: a base sum plus a fifth of the fares, all of it when people are happy, a little below 50%
   const council = !st.mode || st.mode === "career" || st.mode === "week";
   // a new Stockholm gets three weeks to settle in before the council closes lines or sells vehicles
   const grace = st.mode === "career" && (st.weeks?.length ?? 0) < GRACE_WEEKS;
   const trustMult = 0.7 + (st.trust ?? 50) * 0.008; // 0.7x at no trust, 1.5x at full trust
-  const grant = !council || riders < 20 ? 0 : Math.round(((GRANT + fares * 0.2) * Math.max(0, Math.min(1, (happy - 0.5) / 0.4)) * trustMult * majorityMult(st)) / 100) * 100;
+  // it subsidises a network that costs more than it takes in, not one that makes a profit
+  const surplus = Math.max(0, fares - running - ((st.serviceCost ?? 0) - (w0.serviceCost ?? 0)));
+  const grant = !council || riders < 20 ? 0 : Math.max(0, Math.round(((GRANT + fares * 0.2) * grantShare(happy) * trustMult * majorityMult(st) - Math.max(0, surplus - TAPER_FROM) * GRANT_TAPER) / 100) * 100);
   st.money += grant;
   const grade = gradeOf(happy);
   // best line: most trips this week. Worst station: most people gave up there.
@@ -2590,9 +2606,18 @@ export function closeWeek(st) {
   if (council && grace && happy < BAD_WEEK && riders + lost > 100) verdict.push({ kind: "warning", text: `The council is watching: only ${Math.round(happy * 100)}% of riders were happy. Add vehicles where lines are packed (press P to see where). From week ${GRACE_WEEKS + 1}, bad weeks have consequences.` });
   // deep in debt: the council sells vehicles to pay it off
   if (council && !grace && st.money < BANKRUPT) {
+    // newest first, at most a third of the fleet a week, and never a line's last vehicle: a
+    // network that still runs can earn its way back
     let sold = 0;
-    while (st.money < BANKRUPT / 2 && st.vehicles.length) { sellVehicle(st, st.vehicles[st.vehicles.length - 1].id); sold++; }
-    verdict.push({ kind: "sold", text: `You're deep in debt, so the council sold ${sold} vehicle${sold === 1 ? "" : "s"} to pay for it.` });
+    const most = Math.ceil(st.vehicles.length / 3);
+    for (const v of [...st.vehicles].reverse()) {
+      if (st.money >= BANKRUPT / 2 || sold >= most) break;
+      if (st.vehicles.filter((q) => q.line === v.line).length <= 1) continue;
+      sellVehicle(st, v.id);
+      sold++;
+    }
+    if (sold) verdict.push({ kind: "sold", text: `You're deep in debt, so the council sold ${sold} vehicle${sold === 1 ? "" : "s"} to pay for it.` });
+    else verdict.push({ kind: "debt", text: `You're deep in debt. The council won't take the last vehicle off a line, but every week in the red costs interest: raise fares, cut empty runs or take a loan.` });
   } else if (st.money < 0) verdict.push({ kind: "debt", text: `You're ${Math.round(-st.money).toLocaleString("sv-SE")} kr in debt and paying ${INTEREST * 100}% interest a day. Below ${(-BANKRUPT).toLocaleString("sv-SE")} kr the council starts selling vehicles.` });
   // the bank, the ballot box, the rival and the big projects
   const repaid = payLoans(st);

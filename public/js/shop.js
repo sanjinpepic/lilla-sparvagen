@@ -44,7 +44,7 @@ function shopCard(lineId) {
         <div class="shopStats">
           <span title="Passengers">${icon("people", 14)} ${m.cap}</span>
           <span title="Top speed">${icon("bolt", 14)} ${Math.round(m.speed * 22)} km/h</span>
-          <span title="Running cost per game hour">${icon("wrench", 14)} ${ctx.kr(G.VEHICLES[m.id].run * ctx.GAME_HOUR)}/h</span>
+          <span title="Running cost per game hour">${icon("wrench", 14)} ${ctx.kr(G.VEHICLES[m.id].run * G.wageOf(ctx.st) * ctx.GAME_HOUR)}/h</span>
           <span title="Price per seat">${icon("coin", 14)} ${ctx.kr(Math.round(m.cost / m.cap))}/seat</span>
         </div>
         <button class="btn${poor || locked ? "" : " dark"}" data-buy="${m.id}" type="button" ${poor || locked ? "disabled" : ""}>${locked ? `${icon("lock", 15)} ${ctx.esc(lock.replace(/\.$/, ""))}` : extra ? `Lengthen ${plan.stops.length} platform${plan.stops.length === 1 ? "" : "s"} + buy · ${ctx.kr(m.cost + extra)}` : `Buy · ${ctx.kr(m.cost)}`}</button>

@@ -1,24 +1,24 @@
 {
   "4w": {
     "stockholm": {
-      "riders": 25419,
+      "riders": 23797,
       "lines": 11,
-      "vehicles": 51,
-      "money": 328896,
+      "vehicles": 55,
+      "money": 173352,
       "grade": "D"
     },
     "goteborg": {
-      "riders": 19826,
+      "riders": 19274,
       "lines": 9,
-      "vehicles": 45,
-      "money": 65043,
+      "vehicles": 46,
+      "money": 71229,
       "grade": "C"
     },
     "malmo": {
-      "riders": 13977,
+      "riders": 15414,
       "lines": 6,
-      "vehicles": 24,
-      "money": 30255,
+      "vehicles": 25,
+      "money": 45460,
       "grade": "E"
     }
   }

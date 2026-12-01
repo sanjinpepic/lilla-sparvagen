@@ -2931,3 +2931,37 @@ describe("first-time tips", () => {
     expect(none.length).toBe(0);
   });
 });
+
+describe("the economy over the eras", () => {
+  test("wages climb with the eras, over a week, and only in a career", () => {
+    const st: any = newGame();
+    st.mode = "career"; st.era = 1;
+    expect(G.wageOf(st)).toBe(1);
+    st.era = 2; st.eraAt = st.t;
+    expect(G.wageOf(st)).toBe(1); // the day it starts
+    st.t += G.WEEK / 2;
+    expect(G.wageOf(st)).toBeCloseTo(1.1, 5);
+    st.t += G.WEEK;
+    expect(G.wageOf(st)).toBe(G.WAGES[1]);
+    st.mode = "free";
+    expect(G.wageOf(st)).toBe(1);
+  });
+  test("the grant has no cliff, and shrinks for a network making a big profit", () => {
+    expect(G.grantShare(0.45)).toBeGreaterThan(0);
+    expect(G.grantShare(0.9)).toBe(1);
+    expect(G.grantShare(0.2)).toBe(0);
+  });
+  test("deep in debt, the council never takes a line's last vehicle, nor more than a third a week", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    const [a, b] = starter(st, 40, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    for (let k = 0; k < 6; k++) buyVehicle(st, line.id);
+    st.mode = "career"; st.weeks = [{}, {}, {}, {}, {}];
+    st.money = -1e7;
+    G.closeWeek(st);
+    expect(st.vehicles.length).toBe(4); // a third of six
+    for (let k = 0; k < 5; k++) { st.money = -1e7; G.closeWeek(st); }
+    expect(st.vehicles.length).toBe(1);
+  });
+});

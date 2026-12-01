@@ -99,7 +99,7 @@ export function createAirlines(ctx) {
       return `<div class="acRow${lock ? " locked" : ""}">
         <div class="acInfo"><b>${esc(v.name)}${id === best ? ` <span class="tag good">Best fit</span>` : ""}${v.hs ? ` <span class="tag${held ? "" : " good"}">High-speed</span>` : ""}</b>
           <small>${v.cap} seats · ${G.trainKmh(id)} km/h${held ? " · held to 160 km/h: the line out of town isn't high-speed" : ""}</small>
-          <small>${lock ? `<span class="bad">${esc(lock)}</span>` : `Here: ${trips.toFixed(1)} round trips a day, ${Math.round(v.cap * per * trips).toLocaleString("sv-SE")} ${goods ? "tonnes" : "seats"} a day each way · ${kr(v.run)}/h to run`}</small></div>
+          <small>${lock ? `<span class="bad">${esc(lock)}</span>` : `Here: ${trips.toFixed(1)} round trips a day, ${Math.round(v.cap * per * trips).toLocaleString("sv-SE")} ${goods ? "tonnes" : "seats"} a day each way · ${kr(v.run * G.wageOf(ctx.st))}/h to run`}</small></div>
         <button class="btn" data-buy="${id}" type="button" ${lock || ctx.st.money < v.cost ? "disabled" : ""}>Buy · ${kr(v.cost)}</button></div>`;
     }).join("");
     ctx.showCard(`<h2 class="withIcon">${icon("route", 24)} ${esc(d?.name ?? l.to)}</h2>

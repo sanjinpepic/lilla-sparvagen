@@ -305,7 +305,7 @@ function statsHtml() {
   };
   const today = hours.filter((h) => h.day === now.day);
   const sum = (arr, k) => arr.reduce((a, h) => a + h[k], 0);
-  const running = ctx.st.vehicles.reduce((a, v) => a + G.VEHICLES[v.type].run, 0) * ctx.GAME_HOUR;
+  const running = ctx.st.vehicles.reduce((a, v) => a + G.VEHICLES[v.type].run, 0) * G.wageOf(ctx.st) * ctx.GAME_HOUR;
   const lastHour = hours.length > 1 ? hours[hours.length - 2] : null;
   const tile = (k, v, cls = "") => `<div><small>${k}</small><b class="${cls}">${v}</b></div>`;
   // hour marks under the charts: the first bar, the middle one and now
