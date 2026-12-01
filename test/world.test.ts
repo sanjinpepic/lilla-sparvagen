@@ -3528,3 +3528,27 @@ describe("creative tools (free build)", () => {
     expect(G.shapeDistrict(c, dd, true).ok).toBe(false);
   });
 });
+
+describe("driverless metros", () => {
+  test("a metro on its own track can run without drivers, and then costs less to run", () => {
+    const st: any = startModeWithDepots("free", { seed: 3, city: "stockholm" });
+    st.depotRule = false; st.creative = false; st.money = 1e7;
+    const [a, b] = railStarter(st, 30, 40);
+    const line = createLine(st, [a.id, b.id]).line;
+    for (let k = 0; k < 2; k++) expect(buyVehicle(st, line.id, "ams_m5").ok).toBe(true);
+    const runFor = () => { const r0 = st.runCost ?? 0; run(st, 30); return (st.runCost ?? 0) - r0; };
+    const before = runFor();
+    const c: any = G.canDriverless(st, line);
+    expect(c.ok).toBe(true);
+    expect(G.setDriverless(st, line.id).ok).toBe(true);
+    expect(G.canDriverless(st, line).ok).toBe(false);
+    const after = runFor();
+    expect(after).toBeLessThan(before * 0.7);
+    // street track on the route: no
+    const tram: any = createLine(st, starter(st, 24, 28).map((s: any) => s.id)).line;
+    expect(G.canDriverless(st, tram).ok).toBe(false);
+    // not before 2002 in a career
+    const k: any = startMode("career", { seed: 3 });
+    expect(G.canDriverless(k, { ...line, driverless: false }).reason).toMatch(/2002/);
+  });
+});

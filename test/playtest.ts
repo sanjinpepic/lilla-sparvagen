@@ -263,6 +263,8 @@ function smarts() {
   if (process.argv.includes("prio")) prioritise(rep);
   if (process.argv.includes("timetable")) timetable();
   megaprojects();
+  // driverless metros once they come (2002): cheaper to run for good
+  for (const l of st.lines) { const c = G.canDriverless(st, l); if (c.ok && st.money > c.cost + 200000) G.setDriverless(st, l.id); }
 }
 function prioritise(rep: any) {
   // lines squeezing through one track junction: the busiest gets priority (the ⭐ on its page),

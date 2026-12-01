@@ -218,6 +218,7 @@ function linePageHtml(l) {
       <button class="btn ghost prio${l.priority ? " on" : ""}" data-act="priority" data-line="${l.id}" title="Priority at junctions: other lines give way to this one">${icon("star", 16)} ${l.priority ? "Priority" : "No priority"}</button>
       <button class="btn ghost iconBtn" data-act="focusLine" data-line="${l.id}" title="Show on the map" aria-label="Show on the map">${icon("search", 16)}</button>
     </div>
+    ${l.driverless ? `<div class="lpNote">${icon("bolt", 15)} Runs without drivers: its trains cost ${Math.round((1 - G.DRIVERLESS_RUN) * 100)}% less to run.</div>` : (() => { const c = G.canDriverless(ctx.st, l); return c.ok || c.cost ? `<div class="row"><button class="btn ghost" data-act="driverless" data-line="${l.id}" type="button" ${c.ok ? "" : "disabled"} title="Platform doors at every station and a control room: its trains cost ${Math.round((1 - G.DRIVERLESS_RUN) * 100)}% less to run, for good">${icon("bolt", 16)} Run it without drivers · ${ctx.kr(c.cost)}</button></div>` : ""; })()}
     ${(() => { const c = G.canMuseum(ctx.st, l); return l.museum || c.ok ? `<label class="toggle"><input type="checkbox" data-museum="${l.id}" ${l.museum ? "checked" : ""}><span>Museum line <small>vintage cars only: day-trippers come at the weekend</small></span></label>` : ""; })()}
     <div class="lpVehHead"><h4>Vehicles <span>${vs.length}</span></h4>
       <button class="btn" data-act="shop" data-line="${l.id}" ${l.broken ? "disabled" : ""}>${icon("cart", 16)} Buy vehicle</button>
@@ -329,7 +330,7 @@ function statsHtml() {
   };
   const today = hours.filter((h) => h.day === now.day);
   const sum = (arr, k) => arr.reduce((a, h) => a + h[k], 0);
-  const running = ctx.st.vehicles.reduce((a, v) => a + G.VEHICLES[v.type].run, 0) * G.wageOf(ctx.st) * ctx.GAME_HOUR;
+  const running = ctx.st.vehicles.reduce((a, v) => a + G.VEHICLES[v.type].run * (G.lineById(ctx.st, v.line)?.driverless ? G.DRIVERLESS_RUN : 1), 0) * G.wageOf(ctx.st) * ctx.GAME_HOUR;
   const lastHour = hours.length > 1 ? hours[hours.length - 2] : null;
   const tile = (k, v, cls = "") => `<div><small>${k}</small><b class="${cls}">${v}</b></div>`;
   // hour marks under the charts: the first bar, the middle one and now
@@ -854,6 +855,11 @@ ctx.$("tabBody").addEventListener("click", (e) => {
       const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
       ctx.R.flyTo((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, Math.max(10, span * 1.4));
     }
+  } else if (act === "driverless") {
+    ctx.checkpoint("driverless metro");
+    const r = G.setDriverless(ctx.st, Number(b.dataset.line));
+    if (r.ok) { play("goal"); ctx.flashHint(`Line ${G.lineById(ctx.st, Number(b.dataset.line))?.number}: no drivers from now on.`); renderPanel(); }
+    else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
   } else if (act === "look") {
     if (G.setLook(ctx.st, Number(b.dataset.v)).ok) { play("click"); ctx.R.setState(ctx.st); ctx.markBuildings(true); ctx.syncLabels(true); }
   } else if (act === "growth") {

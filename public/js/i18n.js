@@ -229,6 +229,9 @@ const SV = {
   "A district at a stroke": "En stadsdel i ett svep", "Build up": "Bygg ut", "Clear": "Töm", "City events": "Evenemang i staden", "festivals, matches and the like": "festivaler, matcher och sådant",
   "Very fast": "Mycket snabb",
   "Couldn't save": "Kunde inte spara", "The browser's storage is full. Save the city to a file (menu, Esc), or start a new city over an old slot.": "Webbläsarens lagring är full. Spara staden till en fil (menyn, Esc), eller börja en ny stad i en gammal plats.",
+  "Only metro and train lines can run without drivers.": "Bara tunnelbane- och tåglinjer kan gå utan förare.", "It runs without drivers already.": "Den går redan utan förare.",
+  "Driverless metros come with the new century (2002).": "Förarlös tunnelbana kommer med det nya seklet (2002).", "The line needs its track first.": "Linjen behöver sitt spår först.",
+  "Not with street track on the route: trains without drivers need track of their own.": "Inte med gatuspår på sträckan: tåg utan förare behöver egen bana.",
   "Underground": "Under jord", "Signals": "Signaler", "Move stop": "Flytta hållplatsen",
   "Pick the stop up and put it a tile or two away from the junction": "Plocka upp hållplatsen och sätt den en ruta eller två från korsningen",
   "Go down to the tunnels with the Traffic tool to set the signals here": "Gå ner till tunnlarna med Trafik-verktyget och ställ signalerna här",
@@ -597,6 +600,11 @@ const MEGA_SV = {
   "fewer people keep a car, all over town": "har färre folk bil, i hela staden",
 };
 const SV_PATTERNS = [
+  [/^Runs without drivers: its trains cost (\d+)% less to run\.$/, "Går utan förare: tågen kostar $1 % mindre att köra."],
+  [/^Run it without drivers · (.+)$/, "Kör den utan förare · $1"],
+  [/^Line (\S+): no drivers from now on\.$/, "Linje $1: inga förare från och med nu."],
+  [/^Line (\S+) runs without drivers now: platform doors at every station, and its trains cost far less to run\.$/, "Linje $1 går utan förare nu: plattformsdörrar vid varje station, och tågen kostar mycket mindre att köra."],
+  [/^Platform doors at every station and a control room: its trains cost (\d+)% less to run, for good$/, "Plattformsdörrar vid varje station och en driftcentral: tågen kostar $1 % mindre att köra, för gott"],
   [/^(.+) · (\d+) lines?$/, (_, c, n) => `${c} · ${n} linje${n === "1" ? "" : "r"}`],
   [/^This replaces (.+) \((\d+) lines\) in free-build slot (\d+)\. Tip: save it to a file first \(menu, Esc\) if you might want it back\.$/, "Det här ersätter $1 ($2 linjer) i plats $3 för fritt bygge. Tips: spara den till en fil först (menyn, Esc) om du kan vilja ha den tillbaka."],
   [/^(.+): (\d+) lots built up\.$/, "$1: $2 tomter utbyggda."],

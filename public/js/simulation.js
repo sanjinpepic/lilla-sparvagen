@@ -8,7 +8,7 @@ import { WORKS_SLOW, runStrikes, runWorks, strikeStops, worksAt } from "./disrup
 import { congestionAt, rushFactor, trafficKey, updateTraffic } from "./carflow.js";
 import { advanceEra, eraDemand, runRequests } from "./council.js";
 import { oilCrisis, runHistory } from "./people.js";
-import { BREAK_BELOW, CAREER_FARE, DAY, FOLLOW_GAP, GAME_HOUR, ICE_SLOW, NEEDS_RAIL, OVERFLOW_LOSS, RAIN_PATIENCE, SEASONS, TRAFFIC_EVERY, VEHICLES, WEAR, WEEK, attachRandom, catchmentTiles, checkGoals, closeWeek, demandAt, emit, fareBase, groupOf, growCity, hasSurfaceTrack, headOf, holdForTimetable, iceOn, idx, isHead, isOpenDistrict, junctionHold, landValue, lineById, lineResting, lostWhy, lotAppeal, monthOf, museumStops, newDay, nightService, priceEffect, reachOf, roofFits, runHappenings, runningLines, seasonOf, shopShare, stationAt, stationById, stationFlows, stationLevel, tileJobs, tileRes, timeOf, trackKind, traffic, updateCatchment, updateModes, useOf, wageOf, weatherOf, reachMult, logGrowth, topUp, growthSpeed } from "./world.js";
+import { BREAK_BELOW, CAREER_FARE, DAY, FOLLOW_GAP, GAME_HOUR, ICE_SLOW, NEEDS_RAIL, OVERFLOW_LOSS, RAIN_PATIENCE, SEASONS, TRAFFIC_EVERY, VEHICLES, WEAR, WEEK, attachRandom, catchmentTiles, checkGoals, closeWeek, demandAt, emit, fareBase, groupOf, growCity, hasSurfaceTrack, headOf, holdForTimetable, iceOn, idx, isHead, isOpenDistrict, junctionHold, landValue, lineById, lineResting, lostWhy, lotAppeal, monthOf, museumStops, newDay, nightService, priceEffect, reachOf, roofFits, runHappenings, runningLines, seasonOf, shopShare, stationAt, stationById, stationFlows, stationLevel, tileJobs, tileRes, timeOf, trackKind, traffic, updateCatchment, updateModes, useOf, wageOf, weatherOf, reachMult, logGrowth, topUp, growthSpeed, DRIVERLESS_RUN } from "./world.js";
 
 // ---------------------------------------------------------------- simulation
 function stopStation(line, k) {
@@ -432,7 +432,8 @@ export function step(st, dt) {
   const r = st.rand;
 
   const wage = wageOf(st);
-  for (const v of st.vehicles) { if (v.resting) continue; const c = VEHICLES[v.type].run * wage * dt; st.money -= c; st.runCost = (st.runCost ?? 0) + c; }
+  const auto = new Set(st.lines.filter((l) => l.driverless).map((l) => l.id)); // driverless lines run cheaper
+  for (const v of st.vehicles) { if (v.resting) continue; const c = VEHICLES[v.type].run * wage * (auto.has(v.line) ? DRIVERLESS_RUN : 1) * dt; st.money -= c; st.runCost = (st.runCost ?? 0) + c; }
   for (const l of st.links ?? []) { const c = linkRunCost(l) * dt / GAME_HOUR; st.money -= c; st.runCost = (st.runCost ?? 0) + c; }
   runFreight(st, dt);
 

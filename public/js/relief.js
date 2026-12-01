@@ -4,7 +4,7 @@
 // a depot on a siding past the end, a new metro line and two trains to start it.
 // Part of the rules (no graphics); world.js re-exports all of it.
 import { H, W } from "./map.js";
-import { PRICES, UNDER, VEHICLES, buildTrack, buyVehicle, canPlaceStation, createLine, emit, idx, isWater, lengthenFor, lineById, placeDepot, placeStation, planTrack, platformNeed, vehicleLock } from "./world.js";
+import { PRICES, UNDER, VEHICLES, buildTrack, buyVehicle, canPlaceStation, createLine, emit, idx, isWater, lengthenFor, lineById, placeDepot, placeStation, planTrack, platformNeed, streetTilesOn, vehicleLock } from "./world.js";
 
 export const RELIEF_TRAINS = 2;
 /** The biggest metro on sale now, or null (and why not). */
@@ -93,4 +93,31 @@ export function buildRelief(st, lineId) {
   if (type) for (let k = 0; k < RELIEF_TRAINS; k++) buyVehicle(st, made.line.id, type);
   emit(st, { type: "news", text: `Line ${made.line.number} opens: a metro under line ${p.line}, with ${ids.length} stations. People change between them on the spot.` });
   return { ok: true, line: made.line, cost: before - st.money };
+}
+
+// ---------------------------------------------------------------- driverless metros
+// From 2002 (or any time in free build) a metro line on its own track, never in a street, can run
+// without drivers: platform doors at every station and a control room, then its trains cost much
+// less to run. The late game's lever: the wages keep climbing, automation doesn't.
+export const DRIVERLESS_RUN = 0.6; // of the usual running cost
+export const DRIVERLESS_BASE = 150000, DRIVERLESS_PER_STATION = 20000;
+/** Can line l go driverless, and what would it cost? */
+export function canDriverless(st, l) {
+  if (!l || l.bus || l.ferry || l.freight || l.intercity) return { ok: false, reason: "Only metro and train lines can run without drivers." };
+  if (l.driverless) return { ok: false, reason: "It runs without drivers already." };
+  if (st.mode === "career" && (st.era ?? 1) < 4) return { ok: false, reason: "Driverless metros come with the new century (2002)." };
+  if (!l.path || l.broken) return { ok: false, reason: "The line needs its track first." };
+  if (streetTilesOn(st, l) > 0) return { ok: false, reason: "Not with street track on the route: trains without drivers need track of their own." };
+  const cost = DRIVERLESS_BASE + DRIVERLESS_PER_STATION * new Set(l.stations).size;
+  if (cost > st.money) return { ok: false, reason: "Not enough money.", cost };
+  return { ok: true, cost };
+}
+export function setDriverless(st, lineId) {
+  const l = lineById(st, lineId), c = canDriverless(st, l);
+  if (!c.ok) return c;
+  l.driverless = true;
+  st.money -= c.cost;
+  st.spent += c.cost;
+  emit(st, { type: "news", text: `Line ${l.number} runs without drivers now: platform doors at every station, and its trains cost far less to run.` });
+  return { ok: true, cost: c.cost };
 }
