@@ -91,7 +91,12 @@ export function problemReport(st) {
     const near = st.stations.filter(isHead).sort((a, b) => Math.abs(a.x - x) + Math.abs(a.y - y) - (Math.abs(b.x - x) + Math.abs(b.y - y)))[0];
     const where = near && Math.abs(near.x - x) + Math.abs(near.y - y) <= 4 ? ` by ${near.name}` : "";
     const who = through.length > 1 ? `Lines ${through.slice(0, -1).join(", ")} and ${through[through.length - 1]} all squeeze through one junction${where}` : `A busy junction${where}: vehicles keep waiting to get through`;
-    out.list.push({ kind: "junction", sev: 1 + Math.min(1.5, n / 12) + (through.length > 2 ? 0.4 : 0), x, y, lines: through, text: who, fix: through.length > 1 ? "Give one of them its own track (a street over, or a tunnel under), or the busiest line ⭐ priority" : "Give the main line ⭐ priority, or build a second route" });
+    // a stop on the junction or right beside it: a tram standing there blocks the way through,
+    // priority or not
+    const beside = st.stations.find((q) => !q.bus && !q.ferry && !q.under && !q.high && Math.abs(q.x - x) + Math.abs(q.y - y) <= 1);
+    const fix = beside ? `Move ${headOf(st, beside.id)?.name ?? beside.name} a tile or two away from the junction: a tram standing at it blocks the way through`
+      : through.length > 1 ? "Give one of them its own track (a street over, or a tunnel under), or the busiest line ⭐ priority" : "Give the main line ⭐ priority, or build a second route";
+    out.list.push({ kind: "junction", sev: 1 + Math.min(1.5, n / 12) + (through.length > 2 ? 0.4 : 0), x, y, lines: through, text: who, fix, beside: beside?.id ?? null });
   }
   out.junctions = Object.keys(st.jam ?? {}).map(Number);
   for (const s of st.stations) {

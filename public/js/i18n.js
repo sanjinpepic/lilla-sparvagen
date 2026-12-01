@@ -537,6 +537,7 @@ const MEGA_SV = {
   "fewer people keep a car, all over town": "har färre folk bil, i hela staden",
 };
 const SV_PATTERNS = [
+  [/^Move (.+) a tile or two away from the junction: a tram standing at it blocks the way through$/, "Flytta $1 en ruta eller två från korsningen: en spårvagn som står där blockerar vägen igenom"],
   [/^(.+) has lost its trams: shops shut, and the people who came with the line are leaving\.$/, "$1 har förlorat sina spårvagnar: affärerna stänger, och de som kom med linjen flyttar därifrån."],
   [/^([\d\s\u00a0\u202f]+) \/ ([\d\s\u00a0\u202f]+) riders$/, "$1 / $2 resenärer"],
   [/^([\d\s\u00a0\u202f]+) \/ ([\d\s\u00a0\u202f]+) districts$/, "$1 / $2 stadsdelar"],

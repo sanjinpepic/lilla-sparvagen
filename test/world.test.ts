@@ -3058,7 +3058,64 @@ describe("the city answers the network", () => {
 });
 
 describe("priority at junctions", () => {
-  test("a vehicle never waits for a priority vehicle that is standing still, nor for long", () => {
-    expect(G.PRIORITY_WAIT).toBeLessThanOrEqual(3);
+  test("a busy priority line can't starve the line that crosses it", () => {
+    const run = (prio: boolean) => {
+      const st: any = newGame();
+      st.money = 1e6;
+      buildTrack(st, lPath(24, STREET_Y, 48, STREET_Y));
+      buildTrack(st, lPath(36, STREET_Y, 36, 48));
+      const w = placeStation(st, 24, STREET_Y).station, e = placeStation(st, 48, STREET_Y).station;
+      const south = placeStation(st, 36, 48).station;
+      const a = createLine(st, [w.id, e.id]).line, b = createLine(st, [south.id, w.id]).line;
+      for (let k = 0; k < 8; k++) buyVehicle(st, a.id); // a crowded main line
+      for (let k = 0; k < 2; k++) buyVehicle(st, b.id);
+      a.priority = prio;
+      let longest = 0;
+      for (let i = 0; i < 20 * 240 * 2; i++) {
+        step(st, 0.05);
+        for (const v of st.vehicles) if (v.line === b.id && v.waitWhy === "priority" && v.waitSince != null) longest = Math.max(longest, st.t - v.waitSince);
+      }
+      const trips = st.vehicles.filter((v: any) => v.line === b.id).reduce((n: number, v: any) => n + (v.trips ?? 0), 0);
+      return { trips, longest };
+    };
+    const plain = run(false), prio = run(true);
+    expect(prio.longest).toBeLessThanOrEqual(G.PRIORITY_WAIT + 0.2); // gives way briefly, never for long
+    expect(prio.trips).toBeGreaterThanOrEqual(plain.trips * 0.7); // and still runs nearly as often
+  });
+  test("a priority tram resting at its terminus by the junction doesn't hold up the crossing line", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    // line A ends one tile past the junction and keeps a timetable, so its trams rest right there
+    buildTrack(st, lPath(24, STREET_Y, 38, STREET_Y));
+    buildTrack(st, lPath(36, STREET_Y, 36, 48));
+    const w = placeStation(st, 24, STREET_Y).station, end = placeStation(st, 38, STREET_Y).station;
+    const south = placeStation(st, 36, 48).station;
+    const a = createLine(st, [w.id, end.id]).line, b = createLine(st, [south.id, w.id]).line;
+    for (let k = 0; k < 3; k++) buyVehicle(st, a.id);
+    for (let k = 0; k < 2; k++) buyVehicle(st, b.id);
+    a.priority = true;
+    G.setHeadway(st, a.id, 60); // long rests at the ends
+    let longest = 0;
+    for (let i = 0; i < 20 * 240 * 2; i++) {
+      step(st, 0.05);
+      for (const v of st.vehicles) if (v.line === b.id && v.waitJ != null && v.waitSince != null) longest = Math.max(longest, st.t - v.waitSince);
+    }
+    expect(longest).toBeLessThan(20); // seconds: a resting or queued tram isn't "about to use" the junction
+    expect(st.vehicles.filter((v: any) => v.line === b.id).reduce((n: number, v: any) => n + (v.trips ?? 0), 0)).toBeGreaterThan(5);
+  });
+});
+
+describe("jammed junctions", () => {
+  test("a stop right beside a jammed junction is named in the fix", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    buildTrack(st, lPath(24, STREET_Y, 48, STREET_Y));
+    buildTrack(st, lPath(36, STREET_Y, 36, 48));
+    const w = placeStation(st, 24, STREET_Y).station, near = placeStation(st, 37, STREET_Y).station, south = placeStation(st, 36, 48).station;
+    createLine(st, [w.id, near.id]); createLine(st, [south.id, w.id]);
+    st.jam = { [idx(36, STREET_Y)]: 20 };
+    const q = G.problemReport(st).list.find((x: any) => x.kind === "junction");
+    expect(q.fix).toContain(near.name);
+    expect(q.beside).toBe(near.id);
   });
 });

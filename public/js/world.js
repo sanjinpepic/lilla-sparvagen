@@ -1669,7 +1669,7 @@ export function junctionHold(st, v, line) {
   const inDx = (jx - px), inDy = (jy - py);
   const ex = line.path[k + v.dir];
   const outDx = ex ? ex[0] - jx : inDx, outDy = ex ? ex[1] - jy : inDy;
-  let blocked = null;
+  let blocked = null, why = null;
   for (const o of st.vehicles) {
     if (o === v || o.depot || o.stalled) continue;
     for (const q of bodyPoints(st, o)) {
@@ -1678,10 +1678,10 @@ export function junctionHold(st, v, line) {
       // crossing traffic inside the box
       if (tx === jx && ty === jy) {
         const crossing = (q.dx * inDx + q.dy * inDy) === 0 && !(q.dx === outDx && q.dy === outDy);
-        if (crossing) { blocked = o.id; break; }
+        if (crossing) { blocked = o.id; why = "box"; break; }
       }
       // a slow or stopped vehicle right after the box, in our lane: we wouldn't fit
-      if (ex && tx === ex[0] && ty === ex[1] && q.dx === outDx && q.dy === outDy && (o.speed ?? 0) < 0.3) { blocked = o.id; break; }
+      if (ex && tx === ex[0] && ty === ex[1] && q.dx === outDx && q.dy === outDy && (o.speed ?? 0) < 0.3) { blocked = o.id; why = "exit"; break; }
     }
     if (blocked) break;
   }
@@ -1696,7 +1696,7 @@ export function junctionHold(st, v, line) {
       if (!oa) continue;
       const [opx, opy] = ol.path[oa.k - o.dir] ?? ol.path[oa.k];
       if ((jx - opx) * inDx + (jy - opy) * inDy !== 0) continue; // same or opposite direction: no conflict
-      if (o.waitSince < mine - 1e-9 || (Math.abs(o.waitSince - mine) < 1e-9 && o.id < v.id)) { blocked = o.id; break; }
+      if (o.waitSince < mine - 1e-9 || (Math.abs(o.waitSince - mine) < 1e-9 && o.id < v.id)) { blocked = o.id; why = "turns"; break; }
     }
   }
   // give way to a priority line about to use the same junction: one that's on its way in, not
@@ -1708,11 +1708,11 @@ export function junctionHold(st, v, line) {
       if (o === v || o.depot || o.stalled || o.line === v.line) continue;
       const ol = lineById(st, o.line);
       if (!ol?.priority || !ol.path || o.dwell > 0 || o.resting || (o.speed ?? 0) < 0.15 || o.waitJ != null) continue;
-      if (junctionsAhead(st, o, ol).some((q) => q.jx === jx && q.jy === jy && q.jl === jl && q.entry < 1.6)) { blocked = o.id; break; }
+      if (junctionsAhead(st, o, ol).some((q) => q.jx === jx && q.jy === jy && q.jl === jl && q.entry < 1.6)) { blocked = o.id; why = "priority"; break; }
     }
   }
   if (blocked == null) return null;
-  return { room: Math.max(0, entry - 0.05), by: blocked, j: idx(jx, jy) };
+  return { room: Math.max(0, entry - 0.05), by: blocked, j: idx(jx, jy), why };
 }
 
 // ---------------------------------------------------------------- seasons

@@ -357,6 +357,8 @@ function moveVehicle(st, v, dt) {
   const waitJ = box && box.room < 0.08 ? box.j : null;
   if (waitJ !== v.waitJ) v.waitSince = waitJ == null ? null : st.t;
   v.waitJ = waitJ;
+  v.waitWhy = waitJ != null ? box.why : null; // for the diagnostics: what it's waiting for
+  v.waitBy = waitJ != null ? box.by : null;
   if (box) room = Math.min(room, box.room);
   limit = Math.min(limit, Math.sqrt(2 * brake * Math.max(0, room - 0.03)));
 
