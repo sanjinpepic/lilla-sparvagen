@@ -95,7 +95,7 @@ function grow(st, s, n) {
     const i = tiles[Math.floor(r() * tiles.length)];
     if (r() > 0.07 * lotAppeal(st, i) * mult) continue; // a boulevard draws new building, a highway's noise keeps it away
     const d = DISTRICTS[st.grid[i]];
-    if (!d || d.kind === "park" || !isOpenDistrict(st, st.grid[i]) || st.landmark[i] >= 0 || st.zone[i] !== ZONE.LOT || hasSurfaceTrack(st, i) || stationAt(st, i % W, (i / W) | 0) || st.level[i] >= 3) continue;
+    if (!d || d.kind === "park" || !isOpenDistrict(st, st.grid[i]) || st.landmark[i] >= 0 || st.zone[i] !== ZONE.LOT || hasSurfaceTrack(st, i) || stationAt(st, i % W, (i / W) | 0) || st.level[i] >= 3 || st.depots?.some((dp) => dp.bus && dp.x === i % W && dp.y === ((i / W) | 0))) continue; // (not on a bus garage's lot)
     const homes0 = tileRes(st, i), jobs0 = tileJobs(st, i);
     // a new building (or now and then a rebuild) decides what it is: shops right by the station,
     // otherwise whatever the neighbourhood is short of
@@ -278,6 +278,15 @@ function moveVehicle(st, v, dt) {
   const line = lineById(st, v.line);
   if (!line || line.broken || !line.path) { v.stalled = true; return; }
   v.stalled = false;
+  // a new vehicle on its way from the depot to its line: it drives the way out, then waits at the
+  // stop like any vehicle in the depot until there's room to start
+  if (v.trip) {
+    const top = (VEHICLES[v.type]?.speed ?? 2) * 0.6;
+    v.speed = Math.min(top, (v.speed ?? 0) + 1.2 * dt);
+    v.trip.pos += v.speed * dt;
+    if (v.trip.pos >= v.trip.length) { v.trip = null; v.speed = 0; }
+    return;
+  }
   const resting = lineResting(st, line) || strikeStops(st, v);
   if (v.depot && resting) { v.resting = true; return; }
   v.resting = false;

@@ -80,6 +80,7 @@ export function planRoad(st, tiles, type = "street") {
     }
     if (!isOpenTile(st, i)) return { ok: false, cost, reason: closedReason(st, i) };
     if (st.landmark[i] >= 0) return { ok: false, cost, reason: `Can't build a road through ${landmarkName(st, i).toLowerCase()}.` };
+    if (st.depots?.some((d) => d.bus && d.x === i % W && d.y === Math.floor(i / W))) return { ok: false, cost, reason: "That's a bus garage: go round it (or bulldoze it first)." };
     if (st.places?.some((q) => q.i === i)) return { ok: false, cost, reason: "That's a council project." };
     if (stationAt(st, x, y) || depotAt(st, x, y)) return { ok: false, cost, reason: "There's a station there." };
     fresh++;

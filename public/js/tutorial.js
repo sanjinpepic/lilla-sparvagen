@@ -65,8 +65,15 @@ export const TUTORIAL = [
     done: ({ st }) => own(st).lines.length >= 1,
   },
   {
+    title: "A depot to start from",
+    text: "Every tram starts from a depot. Draw two tiles of track off the end of your line (the glowing tiles; off the street that's <b>Railway</b>, in the Train tab), then pick <b>Depot</b> (<kbd>7</kbd>) and click the end. New trams roll out of it to the line, and it fixes them every night.",
+    target: '.catTiles[data-sub="tram"] .tool[data-tool="depot"]', guide: sidingGuide,
+    fly: (st) => { const g = sidingGuide(st); return g.length ? [g[1][0], g[1][1], null, 800, [-0.3, 0.05]] : null; },
+    done: ({ st, G }) => (st.depots ?? []).some(() => own(st).lines.some((l) => G.depotsFor(st, l).length)),
+  },
+  {
     title: "Buy a tram",
-    text: "In the <b>Lines</b> tab, press <b>Buy vehicle</b>. In 1904 you have vintage trams: the Classic A25 is a fine first choice.",
+    text: "In the <b>Lines</b> tab, press <b>Buy vehicle</b>. In 1904 you have vintage trams: the Classic A25 is a fine first choice. Watch it roll out of the depot to your line.",
     target: '.tab[data-tab="lines"], [data-act="shop"]', tab: "lines",
     done: ({ st }) => own(st).vehicles.length >= 1,
   },
@@ -87,13 +94,6 @@ export const TUTORIAL = [
     text: "Rush hours get busy. Add a second tram with the <b>+1</b> button on the line card, or the shop.",
     target: '[data-act="buy"], [data-act="shop"]', tab: "lines",
     done: ({ st }) => own(st).vehicles.length >= 2,
-  },
-  {
-    title: "A depot for the night",
-    text: "Trams wear out. Draw two tiles of track off the end of your line (the glowing tiles; off the street that's <b>Railway</b>, in the Train tab), then pick <b>Depot</b> (<kbd>7</kbd>) and click the end. Lines connected to a depot get fixed every night.",
-    target: '.catTiles[data-sub="tram"] .tool[data-tool="depot"]', guide: sidingGuide,
-    fly: (st) => { const g = sidingGuide(st); return g.length ? [g[1][0], g[1][1], null, 800, [-0.3, 0.05]] : null; },
-    done: ({ st, G }) => (st.depots ?? []).some(() => own(st).lines.some((l) => G.depotsFor(st, l).length)),
   },
   {
     title: "Getting around without a car",

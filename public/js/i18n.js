@@ -8,6 +8,19 @@ export const getLang = () => lang;
 export function setLang(l) { lang = l === "sv" ? "sv" : "en"; if (typeof document !== "undefined") { document.documentElement.lang = lang; if (lang === "sv") startDom(); } }
 
 const SV = {
+  "Bus garage": "Bussgarage",
+  "buys out a house": "köper ut ett hus",
+  "buses roll out of it onto the street": "bussarna rullar ut på gatan härifrån",
+  "Bus garage built. Buses for lines it can reach by street roll out of it.": "Bussgaraget är byggt. Bussar till linjer det når på gatorna rullar ut härifrån.",
+  "Depot built. Vehicles for lines joined to it by track roll out of it, and get fixed there every night.": "Depån är byggd. Fordon till linjer som är förbundna med den via spår rullar ut härifrån, och lagas här varje natt.",
+  "Bus garages go on a lot beside a street (or put a tram depot on track).": "Bussgarage ligger på en tomt vid en gata (eller bygg en spårvagnsdepå på spår).",
+  "A bus garage needs a street beside it for the buses to drive out onto.": "Ett bussgarage behöver en gata bredvid sig som bussarna kan köra ut på.",
+  "That's a bus garage: go round it (or bulldoze it first).": "Det är ett bussgarage: gå runt det (eller riv det först).",
+  "Put a bus garage on a lot beside a street its buses can reach (Depot tool): buses roll out of it": "Bygg ett bussgarage på en tomt vid en gata dess bussar når (verktyget Depå): bussarna rullar ut därifrån",
+  "Build one on track joined to the line (Depot tool): its vehicles roll out of it, and get fixed there every night": "Bygg en på spår som är förbundet med linjen (verktyget Depå): dess fordon rullar ut därifrån, och lagas där varje natt",
+  "A depot to start from": "En depå att utgå från",
+  "Every tram starts from a depot. Draw two tiles of track off the end of your line (the glowing tiles; off the street that's <b>Railway</b>, in the Train tab), then pick <b>Depot</b> (<kbd>7</kbd>) and click the end. New trams roll out of it to the line, and it fixes them every night.": "Varje spårvagn utgår från en depå. Dra två rutor spår från änden av din linje (de lysande rutorna; utanför gatan är det <b>Järnväg</b>, under fliken Tåg), välj sedan <b>Depå</b> (<kbd>7</kbd>) och klicka på änden. Nya spårvagnar rullar ut därifrån till linjen, och den lagar dem varje natt.",
+  "In the <b>Lines</b> tab, press <b>Buy vehicle</b>. In 1904 you have vintage trams: the Classic A25 is a fine first choice. Watch it roll out of the depot to your line.": "Under fliken <b>Linjer</b>, tryck <b>Köp fordon</b>. År 1904 har du veteranspårvagnar: Classic A25 är ett bra första val. Se den rulla ut från depån till din linje.",
   "Make it one stop for trams and buses": "Gör den till en hållplats för spårvagn och buss",
   "Four views of the city": "Fyra vyer av staden",
   "Press U: homes and shops, then what land is worth, then noise and air, then what your network grew. Good lines lift land values; highways drag them down.": "Tryck U: bostäder och affärer, sedan vad marken är värd, sedan buller och luft, sedan det ditt nät fått att växa. Bra linjer höjer markvärdet; motorleder drar ner det.",
@@ -545,6 +558,9 @@ const MEGA_SV = {
   "fewer people keep a car, all over town": "har färre folk bil, i hela staden",
 };
 const SV_PATTERNS = [
+  [/^Line (\d+) needs a depot it can reach: build one on track joined to the line \(Depot tool\)\.$/, "Linje $1 behöver en depå den kan nå: bygg en på spår som är förbundet med linjen (verktyget Depå)."],
+  [/^Line (\d+) needs a bus garage it can reach: put one on a lot beside a street its buses can drive to \(Depot tool\)\.$/, "Linje $1 behöver ett bussgarage den kan nå: bygg ett på en tomt vid en gata dess bussar kan köra till (verktyget Depå)."],
+  [/^Bus line (\d+) has no garage$/, "Busslinje $1 har inget garage"],
   [/^(.+) is a tram stop on the street: bus lines can call at it already, no bus stop needed\.$/, "$1 är en spårvagnshållplats på gatan: busslinjer kan redan stanna där, ingen busshållplats behövs."],
   [/^(.+) is one stop now: trams stop here, and its buses still call\. Passengers change on the same platform\.$/, "$1 är en hållplats nu: spårvagnarna stannar här, och dess bussar stannar fortfarande. Resenärerna byter på samma plattform."],
   [/^(.+) is now one stop for trams and buses: change between them on the same platform\.$/, "$1 är nu en hållplats för spårvagn och buss: byt mellan dem på samma plattform."],

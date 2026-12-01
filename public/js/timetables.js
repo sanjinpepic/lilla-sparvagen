@@ -1,9 +1,9 @@
 // Timetables (a vehicle every N minutes, fleet sizing, rush-hour intervals) and depots. Split out
 // of world.js; world.js re-exports all of it.
-import { CITY, H, W } from "./map.js";
+import { CITY, H, W, ZONE } from "./map.js";
 import { vehicleLock } from "./council.js";
 import { buyVehicle, nextNodes, sellVehicle } from "./lines.js";
-import { DAY, MINUTE, E, HAS, N, PRICES, S, VEHICLES, WEST, closedReason, emit, headOf, idx, inBounds, isOpenTile, isTunnel, isWater, lineById, stationAt, stationLevel, timeOf } from "./world.js";
+import { DAY, MINUTE, E, HAS, HEIGHT, N, PRICES, S, TUNNEL, VEHICLES, WEST, clearLot, busDrives, closedReason, drivable, emit, headOf, idx, inBounds, isOpenTile, isTunnel, isWater, lineById, stationAt, stationLevel, timeOf } from "./world.js";
 
 // ---------------------------------------------------------------- timetables
 // A line can run "a vehicle every N minutes": vehicles wait at the ends of the line so they
@@ -110,10 +110,31 @@ export function matchFleet(st, lineId) {
 export const DEPOT_CAP = 8; // vehicles one depot can service in a night
 export const depotAt = (st, x, y) => st.depots?.find((d) => d.x === x && d.y === y) ?? null;
 
+/** A bus garage goes on a lot beside a street buses can drive. The street tile it opens onto. */
+export function garageStreet(st, x, y) {
+  for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+    const nx = x + dx, ny = y + dy;
+    if (inBounds(nx, ny) && drivable(st, idx(nx, ny)) && !(st.track[idx(nx, ny)] & TUNNEL)) return idx(nx, ny);
+  }
+  return null;
+}
+export const GARAGE_COST = 6000;
+function canPlaceGarage(st, x, y) {
+  const i = idx(x, y);
+  if (st.zone[i] !== ZONE.LOT || st.landmark[i] >= 0) return { ok: false, reason: "Bus garages go on a lot beside a street (or put a tram depot on track)." };
+  if (!isOpenTile(st, i)) return { ok: false, reason: closedReason(st, i) };
+  if (depotAt(st, x, y)) return { ok: false, reason: "There's already a depot here." };
+  const street = garageStreet(st, x, y);
+  if (street == null) return { ok: false, reason: "A bus garage needs a street beside it for the buses to drive out onto." };
+  const demolish = st.level[i] > 0;
+  const cost = GARAGE_COST + (demolish ? PRICES.demolish : 0);
+  if (cost > st.money) return { ok: false, reason: "Not enough money." };
+  return { ok: true, cost, garage: true, street, demolish };
+}
 export function canPlaceDepot(st, x, y) {
   if (!inBounds(x, y)) return { ok: false, reason: "That's off the map." };
   const i = idx(x, y);
-  if (!(st.track[i] & HAS)) return { ok: false, reason: "Depots go on track: build a spur or a siding first." };
+  if (!(st.track[i] & HAS)) return canPlaceGarage(st, x, y); // no track here: a bus garage, if it's a lot by a street
   if (isTunnel(st, i) || isWater(st, i)) return { ok: false, reason: "Depots need solid ground above the surface." };
   if (stationAt(st, x, y)) return { ok: false, reason: "There's a station here." };
   if (depotAt(st, x, y)) return { ok: false, reason: "There's already a depot here." };
@@ -129,7 +150,8 @@ export function placeDepot(st, x, y) {
   const c = canPlaceDepot(st, x, y);
   if (!c.ok) return c;
   st.depots ??= [];
-  const d = { id: st.nextId++, x, y };
+  const d = { id: st.nextId++, x, y, ...(c.garage ? { bus: true } : {}) };
+  if (c.demolish) clearLot(st, idx(x, y));
   st.depots.push(d);
   st.money -= c.cost;
   st.spent += c.cost;
@@ -139,8 +161,10 @@ export function placeDepot(st, x, y) {
 /** Depots a line can reach along the track. */
 export function depotsFor(st, line) {
   if (!st.depots?.length || !line?.path) return [];
+  if (line.bus) return st.depots.filter((d) => d.bus && garageRoute(st, d, line));
   const onLine = new Set(line.path.map(([x, y]) => idx(x, y)));
   return st.depots.filter((d) => {
+    if (d.bus) return false; // a bus garage has no track
     // flood along connected track from the depot until we touch the line
     const seen = new Uint8Array(3 * W * H);
     const q = [idx(d.x, d.y)];
@@ -152,4 +176,74 @@ export function depotsFor(st, line) {
     }
     return false;
   });
+}
+
+// ---------------------------------------------------------------- the depot rule
+// In a new game (career, free build, city of the day) every line except ferries needs a depot it
+// can reach: trams, metros and trains one on its track, buses a garage by a street. New vehicles
+// roll out of it and drive to the nearest stop of their line before they go into service.
+// Older saves and the challenges keep the old way: vehicles appear at a stop.
+export const depotRuleOn = (st, line) => !!st.depotRule && !line.ferry && !line.intercity && !line.freight;
+const WH_ = () => W * H;
+/** The way from a rail depot along the track to the nearest stop of the line: { path, join } or null. */
+function depotRailRoute(st, d, line) {
+  const WH = WH_();
+  const stopNodes = new Map();
+  for (const k of line.stops) {
+    const p = line.path[k];
+    stopNodes.set(idx(p[0], p[1]) + Math.max(0, HEIGHT.indexOf(p[2] ?? 0)) * WH, k);
+  }
+  const start = idx(d.x, d.y);
+  const prev = new Int32Array(3 * WH).fill(-1);
+  prev[start] = start;
+  const q = [start];
+  for (let h = 0; h < q.length; h++) {
+    const c = q[h];
+    if (stopNodes.has(c)) {
+      const nodes = [c];
+      while (nodes[nodes.length - 1] !== start) nodes.push(prev[nodes[nodes.length - 1]]);
+      nodes.reverse();
+      const path = nodes.map((n) => { const t = n % WH, hh = HEIGHT[Math.floor(n / WH)]; return hh ? [t % W, (t / W) | 0, hh] : [t % W, (t / W) | 0]; });
+      return { path, join: line.stops[stopNodes.get(c)] };
+    }
+    for (const n of nextNodes(st, c)) if (prev[n] === -1) { prev[n] = c; q.push(n); }
+  }
+  return null;
+}
+/** The way from a bus garage along the streets to the nearest stop of the bus line. */
+function garageRoute(st, d, line) {
+  const stopTiles = new Map(line.stops.map((k) => [idx(line.path[k][0], line.path[k][1]), k]));
+  const start = idx(d.x, d.y);
+  const prev = new Int32Array(W * H).fill(-1);
+  prev[start] = start;
+  const q = [start];
+  for (let h = 0; h < q.length; h++) {
+    const c = q[h];
+    if (stopTiles.has(c)) {
+      const tiles = [c];
+      while (tiles[tiles.length - 1] !== start) tiles.push(prev[tiles[tiles.length - 1]]);
+      tiles.reverse();
+      return { path: tiles.map((t) => [t % W, (t / W) | 0]), join: line.stops[stopTiles.get(c)] };
+    }
+    const cx = c % W, cy = (c / W) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cx + dx, ny = cy + dy;
+      if (!inBounds(nx, ny)) continue;
+      const n = idx(nx, ny);
+      if (prev[n] !== -1 || !busDrives(st, n)) continue;
+      prev[n] = c;
+      q.push(n);
+    }
+  }
+  return null;
+}
+/** The drive from the nearest depot the line can reach to its nearest stop, or null if there is none. */
+export function depotRoute(st, line) {
+  let best = null;
+  for (const d of st.depots ?? []) {
+    if (!!d.bus !== !!line.bus) continue;
+    const r = line.bus ? garageRoute(st, d, line) : depotRailRoute(st, d, line);
+    if (r && (!best || r.path.length < best.path.length)) best = { ...r, depot: d.id };
+  }
+  return best;
 }

@@ -470,6 +470,7 @@ export function startMode(mode, opts = {}) {
     const plan = dailyPlan(opts.key);
     const st = newGame(plan.seed);
     st.mode = "week";
+    st.depotRule = true; // every line needs a depot it can reach; vehicles roll out of it
     st.daily = plan.key;
     st.startMonth = plan.month;
     st.open = [...plan.start];
@@ -493,6 +494,7 @@ export function startMode(mode, opts = {}) {
   if (mode === "free") {
     const st = newGame(opts.seed ?? Math.floor(Math.random() * 1e6));
     st.mode = "free";
+    st.depotRule = true; // every line needs a depot it can reach; vehicles roll out of it
     st.startMonth = new Date().getMonth();
     st.open = Object.keys(DISTRICTS);
     st.money = 5000000;
@@ -502,6 +504,7 @@ export function startMode(mode, opts = {}) {
   }
   const st = newGame(opts.seed ?? Math.floor(Math.random() * 1e6));
   st.mode = "career";
+  st.depotRule = true; // every line needs a depot it can reach; vehicles roll out of it
   st.startMonth = 4; // May 1904
   st.era = 1;
   st.trust = 50;

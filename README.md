@@ -303,6 +303,8 @@ Each step lights up the button to use and moves on by itself once you've done it
 
 ## Upkeep and depots
 
+**Every line starts from a depot (new games).** In a career, free build or city of the day, a line needs a depot it can reach before it can have vehicles: trams, metros and trains one on track joined to the line (an underground line reaches it up its ramp), buses a **bus garage** (the Depot tool on a lot beside a street) on streets that lead to the line. New vehicles roll out of the depot and drive along the track or the streets to the nearest stop, then go into service. Ferries need none. Older saves and the challenges keep the old way (vehicles appear at a stop). The problems list (P) shows any line without one.
+
 Vehicles wear as they run (a thin bar under each one in the Lines tab), faster in winter. Below 50% they can **break down**: they stop where they are and block the line for a while, with smoke rising.
 - **Depots:** build them with the Depot tool (7), on straight track or at the end of a siding (6 000 kr). A line gets serviced only if its track connects to a depot.
 - **Capacity:** each depot services up to 8 vehicles a night, the most worn first, so a big fleet needs more than one.

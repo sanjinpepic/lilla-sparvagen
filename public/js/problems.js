@@ -156,10 +156,13 @@ export function problemReport(st) {
   }
   out.vehicles = st.vehicles.filter((v) => !v.depot && v.load.length >= VEHICLES[v.type].cap * 0.9).map((v) => v.id);
   out.broken = st.vehicles.filter((v) => v.broken > 0).map((v) => v.id);
-  if (st.depots) for (const l of st.lines) {
+  if (st.depots || st.depotRule) for (const l of st.lines) {
     const first = stationById(st, l.stations[0]);
-    if (first && !l.broken && !l.bus && !l.ferry && st.vehicles.some((v) => v.line === l.id) && !depotsFor(st, l).length)
-      out.list.push({ kind: "depot", sev: 1.5, x: first.x, y: first.y, line: l.id, text: `Line ${l.number} has no depot`, fix: "Build one on its track (Depot tool), or its vehicles never get serviced" });
+    // with the depot rule (new games) a line without one can't get vehicles at all; buses need a garage
+    const rule = !!st.depotRule && !l.intercity && !l.freight;
+    if (first && !l.broken && !l.ferry && (!l.bus || rule) && (rule || st.vehicles.some((v) => v.line === l.id)) && !depotsFor(st, l).length)
+      out.list.push({ kind: "depot", sev: rule ? 2 : 1.5, x: first.x, y: first.y, line: l.id, text: l.bus ? `Bus line ${l.number} has no garage` : `Line ${l.number} has no depot`,
+        fix: l.bus ? "Put a bus garage on a lot beside a street its buses can reach (Depot tool): buses roll out of it" : rule ? "Build one on track joined to the line (Depot tool): its vehicles roll out of it, and get fixed there every night" : "Build one on its track (Depot tool), or its vehicles never get serviced" });
   }
   for (const v of st.vehicles) {
     const l = lineById(st, v.line);

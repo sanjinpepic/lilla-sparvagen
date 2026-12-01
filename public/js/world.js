@@ -449,6 +449,7 @@ export function planTrack(st, tiles, mode = "surface") {
       continue;
     }
     if (st.landmark[i] >= 0) return { ok: false, cost, reason: `Can't build through ${landmarkName(st, i).toLowerCase()}. Try a tunnel?` };
+    if (st.depots?.some((d) => d.bus && idx(d.x, d.y) === i)) return { ok: false, cost, reason: "That's a bus garage: go round it (or bulldoze it first)." };
     const place = st.places?.find((q) => q.i === i);
     if (place) return { ok: false, cost, reason: `That's the new ${place.kind}. Go round it, or tunnel under.` };
     fresh++;
@@ -1352,6 +1353,12 @@ export function crossingsBusy(st, reach = 1.3) {
   return busy;
 }
 export function vehiclePosition(st, v) {
+  if (v.trip) {
+    // on its way out of the depot
+    const P = v.trip.path, p = Math.max(0, Math.min(v.trip.length, v.trip.pos)), k = Math.min(P.length - 1, Math.floor(p)), f = p - k;
+    const a = P[k], b = P[k + 1] ?? a;
+    return { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, dx: b[0] - a[0], dy: b[1] - a[1] };
+  }
   const l = lineById(st, v.line);
   if (!l?.path) return null;
   const p = Math.max(0, Math.min(l.length, v.pos));
@@ -1882,6 +1889,8 @@ export function placeBusStop(st, x, y) {
 }
 /** Can a bus drive on this tile? Streets, and surface track (bridges included). */
 const roadOk = (st, i) => drivable(st, i) || ((st.track[i] & HAS) && !(st.track[i] & TUNNEL));
+/** Can a bus drive on tile i? (the same rule bus routes use) */
+export const busDrives = (st, i) => roadOk(st, i);
 export function roadBfs(st, a, b) {
   const start = idx(a.x, a.y), goal = idx(b.x, b.y);
   if (start === goal) return [start];

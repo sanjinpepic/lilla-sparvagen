@@ -1303,7 +1303,7 @@ export function createTraffic(ctx) {
     const earShot = Math.min(1, 6 / Math.max(1, ctx.camera.position.distanceTo(ctx.controls.target)));
     for (const v of ctx.st.vehicles) {
       const l = lineById(ctx.st, v.line);
-      if (!l?.path || v.depot) continue;
+      if (!l?.path || (v.depot && !v.trip)) continue; // in the depot: out of sight (on its way out of it: drawn on its way)
       if (l.bus) busPaths.add(l.path);
       alive.add(v.id);
       let g = vehicleMeshes.get(v.id);
@@ -1323,24 +1323,26 @@ export function createTraffic(ctx) {
       const sway = Math.sin(t * 5.5 + v.id) * 0.011 * spd;
       // blend between the last two game steps so motion is smooth at any frame rate
       const prev = interp.prev?.get(v.id);
-      const pos = prev && prev.dir === v.dir && Math.abs(v.pos - prev.pos) < 0.6 ? prev.pos + (v.pos - prev.pos) * interp.alpha : v.pos;
+      // on its way out of the depot it follows its own way to the line, not the line itself
+      const P = v.trip ? v.trip.path : l.path, D = v.trip ? 1 : v.dir;
+      const pos = v.trip ? v.trip.pos : prev && prev.dir === v.dir && Math.abs(v.pos - prev.pos) < 0.6 ? prev.pos + (v.pos - prev.pos) * interp.alpha : v.pos;
       // lay the sections out by real distance along this lane, so curves don't squash or stretch them
-      let front = walk(l.path, pos, v.dir, v.dir, total / 2);
+      let front = walk(P, pos, D, D, total / 2);
       // where the driver sits and what's straight ahead (for the cab view and following)
       if (ctx.follow?.id === v.id) {
-        const nose = lanePoint(l.path, front, v.dir);
-        const eyeAt = lanePoint(l.path, walk(l.path, front, -v.dir, v.dir, 0.1), v.dir);
-        const far = lanePoint(l.path, walk(l.path, front, v.dir, v.dir, 2.2), v.dir);
-        const ahead = lanePoint(l.path, walk(l.path, front, v.dir, v.dir, 0.75), v.dir);
-        const mid = lanePoint(l.path, pos, v.dir);
+        const nose = lanePoint(P, front, D);
+        const eyeAt = lanePoint(P, walk(P, front, -D, D, 0.1), D);
+        const far = lanePoint(P, walk(P, front, D, D, 2.2), D);
+        const ahead = lanePoint(P, walk(P, front, D, D, 0.75), D);
+        const mid = lanePoint(P, pos, D);
         g.userData.cab = { nose, eye: eyeAt, far, ahead, mid, eyeH: (def.shape?.floor ?? 0.08) + (def.shape?.height ?? 0.29) * 0.95 };
       }
       def.sections.forEach((sec, k) => {
-        const back = walk(l.path, front, -v.dir, v.dir, sec.len);
-        placeBetween(g.userData.secs[k], lanePoint(l.path, front, v.dir), lanePoint(l.path, back, v.dir), t, sway);
+        const back = walk(P, front, -D, D, sec.len);
+        placeBetween(g.userData.secs[k], lanePoint(P, front, D), lanePoint(P, back, D), t, sway);
         if (k < def.sections.length - 1) {
-          const next = walk(l.path, back, -v.dir, v.dir, def.gap);
-          placeBetween(g.userData.joints[k], lanePoint(l.path, back, v.dir), lanePoint(l.path, next, v.dir), t, sway);
+          const next = walk(P, back, -D, D, def.gap);
+          placeBetween(g.userData.joints[k], lanePoint(P, back, D), lanePoint(P, next, D), t, sway);
           front = next;
         }
       });

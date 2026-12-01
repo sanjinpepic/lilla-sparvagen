@@ -3,7 +3,7 @@
 import { H, W, ZONE } from "./map.js";
 import { vehicleLock } from "./council.js";
 import { isStreetJunction } from "./junctions.js";
-import { ABOVE, DIRS, E, HAS, HEIGHT, LEVELS, N, NEEDS_RAIL, PRICES, S, SURFACE, UNDER, VEHICLES, WEST, bitsAt, canPlaceStation, emit, groupOf, headOf, idx, inBounds, isLevelCrossing, levelOfStation, lineById, linePalette, linkOf, manhattan, placeStation, platformsOf, rampDir, rampUpDir, roadBfs, stationAt, stationById, stopMode, busCalls, streetTilesOn, trackKind, vehiclePosition, waterBfs } from "./world.js";
+import { ABOVE, DIRS, E, HAS, HEIGHT, LEVELS, N, NEEDS_RAIL, PRICES, S, SURFACE, UNDER, VEHICLES, WEST, bitsAt, canPlaceStation, emit, groupOf, headOf, idx, inBounds, isLevelCrossing, levelOfStation, lineById, linePalette, linkOf, manhattan, placeStation, platformsOf, rampDir, rampUpDir, roadBfs, stationAt, stationById, stopMode, busCalls, depotRoute, depotRuleOn, streetTilesOn, trackKind, vehiclePosition, waterBfs } from "./world.js";
 
 // ---------------------------------------------------------------- lines
 /** A station's place in the track graph: its tile, on the tunnel level if it's underground. */
@@ -278,11 +278,19 @@ export function buyVehicle(st, lineId, type = "tram") {
   if (NEEDS_RAIL.has(spec.kind)) { const n = railRoute(st, l); if (n) return { ok: false, reason: railReason(spec, l, n) }; }
   const short = platformLock(st, l, type);
   if (short) return { ok: false, reason: short };
+  // a depot it can reach: new vehicles roll out of it and drive to the line (new games)
+  let route = null;
+  if (depotRuleOn(st, l)) {
+    route = depotRoute(st, l);
+    if (!route) return { ok: false, reason: l.bus ? `Line ${l.number} needs a bus garage it can reach: put one on a lot beside a street its buses can drive to (Depot tool).` : `Line ${l.number} needs a depot it can reach: build one on track joined to the line (Depot tool).` };
+  }
   if (spec.cost > st.money) return { ok: false, reason: "Not enough money." };
   const n = st.vehicles.filter((v) => v.line === lineId).length;
   const k = l.stops.length > 1 ? (n * Math.max(1, Math.floor(l.stops.length / 2))) % (l.stops.length - (l.loop ? 1 : 0)) : 0;
   // starts in the depot and rolls out as soon as its first stop is clear
   const v = { id: st.nextId++, line: lineId, type, pos: l.stops[k] ?? 0, dir: 1, dwell: 1, load: [], trips: 0, depot: true, cond: 1 };
+  // from the depot: along the track (or the streets) to the line's nearest stop, then into service
+  if (route) { v.pos = route.join; if (route.path.length > 1) v.trip = { path: route.path, length: route.path.length - 1, pos: 0, depot: route.depot }; }
   st.vehicles.push(v);
   st.money -= spec.cost;
   st.spent += spec.cost;

@@ -38,6 +38,21 @@ function placeAlong(tiles: number[][], every = 7) {
   return [...new Set(ids)];
 }
 
+/** A depot the line can reach (new games need one before any vehicle): a short siding off one of
+ * its stations, tried in every direction. */
+function ensureDepot(l: any) {
+  if (!st.depotRule || l.ferry || G.depotsFor(st, l).length) return true;
+  for (const id of [l.stations[0], l.stations[l.stations.length - 1], ...l.stations]) {
+    const s = G.stationById(st, id);
+    if (!s || s.under || s.high) continue;
+    for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      const sx = s.x + dx * 2, sy = s.y + dy * 2;
+      if (!G.buildTrack(st, G.lPath(s.x, s.y, sx, sy)).ok) continue;
+      if (G.placeDepot(st, sx, sy).ok && G.depotsFor(st, l).length) return true;
+    }
+  }
+  return G.depotsFor(st, l).length > 0;
+}
 // ---------------------------------------------------------------- opening: a long street line + depot
 // In Stockholm, Hornsgatan; elsewhere the longest straight street through the open districts.
 function longestStreet(): [number, number, number, number] {
@@ -59,14 +74,15 @@ const [ax, ay, bx, by] = CITY_ID === "stockholm" ? [24, 44, 66, 44] : longestStr
 G.buildTrack(st, G.lPath(ax, ay, bx, by));
 const first = placeAlong(G.lPath(ax, ay, bx, by), 7);
 const l1 = G.createLine(st, first).line;
-for (let k = 0; k < 7; k++) G.buyVehicle(st, l1.id, bestTram());
 {
-  // a depot on a short siding off one end
+  // a depot on a short siding off one end (new games: vehicles roll out of it, so it comes first)
   const hz = ay === by;
   for (const [sx, sy, dx, dy] of [[ax, ay, hz ? -1 : 0, hz ? 0 : -1], [bx, by, hz ? 1 : 0, hz ? 0 : 1]]) {
     if (G.buildTrack(st, G.lPath(sx, sy, sx + dx * 2, sy + dy * 2)).ok && G.placeDepot(st, sx + dx * 2, sy + dy * 2).ok) break;
   }
 }
+ensureDepot(l1);
+for (let k = 0; k < 7; k++) G.buyVehicle(st, l1.id, bestTram());
 log(`${CITY_ID}: opening line ${ax},${ay} to ${bx},${by}`);
 log(`opening: ${first.length} stations, ${st.vehicles.length} trams, money left ${Math.round(st.money)}`);
 
@@ -92,6 +108,7 @@ function expand() {
   const ids = placeAlong(path.slice(1), 7);
   const r = G.createLine(st, [G.groupOf(st, from.id), ...ids].filter((v, i, a) => a.indexOf(v) === i));
   if (!r.ok) { log(`  line to ${DISTRICTS[d].name} failed: ${r.reason}`); return; }
+  ensureDepot(r.line);
   for (let k = 0; k < 2; k++) G.buyVehicle(st, r.line.id, bestTram());
   log(`  week ${week + 1}: new line ${r.line.number} to ${DISTRICTS[d].name} (${ids.length} stations, ${plan.cost} kr of track)`);
 }
@@ -204,6 +221,7 @@ function relief() {
   if (end.ok) ids.push(end.station.id);
   const r = ids.length >= 2 ? G.createLine(st, ids) : { ok: false, reason: "no stations" };
   if (!r.ok) { log(`  week ${week + 1}: metro under line ${busy.l.number} failed: ${r.reason}`); return; }
+  ensureDepot(r.line);
   for (let k = 0; k < 3; k++) G.buyVehicle(st, r.line.id, bestFast());
   reliefs++;
   log(`  week ${week + 1}: metro line ${r.line.number} under line ${busy.l.number} (${ids.length} stations, ${plan.cost} kr of tunnel)`);

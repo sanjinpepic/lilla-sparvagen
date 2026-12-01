@@ -1,7 +1,7 @@
 // stations
 import { parts, LANE, toWorld, LAND_TOP, WATER_Y } from "./geo.js";
 import * as THREE from "three";
-import { WEST, S, N, E, idx, AIRCRAFT, AIR_DEST } from "./world.js";
+import { WEST, S, N, E, idx, AIRCRAFT, AIR_DEST, garageStreet } from "./world.js";
 import { W, ZONE, CITY, CITIES } from "./map.js";
 
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
@@ -232,8 +232,32 @@ export function createStations(ctx) {
     p.add(new THREE.BoxGeometry(1.04, 0.05, 0.06), "#6b4b3a", { y: 0.9 });
     return p.merge();
   })();
+  // a bus garage: a long low hall with roller doors facing the street, a forecourt and a sign
+  const garageGeo = (() => {
+    const p = parts();
+    p.add(new THREE.BoxGeometry(0.86, 0.34, 0.62), "#d9cfbd", { y: 0.17, z: -0.12 });
+    p.add(new THREE.BoxGeometry(0.9, 0.04, 0.66), "#59636b", { y: 0.36, z: -0.12 });
+    for (const x of [-0.27, 0, 0.27]) p.add(new THREE.BoxGeometry(0.22, 0.24, 0.012), "#8a949b", { x, y: 0.12, z: 0.195 }); // the roller doors
+    for (const x of [-0.27, 0, 0.27]) for (let k = 1; k < 6; k++) p.add(new THREE.BoxGeometry(0.22, 0.004, 0.014), "#6f7a82", { x, y: k * 0.04, z: 0.196 });
+    p.add(new THREE.BoxGeometry(0.9, 0.006, 0.26), "#bdb7aa", { y: 0.003, z: 0.33 }); // the forecourt
+    p.add(new THREE.BoxGeometry(0.3, 0.07, 0.012), "#d23b2e", { y: 0.3, z: 0.2 }); // the sign
+    p.add(new THREE.BoxGeometry(0.24, 0.025, 0.014), "#ffffff", { y: 0.3, z: 0.2 });
+    return p.merge();
+  })();
   function buildDepots() {
     for (const d of ctx.st.depots ?? []) {
+      if (d.bus) {
+        // facing the street it opens onto
+        const street = garageStreet(ctx.st, d.x, d.y);
+        const [wx, wz] = toWorld(d.x, d.y);
+        const g = new THREE.Group();
+        g.add(new THREE.Mesh(garageGeo, ctx.vcMat));
+        g.position.set(wx, LAND_TOP, wz);
+        if (street != null) { const dx = (street % W) - d.x, dy = Math.floor(street / W) - d.y; g.rotation.y = Math.atan2(dx, dy); }
+        g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        stationGroup.add(g);
+        continue;
+      }
       const i = idx(d.x, d.y);
       const m4 = ctx.st.track[i] & 15;
       const vertical = (m4 & (N | S)) && !(m4 & (E | WEST));

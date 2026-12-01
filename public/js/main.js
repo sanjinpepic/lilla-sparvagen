@@ -619,7 +619,7 @@ function previewFor(e, tile) {
   } else if (tool === "depot") {
     const c = G.canPlaceDepot(st, x, y);
     R.setPreview([[x, y]], c.ok, true);
-    tipAt(e, c.ok ? `Depot · ${kr(c.cost)} · services up to ${G.DEPOT_CAP} vehicles a night` : c.reason, !c.ok);
+    tipAt(e, c.ok ? (c.garage ? `${tr("Bus garage")} · ${kr(c.cost)}${c.demolish ? ` · ${tr("buys out a house")}` : ""} · ${tr("buses roll out of it onto the street")}` : `Depot · ${kr(c.cost)} · services up to ${G.DEPOT_CAP} vehicles a night`) : c.reason, !c.ok);
   } else if (tool === "bulldoze") {
     const s = G.topStationAt(st, x, y);
     const has = G.hasAnyTrack(st, G.idx(x, y));
@@ -772,7 +772,7 @@ canvas.addEventListener("pointerup", (e) => {
   } else if (tool === "depot") {
     if (G.canPlaceDepot(st, tile.x, tile.y).ok) checkpoint("depot");
     const res = G.placeDepot(st, tile.x, tile.y);
-    if (res.ok) { play("station"); R.rebuildStations(); markBuildings(true); flashHint("Depot built. Lines connected to it by track now get night service."); renderPanel(); }
+    if (res.ok) { play("station"); R.rebuildStations(); markBuildings(true); flashHint(res.depot.bus ? "Bus garage built. Buses for lines it can reach by street roll out of it." : st.depotRule ? "Depot built. Vehicles for lines joined to it by track roll out of it, and get fixed there every night." : "Depot built. Lines connected to it by track now get night service."); renderPanel(); }
     else { play("error"); flashHint(res.reason); }
   } else if (tool === "line") {
     const s = G.stationAt(st, tile.x, tile.y);

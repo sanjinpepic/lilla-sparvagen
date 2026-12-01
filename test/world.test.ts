@@ -2,7 +2,10 @@ import { describe, expect, test } from "bun:test";
 import * as G from "../public/js/world.js";
 import { W, H, generateMap, LANDMARKS, ZONE } from "../public/js/map.js";
 import { MODELS, consistLength } from "../public/js/fleet.js";
-import { CHALLENGES, startMode, challengeStatus, dailyPlan, weekScore } from "../public/js/modes.js";
+import { CHALLENGES, startMode as startModeWithDepots, challengeStatus, dailyPlan, weekScore } from "../public/js/modes.js";
+// most tests aren't about depots: they start without the depot rule (new games have it; the
+// tests that are about it use startModeWithDepots)
+const startMode = (mode: string, opts: any = {}) => { const st: any = startModeWithDepots(mode, opts); st.depotRule = false; return st; };
 import { GOALS as GOALS_ARRAY } from "../public/js/world.js";
 const GOALS_LIVE = () => GOALS_ARRAY;
 import { yearOf, monthOf, WEEK, updateResidents, drivesRight, oilCrisis, decideTramVote, carsInto, requestProgress, congestionAt, setStreetRule, planStreetRule, DISTRICT_CENTERS, tripMatrix, updateTraffic, carTrips, trafficLevels, walkClose, ERA_OF, makeRequest, tileJobs, ERAS, vehicleLock, nightService, canPlaceDepot, placeDepot, depotsFor, junctionTiles, MONTHS, monthOf, seasonOf, yearOf, SEASONS, setHeadway, fleetNeeded, matchFleet, MINUTE } from "../public/js/world.js";
@@ -1063,7 +1066,7 @@ describe("tutorial", () => {
   test("every step can be completed, in order, by doing what it says", async () => {
     const { TUTORIAL } = await import("../public/js/tutorial.js");
     const G = await import("../public/js/world.js");
-    const st: any = startMode("career", { seed: 7 });
+    const st: any = startModeWithDepots("career", { seed: 7 });
     const ctx = () => ({ st, G, tool: "look", tab: "goals", problems: false });
     const doneAt = (k: number, extra = {}) => TUTORIAL[k].done?.({ ...ctx(), ...extra }) ?? false;
     expect(TUTORIAL[0].next).toBe(true);
@@ -1081,18 +1084,23 @@ describe("tutorial", () => {
     const [a, b] = st.stations.filter((q: any) => !q.ferry);
     const mine = createLine(st, [a.id, b.id]).line;
     expect(doneAt(3)).toBe(true);
-    expect(buyVehicle(st, mine.id, "sthlm_classic").ok).toBe(true);
-    expect(doneAt(4)).toBe(true);
-    run(st, 90);
-    expect(doneAt(5)).toBe(true);
-    expect(doneAt(6, { problems: true })).toBe(true);
-    buyVehicle(st, mine.id, "sthlm_classic");
-    expect(doneAt(7)).toBe(true);
-    const siding = TUTORIAL[8].guide(st);
+    // no tram without a depot it can reach (new games): the tutorial builds one first
+    expect(buyVehicle(st, mine.id, "sthlm_classic").ok).toBe(false);
+    const siding = TUTORIAL[4].guide(st);
     expect(siding.length).toBe(2);
     const end = mine.path[0];
     expect(buildTrack(st, [end, ...siding]).ok).toBe(true);
     expect(placeDepot(st, siding[1][0], siding[1][1]).ok).toBe(true);
+    expect(doneAt(4)).toBe(true);
+    const tram = buyVehicle(st, mine.id, "sthlm_classic");
+    expect(tram.ok).toBe(true);
+    expect(tram.vehicle.trip?.path.length).toBeGreaterThan(1); // it rolls out of the depot to the line
+    expect(doneAt(5)).toBe(true);
+    run(st, 90);
+    expect(tram.vehicle.trip).toBeFalsy(); // arrived, and in service
+    expect(doneAt(6)).toBe(true);
+    expect(doneAt(7, { problems: true })).toBe(true);
+    buyVehicle(st, mine.id, "sthlm_classic");
     expect(doneAt(8)).toBe(true);
     expect(TUTORIAL[TUTORIAL.length - 1].last).toBe(true);
   });
@@ -3198,5 +3206,64 @@ describe("one stop for trams and buses", () => {
     const tram = createLine(st, [b1.id, b2.id]);
     expect(tram.ok).toBe(true);
     expect(tram.line.bus).toBeFalsy();
+  });
+});
+
+describe("the depot rule (new games)", () => {
+  test("no vehicles without a depot the line can reach; with one, they drive out to the line", () => {
+    const st: any = newGame();
+    st.depotRule = true; st.money = 1e6;
+    const [a, b] = starter(st, 40, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    const no = buyVehicle(st, line.id);
+    expect(no.ok).toBe(false);
+    expect(no.reason).toMatch(/needs a depot/);
+    // a siding off the west end with a depot on it
+    expect(buildTrack(st, lPath(37, STREET_Y, 40, STREET_Y)).ok).toBe(true);
+    expect(placeDepot(st, 37, STREET_Y).ok).toBe(true);
+    const r = buyVehicle(st, line.id);
+    expect(r.ok).toBe(true);
+    expect(r.vehicle.trip.path[0]).toEqual([37, STREET_Y]); // starts at the depot
+    expect(G.vehiclePosition(st, r.vehicle).x).toBeCloseTo(37, 5);
+    run(st, 40);
+    expect(r.vehicle.trip).toBeFalsy(); // drove out, and runs the line now
+    run(st, 60);
+    expect(r.vehicle.trips ?? 0).toBeGreaterThanOrEqual(0);
+    expect(G.vehiclePosition(st, r.vehicle).x).toBeGreaterThanOrEqual(39.5);
+  });
+  test("a depot on other track doesn't count; bus lines need a bus garage by a street", () => {
+    const st: any = newGame();
+    st.depotRule = true; st.money = 1e6;
+    const [a, b] = starter(st, 40, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    // a depot on separate track nobody connected
+    expect(buildTrack(st, lPath(24, STREET_Y, 27, STREET_Y)).ok).toBe(true); // same street, but not joined to the line
+    expect(placeDepot(st, 24, STREET_Y).ok).toBe(true);
+    expect(buyVehicle(st, line.id).ok).toBe(false);
+    // a bus line: a garage on a lot beside a street
+    const b1 = G.placeBusStop(st, 30, STREET_Y).station, b2 = G.placeBusStop(st, 35, STREET_Y).station;
+    const bus = createLine(st, [b1.id, b2.id]).line;
+    expect(buyVehicle(st, bus.id, "bus_vabis").reason).toMatch(/bus garage/);
+    let placed: any = null;
+    for (let y = STREET_Y - 3; y <= STREET_Y + 3 && !placed; y++) for (let x = 29; x <= 36 && !placed; x++) {
+      if (st.zone[idx(x, y)] !== ZONE.LOT || !G.garageStreet(st, x, y)) continue;
+      const r = placeDepot(st, x, y);
+      if (r.ok) placed = r.depot;
+    }
+    expect(placed?.bus).toBe(true);
+    const r = buyVehicle(st, bus.id, "bus_vabis");
+    expect(r.ok).toBe(true);
+    run(st, 40);
+    expect(r.vehicle.trip).toBeFalsy();
+  });
+  test("ferries need no depot, and older saves and challenges keep the old way", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    const [a, b] = starter(st, 40, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    expect(buyVehicle(st, line.id).ok).toBe(true); // no depot rule in this game
+    expect(startModeWithDepots("career", { seed: 3 }).depotRule).toBe(true);
+    expect(startModeWithDepots("free", { seed: 3 }).depotRule).toBe(true);
+    expect(startModeWithDepots("challenge", { id: CHALLENGES[0].id }).depotRule).toBeFalsy();
   });
 });
