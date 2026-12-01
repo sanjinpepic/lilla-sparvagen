@@ -51,6 +51,11 @@ const ACHIEVEMENTS = [
   { id: "tenLines", icon: "route", title: "Linjenätet", text: "Run 10 lines at once.", check: (s) => linesWith(s, () => true) >= 10, progress: (s) => [linesWith(s, () => true), 10] },
   { id: "ferry", icon: "boat", title: "Skärgården", text: "Run a ferry line.", check: (s) => linesWith(s, (l) => l.ferry) >= 1 },
   { id: "buses", icon: "bus", title: "Busslinjer", text: "Run 3 bus lines.", check: (s) => linesWith(s, (l) => l.bus) >= 3, progress: (s) => [linesWith(s, (l) => l.bus), 3] },
+  { id: "relief", icon: "tunnel", title: "Avlastningen", text: "Build a metro under a full tram line (its problem's Metro under it).", check: (s) => (s.reliefs ?? 0) >= 1 },
+  { id: "signals", icon: "light", title: "Ställverket", text: "Give a line right of way where tunnels meet.", check: (s) => Object.keys(s.junctionPrio ?? {}).length >= 1 },
+  { id: "comeRound", icon: "route", title: "Runt igen", text: "Run a line that calls at the same station twice.", check: (s) => linesWith(s, (l) => new Set(l.stations).size < l.stations.length) >= 1 },
+  { id: "driverless", icon: "bolt", title: "Förarlöst", text: "Run a metro without drivers.", check: (s) => linesWith(s, (l) => l.driverless) >= 1 },
+  { id: "sandbox", icon: "city", title: "Sandlådan", text: "Run 10 lines in a free-build city.", check: (s) => !!s.creative && linesWith(s, () => true) >= 10, progress: (s) => [s.creative ? linesWith(s, () => true) : 0, 10] },
   // ---- riders and the council
   { id: "riders100k", group: "Riders and the council", icon: "people", title: "Hundratusen", text: "Carry 100 000 riders in one city.", check: (s) => s.delivered >= 1e5, progress: (s) => [s.delivered, 1e5] },
   { id: "riders1m", icon: "people", title: "En miljon", text: "Carry a million riders in one city.", check: (s) => s.delivered >= 1e6, progress: (s) => [s.delivered, 1e6] },

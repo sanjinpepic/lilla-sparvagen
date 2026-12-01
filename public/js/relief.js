@@ -98,6 +98,7 @@ export function buildRelief(st, lineId, opts = {}) {
   const type = types.find((t) => platformNeed(t) <= 1 || lengthenFor(st, made.line.id, t).ok || /already fit/.test(lengthenFor(st, made.line.id, t).reason ?? ""));
   if (type) for (let k = 0; k < RELIEF_TRAINS; k++) buyVehicle(st, made.line.id, type);
   if (p.express) made.line.name = `Express ${made.line.number}`;
+  st.reliefs = (st.reliefs ?? 0) + 1;
   emit(st, { type: "news", text: `Line ${made.line.number} opens: a${p.express ? "n express" : ""} metro under line ${p.line}, with ${ids.length} stations. People change between them on the spot.` });
   return { ok: true, line: made.line, cost: before - st.money };
 }
