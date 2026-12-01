@@ -579,9 +579,16 @@ function hallHtml() {
   const mega = G.megaList(ctx.st).map((p) => {
     const q = ctx.st.megaprojects?.[p.id];
     const state = q?.done ? `<span class="tag good">Open</span>` : q ? `<span class="tag">${q.left} week${q.left === 1 ? "" : "s"} to go</span>` : `<button class="btn small" data-act="mega" data-id="${p.id}" type="button" ${ctx.st.money < p.cost || (ctx.st.mode === "career" && (ctx.st.era ?? 1) < p.era) ? "disabled" : ""}>Build · ${ctx.kr(p.cost)}</button>`;
-    return `<div class="perkRow"><span>${icon("city", 15)} <b>${ctx.esc(p.name)}</b><small>${ctx.esc(p.text)} ${p.weeks} weeks; then a tenth more trips in the centre go by your network.${ctx.st.mode === "career" && (ctx.st.era ?? 1) < p.era ? ` From ${G.ERAS[p.era - 1].year}.` : ""}</small></span>${state}</div>`;
+    return `<div class="perkRow"><span>${icon("city", 15)} <b>${ctx.esc(p.name)}</b><small>${ctx.esc(p.text)} ${p.weeks} weeks; ${G.MEGA_KINDS[p.kind ?? "centre"]}.${ctx.st.mode === "career" && (ctx.st.era ?? 1) < p.era ? ` From ${G.ERAS[p.era - 1].year}.` : ""}</small></span>${state}</div>`;
   }).join("");
-  return `<div class="chartTitle">Town hall <span>politics, money, big projects</span></div>${party}${rival}${bank}${mega}`;
+  // the city's ambitions (from 1968 in a career): targets for the whole network
+  const amb = G.ambitionsOpen(ctx.st) ? `<div class="chartTitle">Ambitions <span>targets for the whole city</span></div>${G.AMBITIONS.map((a) => {
+    const done = ctx.st.ambitions?.[a.id], f = Math.max(0, Math.min(1, a.progress(ctx.st) || 0));
+    return `<div class="growRow"><div class="growHead"><b>${ctx.esc(a.name)}</b><span>${done ? `Met in ${done.year}` : `${Math.round(f * 100)}%`}</span></div><small class="muted">${ctx.esc(a.text)}</small><div class="evBar"><i style="width:${done ? 100 : f * 100}%"></i></div></div>`;
+  }).join("")}` : "";
+  const lg = G.legacy(ctx.st);
+  const legacy = ctx.st.mode === "career" ? `<div class="chartTitle">Your legacy <span>${lg.total.toLocaleString("sv-SE")} points</span></div><div class="legacy">${lg.parts.map(([k, v]) => `<div><small>${ctx.esc(k)}</small><b>${v.toLocaleString("sv-SE")}</b></div>`).join("")}</div>` : "";
+  return `<div class="chartTitle">Town hall <span>politics, money, big projects</span></div>${party}${rival}${bank}${mega}${amb}${legacy}`;
 }
 let citySub = "town"; // the City tab: the town itself, or out of town (trains and flights)
 function cityHtml() {

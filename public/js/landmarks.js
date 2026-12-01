@@ -532,7 +532,79 @@ export function createLandmarks(ctx) {
     malmohus: 1.6, stpetri: 1.4, arena: 1.4, radhus: 1.8, watertower: 1.4,
   };
   /** What's on the map now: the city, and which of its landmarks stand (older saves may lack some). */
-  const keyOf = () => CITY.id + ":" + LANDMARKS.map((l, k) => (ctx.st?.landmark?.[l.y * W + l.x] === k || !ctx.st ? 1 : 0)).join("");
+  const keyOf = () => CITY.id + ":" + LANDMARKS.map((l, k) => (ctx.st?.landmark?.[l.y * W + l.x] === k || !ctx.st ? 1 : 0)).join("") + megaKey();
+  // ---------------------------------------------------------------- megaprojects
+  // While one is being built: hoardings, a hole, a tall yellow crane. Once open, a new landmark.
+  const MEGA = {
+    site(g) {
+      box(g, 0.8, 0.02, 0.8, "#8a6f52", 0, 0, 0); // the dug-out ground
+      for (const [w, d, x, z] of [[0.92, 0.03, 0, 0.45], [0.92, 0.03, 0, -0.45], [0.03, 0.92, 0.45, 0], [0.03, 0.92, -0.45, 0]]) box(g, w, 0.12, d, "#e9e4d8", x, 0, z); // the hoardings
+      for (const x of [-0.3, 0, 0.3]) box(g, 0.2, 0.05, 0.005, "#c8352b", x, 0.05, 0.453); // a red band with the project's name
+      box(g, 0.05, 1.5, 0.05, "#f2b705", 0.25, 0, 0.2); // the crane's mast
+      box(g, 0.9, 0.04, 0.04, "#f2b705", 0.05, 1.5, 0.2); // its jib
+      box(g, 0.12, 0.08, 0.08, "#3d454c", 0.5, 1.46, 0.2); // the counterweight
+      box(g, 0.006, 0.6, 0.006, "#2a2f33", -0.3, 0.9, 0.2); // the hook's cable
+      box(g, 0.3, 0.25, 0.3, "#9aa4aa", -0.15, 0, -0.1); // the first floors, in grey concrete
+    },
+    // a glass station entrance with a white arching canopy (the rail tunnels, the new tunnelbana)
+    pavilion(g) {
+      box(g, 0.9, 0.02, 0.9, "#d6d0c4", 0, 0, 0);
+      box(g, 0.6, 0.28, 0.4, "#9cc2de", 0, 0, 0, { transparent: true, opacity: 0.75, metalness: 0.2, roughness: 0.1 });
+      for (let k = 0; k < 9; k++) { const a = Math.PI * (k / 8); box(g, 0.86, 0.02, 0.12, "#f4f4ef", 0, 0.28 + Math.sin(a) * 0.14, Math.cos(a) * 0.36); }
+      box(g, 0.04, 0.5, 0.04, "#3d454c", 0.38, 0, 0.38);
+      box(g, 0.12, 0.12, 0.02, "#1f5fae", 0.38, 0.5, 0.38);
+    },
+    // a long low terminal with a sawtooth roof and a glass front (Slussen, Hisingsbron, the new trams)
+    terminal(g) {
+      box(g, 0.9, 0.22, 0.6, "#c9c2b4", 0, 0, 0);
+      box(g, 0.9, 0.16, 0.02, "#9cc2de", 0, 0.03, 0.305, { metalness: 0.2, roughness: 0.15 });
+      for (let k = 0; k < 5; k++) box(g, 0.18, 0.07, 0.6, k % 2 ? "#e8e3d6" : "#7f8a91", -0.36 + k * 0.18, 0.22, 0);
+      box(g, 0.9, 0.02, 0.2, "#f4f4ef", 0, 0.18, 0.4);
+    },
+    // a concert hall: stacked, offset boxes in bronze and glass
+    concert(g) {
+      box(g, 0.8, 0.3, 0.6, "#8a6a48", 0, 0, 0);
+      box(g, 0.6, 0.25, 0.5, "#b08a5a", 0.08, 0.3, -0.04);
+      box(g, 0.4, 0.3, 0.35, "#d9c7a6", -0.12, 0.55, 0.04);
+      box(g, 0.82, 0.1, 0.02, "#9cc2de", 0, 0.08, 0.305);
+    },
+    // an eco quarter: three small blocks with green roofs, solar panels and trees between
+    eco(g) {
+      for (const [x, z, h] of [[-0.25, -0.2, 0.45], [0.22, -0.18, 0.6], [0, 0.25, 0.35]]) {
+        box(g, 0.34, h, 0.3, "#c9a77f", x, 0, z);
+        box(g, 0.36, 0.03, 0.32, "#5f9b4c", x, h, z);
+        box(g, 0.14, 0.01, 0.12, "#2f3e5a", x + 0.06, h + 0.04, z);
+      }
+      for (const [x, z] of [[0.3, 0.3], [-0.35, 0.3]]) { cyl(g, 0.012, 0.016, 0.1, "#6b4a2e", x, 0, z, 5); ball(g, 0.07, "#4f8f3f", x, 0.15, z); }
+    },
+    // a cable car: a tall pylon, a station hut and a red gondola on its way
+    cable(g) {
+      box(g, 0.5, 0.2, 0.35, "#e8e3d6", -0.2, 0, 0);
+      box(g, 0.52, 0.03, 0.37, "#c8352b", -0.2, 0.2, 0);
+      box(g, 0.06, 1.6, 0.06, "#9aa4aa", 0.3, 0, 0);
+      box(g, 0.3, 0.04, 0.06, "#9aa4aa", 0.3, 1.6, 0);
+      box(g, 0.004, 0.004, 0.9, "#2a2f33", 0.18, 1.58, 0);
+      box(g, 0.004, 0.004, 0.9, "#2a2f33", 0.42, 1.58, 0);
+      box(g, 0.1, 0.09, 0.09, "#c8352b", 0.18, 1.4, -0.25);
+      box(g, 0.004, 0.14, 0.004, "#2a2f33", 0.18, 1.49, -0.25);
+    },
+  };
+  /** The megaprojects' lots: a site while building, the new landmark when open. */
+  function megaKey() { return JSON.stringify(Object.entries(ctx.st?.megaprojects ?? {}).map(([id, q]) => [id, q.site, q.done])); }
+  function buildMegaprojects(g) {
+    const list = ctx.megaList?.() ?? [];
+    for (const [id, q] of Object.entries(ctx.st?.megaprojects ?? {})) {
+      if (q.site == null) continue;
+      const p = list.find((x) => x.id === id);
+      const make = q.done ? MEGA[p?.model] : MEGA.site;
+      if (!make) continue;
+      const grp = new THREE.Group();
+      make(grp);
+      const [x, z] = toWorld(q.site % W, Math.floor(q.site / W));
+      grp.position.set(x, LAND_TOP, z);
+      g.add(grp);
+    }
+  }
   function buildLandmarks() {
     if (landmarkGroup) {
       ctx.world.remove(landmarkGroup);
@@ -554,6 +626,7 @@ export function createLandmarks(ctx) {
       grp.position.set(x, LAND_TOP, z);
       g.add(grp);
     });
+    buildMegaprojects(g);
     for (const s of CITY.skyline ?? []) {
       const make = SKYLINE[s.type];
       if (!make) continue;

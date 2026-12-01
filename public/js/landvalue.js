@@ -4,7 +4,7 @@ import { DISTRICTS, H, LANDMARKS, W, ZONE } from "./map.js";
 import { depotAt } from "./timetables.js";
 import { rebuildWorks } from "./disruptions.js";
 import { recomputeLines } from "./lines.js";
-import { E, HAS, N, PRICES, ROAD_TYPES, S, TUNNEL, WEST, catchmentTiles, clearLot, closedReason, emit, hasSurfaceTrack, idx, inBounds, isOpenTile, isWater, lotAppeal, runningLines, stationAt, stationById, tileJobs, tileRes, traffic } from "./world.js";
+import { E, HAS, N, PRICES, ROAD_TYPES, S, TUNNEL, WEST, catchmentTiles, clearLot, closedReason, emit, hasSurfaceTrack, idx, inBounds, isOpenTile, isWater, lotAppeal, runningLines, stationAt, stationById, tileJobs, tileRes, traffic, landmarkName } from "./world.js";
 
 // ---------------------------------------------------------------- land value, noise and air
 // Each lot has a value: what its district is worth, more within a few tiles of a running stop,
@@ -79,7 +79,7 @@ export function planRoad(st, tiles, type = "street") {
       continue;
     }
     if (!isOpenTile(st, i)) return { ok: false, cost, reason: closedReason(st, i) };
-    if (st.landmark[i] >= 0) return { ok: false, cost, reason: `Can't build a road through ${LANDMARKS[st.landmark[i]].name.toLowerCase()}.` };
+    if (st.landmark[i] >= 0) return { ok: false, cost, reason: `Can't build a road through ${landmarkName(st, i).toLowerCase()}.` };
     if (st.places?.some((q) => q.i === i)) return { ok: false, cost, reason: "That's a council project." };
     if (stationAt(st, x, y) || depotAt(st, x, y)) return { ok: false, cost, reason: "There's a station there." };
     fresh++;

@@ -2,7 +2,7 @@
 // full that makes them. Split out of world.js; world.js re-exports all of it.
 import { CITY, DISTRICTS, H, W, ZONE } from "./map.js";
 import { freightRelief } from "./intercity.js";
-import { megaBoost } from "./townhall.js";
+import { megaBoost, megaCarMult } from "./townhall.js";
 import { BIKE_CAP, BIKE_SHARE, CAR_BRIDGE, CAR_CO2, CAR_OWNERSHIP, CONGESTION, DISTRICT_CENTERS, GOODS_PER_JOB, KM_PER_TILE, LORRY_CO2, RAIN_BIKES, RAIN_WALK, SIGN_COST, STREET_CAP, TRAFFIC_EVERY, TRIPS_PER_HOME, TUNNEL, catchmentTiles, coverage, ctlAt, demandAt, districtBuilt, drivable, emit, eraDemand, groupOf, highwayPull, idx, isHead, isHighway, lineById, oilCrisis, oneWayOk, reachOf, roadTypeAt, routesNow, runningLines, stationById, timeOf, traffic, updateAutoLights, updateResidents, walkClose } from "./world.js";
 
 // ---------------------------------------------------------------- private traffic: who drives where, and how full the streets get
@@ -39,10 +39,10 @@ function stationsServing(st) {
 export function tripMatrix(st) {
   const ds = (st.open ?? Object.keys(DISTRICTS)).filter((d) => DISTRICTS[d] && DISTRICT_CENTERS[d]);
   const cov = coverage(st), serving = stationsServing(st), routes = routesNow(st);
-  const own = Math.min(0.95, (st.mode === "career" ? CAR_OWNERSHIP[(st.era ?? 1) - 1] : 0.7) * (oilCrisis(st) ? 0.5 : 1) * (st.history?.carMult ?? 1));
+  const own = Math.min(0.95, (st.mode === "career" ? CAR_OWNERSHIP[(st.era ?? 1) - 1] : 0.7) * (oilCrisis(st) ? 0.5 : 1) * (st.history?.carMult ?? 1) * megaCarMult(st));
   const hw = highwayPull(st);
   const relief = freightRelief(st);
-  const mega = megaBoost(st);
+  const mega = megaBoost(st, "centre"), megaOut = megaBoost(st, "suburbs");
   const parkRide = new Set(st.stations.filter((q) => q.parkRide && isHead(q)).map((q) => q.d));
   const built = districtBuilt(st), bRes = (d) => built[d]?.res ?? 1, bJobs = (d) => built[d]?.jobs ?? 1;
   const pull = (d) => DISTRICTS[d].jobs * bJobs(d) + (DISTRICTS[d].kind === "park" ? 2 : 0) + 0.5;
@@ -70,7 +70,7 @@ export function tripMatrix(st) {
     const wet = st.weather === "rain";
     const walk = Math.max(0.04, 0.45 - dist / 40) * (wet ? RAIN_WALK : 1);
     const bikeP = (wet ? RAIN_BIKES : 1) * Math.min(0.4, BIKE_SHARE[era - 1] * Math.max(0, 1 - dist / 40) * (1 + Math.min(1.5, ((lanes[a] ?? 0) + (lanes[b] ?? 0)) / 6)));
-    const transit = changes == null ? 0 : Math.min(0.95, 0.88 * reach(cov[a]) * reach(cov[b]) * ([1, 0.78, 0.58][changes] ?? 0.5) * (parkRide.has(a) || parkRide.has(b) ? 1.25 : 1) * (CITY.start.includes(a) || CITY.start.includes(b) ? mega : 1));
+    const transit = changes == null ? 0 : Math.min(0.95, 0.88 * reach(cov[a]) * reach(cov[b]) * ([1, 0.78, 0.58][changes] ?? 0.5) * (parkRide.has(a) || parkRide.has(b) ? 1.25 : 1) * (CITY.start.includes(a) || CITY.start.includes(b) ? mega : megaOut));
     // and a district of 30 zones puts some people off driving there
     const calmed = 1 - Math.min(0.12, ((calm[a] ?? 0) + (calm[b] ?? 0)) / 160);
     const rest = trips * (1 - walk) * (1 - bikeP) * (1 - transit) * calmed;

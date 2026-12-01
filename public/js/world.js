@@ -1,7 +1,7 @@
 // Lilla Spårvägen: game rules and simulation. No graphics in here.
 import { W, H, DISTRICTS, LANDMARKS, STATION_NAMES, ZONE, START_DISTRICTS, CITY, CITIES, onCity, setCity, generateMap, districtNeighbours, rng } from "./map.js";
 import { MODELS, COUPLED, consistLength } from "./fleet.js";
-import { majorityMult, megaBoost, payLoans, rivalCut, runElection, runMegaprojects, runRival } from "./townhall.js";
+import { landmarkName, majorityMult, megaBoost, payLoans, rivalCut, runElection, runMegaprojects, runRival } from "./townhall.js";
 import { LINK_MODES, awayHours, freightRelief, linkFare, linkRunCost, linkUnits, railTripCost, runFreight, suggestAircraft, terminalOf } from "./intercity.js";
 import { BUS_COST, PLOUGH_COST, STRIKE_KIND_NAME, WORKS_HURRY, WORKS_SLOW, rebuildWorks, runStrikes, runWorks, settleCost, strikeOn, strikeStops, worksAt } from "./disruptions.js";
 import { congestionAt, rushFactor, trafficKey, trafficNow, updateTraffic } from "./carflow.js";
@@ -436,7 +436,7 @@ export function planTrack(st, tiles, mode = "surface") {
     }
     if (levels[k] === ABOVE) {
       // up on pillars: over streets, track and water; a house in the way is bought out
-      if (st.landmark[i] >= 0) return { ok: false, cost, reason: `Can't build over ${LANDMARKS[st.landmark[i]].name.toLowerCase()}. Go round it, or tunnel under.` };
+      if (st.landmark[i] >= 0) return { ok: false, cost, reason: `Can't build over ${landmarkName(st, i).toLowerCase()}. Go round it, or tunnel under.` };
       if (st.places?.some((q) => q.i === i)) return { ok: false, cost, reason: "That's a council project. Go round it, or tunnel under." };
       fresh++;
       if (hasSurfaceTrack(st, i)) over++;
@@ -446,7 +446,7 @@ export function planTrack(st, tiles, mode = "surface") {
       if (st.zone[i] === ZONE.LOT && st.level[i] && DISTRICTS[st.grid[i]]?.kind !== "park") { cost += PRICES.passage; through++; }
       continue;
     }
-    if (st.landmark[i] >= 0) return { ok: false, cost, reason: `Can't build through ${LANDMARKS[st.landmark[i]].name.toLowerCase()}. Try a tunnel?` };
+    if (st.landmark[i] >= 0) return { ok: false, cost, reason: `Can't build through ${landmarkName(st, i).toLowerCase()}. Try a tunnel?` };
     const place = st.places?.find((q) => q.i === i);
     if (place) return { ok: false, cost, reason: `That's the new ${place.kind}. Go round it, or tunnel under.` };
     fresh++;
@@ -1550,6 +1550,7 @@ export function closeWeek(st) {
   const grant = !council || riders < 20 ? 0 : Math.max(0, Math.round(((GRANT + fares * 0.2) * grantShare(happy) * trustMult * majorityMult(st) - Math.max(0, surplus - TAPER_FROM) * GRANT_TAPER) / 100) * 100);
   st.money += grant;
   const grade = gradeOf(happy);
+  if ((grade === "A" || grade === "B") && riders + lost > 100) st.goodWeeks = (st.goodWeeks ?? 0) + 1; // for your legacy
   // best line: most trips this week. Worst station: most people gave up there.
   const trips = {};
   for (const v of st.vehicles) trips[v.line] = (trips[v.line] ?? 0) + (v.trips ?? 0);
@@ -1993,7 +1994,7 @@ export function canPlacePier(st, x, y) {
   if (depotAt(st, x, y)) return { ok: false, reason: "That's a depot." };
   if (isWater(st, i)) return { ok: false, reason: "Piers go on the shore, next to the water." };
   if (!isOpenTile(st, i)) return { ok: false, reason: closedReason(st, i) };
-  if (st.landmark[i] >= 0) return { ok: false, reason: `Not on ${LANDMARKS[st.landmark[i]].name.toLowerCase()}.` };
+  if (st.landmark[i] >= 0) return { ok: false, reason: `Not on ${landmarkName(st, i).toLowerCase()}.` };
   if (st.track[i] & HAS) return { ok: false, reason: "Not on track." };
   if (st.places?.some((q) => q.i === i)) return { ok: false, reason: "That's a council project." };
   const berth = pierBerth(st, x, y);

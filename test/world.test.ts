@@ -1602,6 +1602,47 @@ describe("the town hall: loans, elections, a rival, megaprojects", () => {
     expect(st.megaprojects[p.id].done).toBe(true);
     expect(G.megaBoost(st)).toBeGreaterThan(1);
   });
+  test("a megaproject takes a lot for its site, opens as a landmark, and works by its kind", () => {
+    const st: any = newGame();
+    st.mode = "career"; st.era = 4; st.money = 5e6;
+    const list = G.megaList(st);
+    expect(list.length).toBe(4);
+    expect(new Set(list.map((p: any) => p.kind))).toEqual(new Set(["centre", "suburbs", "carfree"]));
+    const p = list.find((q: any) => q.kind === "carfree" && st.open.includes(q.near)) ?? list.find((q: any) => st.open.includes(q.near));
+    const r = G.startMegaproject(st, p.id);
+    expect(r.ok).toBe(true);
+    if (r.site != null) {
+      expect(st.landmark[r.site]).toBeGreaterThanOrEqual(100);
+      expect(st.level[r.site]).toBe(0); // the old houses came down
+      expect(G.landmarkName(st, r.site)).toBe(p.name);
+      expect(planTrack(st, [[r.site % W, (r.site / W) | 0], [r.site % W + 1, (r.site / W) | 0]]).ok).toBe(false); // no track through the site
+    }
+    const carsBefore = G.megaCarMult(st);
+    for (let k = 0; k < p.weeks; k++) closeWeek(st);
+    expect(st.megaprojects[p.id].done).toBe(true);
+    if (p.kind === "carfree") expect(G.megaCarMult(st)).toBeLessThan(carsBefore);
+    else expect(G.megaBoost(st, p.kind)).toBeGreaterThan(1);
+    // and it survives a save
+    const back: any = G.deserialize(G.serialize(st));
+    expect(back.megaprojects[p.id].done).toBe(true);
+  });
+  test("ambitions are met once and count towards the legacy; money in the bank counts only a little", () => {
+    const st: any = newGame();
+    st.mode = "career"; st.era = 3;
+    st.tripStats = { carFree: 0.55 };
+    const before = G.legacy(st).total;
+    G.runMegaprojects(st, []);
+    expect(st.ambitions.halfcarfree).toBeTruthy();
+    expect(st.ambitions.carfree70).toBeFalsy();
+    expect(G.legacy(st).total).toBeGreaterThanOrEqual(before + 150);
+    const rich = G.legacy({ ...st, money: 1e9 }).parts.find(([k]: any) => k === "Money in the bank")[1];
+    expect(rich).toBeLessThanOrEqual(150);
+    // before 1968 there are no ambitions yet
+    const early: any = newGame();
+    early.mode = "career"; early.era = 2; early.tripStats = { carFree: 0.9 };
+    G.runMegaprojects(early, []);
+    expect(early.ambitions).toBeUndefined();
+  });
   test("a rival takes a share of the fares in its districts until bought out", () => {
     const st: any = newGame();
     st.money = 1e6;

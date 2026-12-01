@@ -52,6 +52,16 @@ Every Sunday night brings a **weekly report**, graded A to E on how happy riders
 - **Requests:** now and then the council asks for something with a deadline: link two districts, or serve a new place (a hospital, an arena, a school, offices, a shopping centre or a museum) that appears on the map. From 1950, once cars are on the streets, the council also asks you to **cut car trips into a district** by 30% (say, into Gamla stan), or to **make a street car-free** there. Each traffic request shows its progress in the council panel, and its search button flies you there. Deadlines fit the job: 4 to 8 days. A new request comes every 4 days or so, two at a time at most, and only one while trust is low.
 - **Trust:** keeping a promise pays a reward and raises the council's trust by 10; breaking one lowers it by 8. Weeks count too: +7 for an A, +5 for a B, +3 for a C, +1 for a D, and −3 for an E. Low trust creeps back up a little every day (up to 40) as the council forgets. Trust scales the weekly grant from ×0.7 to ×1.5.
 
+## The town hall (City tab)
+
+- **The bank:** borrow 50 000, 100 000 or 200 000 kr, paid back weekly over ten weeks at 12% (up to 300 000 kr owed at once). Cheaper than the red, which costs 2% a day.
+- **Elections** every four years in September from 1950: most trips without a car and happy riders win a transit-friendly council (grants +20%); otherwise the car party (grants −10%, and they ask for roads).
+- **A rival bus company** may start up between two busy districts you don't link, taking 15% of your fares there until you link them or buy it out.
+- **Megaprojects:** four per city, from New Slussen and Citybanan to the new tunnelbana and Norra Djurgårdsstaden (Hisingsbron, Västlänken, Linbanan and Älvstaden in Göteborg; Malmö Live, Citytunneln, new trams and Hyllie in Malmö). Each takes a lot in its district for a building site with hoardings and a crane, and opens weeks later as a new landmark with a lasting effect: more trips in the centre by your network, more trips out to the newer districts, or fewer people keeping a car. The late ones cost up to 900 000 kr: the thing to do with a big bank balance.
+- **Ambitions** (from 1968): targets for the whole city. Half the trips without a car, seven in ten, a stop within reach of most homes in every district, four A's in a row, three megaprojects. Met once, they stay met, and the council's trust goes up.
+- **Your legacy:** what the career leaves behind, in points: riders carried, trips without a car, good weeks, what you built (megaprojects and station upgrades), ambitions met, and a little for the money in the bank. It's on the finale card too, and it keeps counting after the finale.
+- **Wages** rise with the eras (×1.2 from 1950, ×1.45 from 1968, ×1.7 from 2002, over each era's first week), and the council's grant shrinks for a network making a big profit: it subsidises a network, it doesn't reward hoarding.
+
 ## Eras (Grow Stockholm)
 
 | Year | Era | What it brings | To get there |

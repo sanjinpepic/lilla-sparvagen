@@ -20,6 +20,7 @@ function careerStats() {
     ["Trips without a car", `${Math.round((ctx.st.tripStats?.carFree ?? 0) * 100)}%`],
     ["People who don't need a car", `${free} of ${(ctx.st.residents ?? []).length}`],
     ["Best week", best ?? "—"],
+    ["Your legacy", `${G.legacy(ctx.st).total.toLocaleString("sv-SE")} points`],
   ];
 }
 function finaleCard() {
@@ -29,7 +30,7 @@ function finaleCard() {
   const stats = careerStats().map(([k, v]) => `<div class="wk"><small>${ctx.esc(k)}</small><b>${ctx.esc(v)}</b></div>`).join("");
   ctx.showCard(`<h2 class="withIcon">${pic("🏁", 24)} ${ctx.esc(city)}, 1904 to today</h2><p>From the first electric trams through the T-bana, Dagen H and the car boom to Spårväg City: you built ${ctx.esc(city)}'s network for a century. The council has run out of eras to give you.</p>
     <div class="wkGrid">${stats}</div>
-    <p class="muted">Keep building as long as you like. New long goals are in the Goals tab.</p>`, [
+    <p class="muted">Keep building as long as you like. New long goals are in the Goals tab, and the city's ambitions and your legacy in the City tab's Town hall: what you build from here still counts.</p>`, [
     { label: "City portrait", cls: "ghost", do: () => { cityPortrait(); setTimeout(finaleCard, 400); } },
     { label: "The chronicle", cls: "ghost", do: () => ctx.chronicleCard(() => finaleCard()) },
     { label: "Keep building", cls: "dark", do: () => {} },
@@ -170,6 +171,10 @@ function drainEvents() {
         11: "Advent stars in the windows, lights across the shopping streets, and Lucia walks the squares mornings and evenings.",
       }[ev.month];
       if (deco) ctx.news(deco);
+    } else if (ev.type === "mega-start" || ev.type === "mega-open") {
+      ctx.R.rebuildBuildings(); // the old houses come down for the site
+      ctx.R.rebuildLandmarks(); // the hoardings and the crane, or the new landmark
+      if (ev.type === "mega-open" && ev.site != null) { play("goal"); ctx.R.flyTo(ev.site % W, Math.floor(ev.site / W), 10); }
     } else if (ev.type === "repaired") {
       ctx.R.repairDone(ev.vehicle);
     } else if (ev.type === "works") {

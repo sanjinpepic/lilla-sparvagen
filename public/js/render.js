@@ -7,7 +7,7 @@ import { MapControls } from "three/addons/controls/MapControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { W, H, DISTRICTS, LANDMARKS, ZONE, CITY, CITIES } from "./map.js";
-import { signalPhase, SIGNAL_CYCLE, isStreetJunction, ctlAt, idx, HAS, TUNNEL, N, E, S, WEST, PATIENCE, VEHICLES, lineById, isWater, stationAt, rampDir, EVENT_TYPES, GAME_HOUR, isOpenDistrict, junctionTiles, trafficLevels, drivesRight, drivable, rampUpDir, monthOf } from "./world.js";
+import { signalPhase, SIGNAL_CYCLE, isStreetJunction, ctlAt, idx, HAS, TUNNEL, N, E, S, WEST, PATIENCE, VEHICLES, lineById, isWater, stationAt, rampDir, EVENT_TYPES, GAME_HOUR, isOpenDistrict, junctionTiles, trafficLevels, drivesRight, drivable, rampUpDir, monthOf, megaList } from "./world.js";
 const G_CITY_SOUTH = () => CITY?.name === "Malmö"; // further south: the summer nights get a little darker
 import { MODEL, noseProfile, noseReach, colorOf } from "./fleet.js";
 import { hash, choose, colored, parts, LAND_TOP, RAIL_Y, WATER_Y, LANE, UNDER, MOUTH, DROP, PITCH, toWorld, FACADES, ROOFS, GLASS, LIT } from "./geo.js";
@@ -285,6 +285,7 @@ export function createRenderer(canvas) {
   // landmarks: see landmarks.js
   const landmarksKit = createLandmarks({
     get plainMat() { return plainMat; }, get world() { return world; }, get st() { return st; }, get glowTex() { return glowTex; },
+    megaList: () => (st ? megaList(st) : []),
   });
   const { buildLandmarks } = landmarksKit;
   // track geometry (double track): see tracks.js
@@ -788,7 +789,7 @@ export function createRenderer(canvas) {
   return {
     waterInfo: () => ({ sailing: waterKit.sailing, ferries: waterKit.ferryCount, ferry: waterKit.where(0), sail: waterKit.sailAt(0) }),
     furnitureCounts: () => furnitureKit.counts(), furnitureAt: (kind, n) => furnitureKit.where(kind, n),
-    renderer, scene, camera, controls, setState, rebuildTrack, rebuildStations: buildStations, rebuildBuildings: buildBuildings,
+    renderer, scene, camera, controls, setState, rebuildTrack, rebuildStations: buildStations, rebuildBuildings: buildBuildings, rebuildLandmarks: () => { if (landmarksKit.landmarkKey !== landmarksKit.keyOf()) buildLandmarks(); },
     update, pick: pickTile, project, setPreview, resize, focus, pop,
     setTime, setSeason, panBy, rotateBy, zoomBy, flyTo, postcard, daylightNow: () => daylightNow(), get auroraAmount() { return auroraKit.amount; }, footprint, heading, setInterp, get time() { return lastTime; },
     /** The current view as a PNG data URL (for the city portrait). */
