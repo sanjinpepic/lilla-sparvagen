@@ -207,6 +207,11 @@ const SV = {
   "Click stations in order to add them at the end, as when drawing a line: a station can come round again, and the first one again closes the loop (or Shift+click)": "Klicka på stationer i ordning för att lägga till dem sist, som när du ritar en linje: en station kan komma igen, och den första igen sluter slingan (eller Shift+klick)",
   "Click stations in the order the line should go on to them. The first station again makes it a loop.": "Klicka på stationer i den ordning linjen ska fortsätta till dem. Den första stationen igen gör den till en slinga.",
   "Click stations on the map to add or remove them. Shift+click adds one at the end, even one the line visits already.": "Klicka på stationer på kartan för att lägga till eller ta bort dem. Shift+klick lägger till en sist, även en som linjen redan stannar vid.",
+  "Metro under it": "Tunnelbana under den", "Draft a metro under this line: a tunnel along its route, platforms under its stops, a depot and two trains": "Rita upp en tunnelbana under linjen: en tunnel längs sträckan, plattformar under hållplatserna, en depå och två tåg",
+  "A metro under line": "En tunnelbana under linje", "Altogether": "Sammanlagt", "not enough money": "inte nog med pengar", "Build it": "Bygg den", "Not now": "Inte nu",
+  "Its trams queue nose to tail and no more fit. A metro on its own track underneath takes the long trips: people change on the spot, at a platform right under each stop.": "Spårvagnarna köar tätt och fler får inte plats. En tunnelbana på egen bana under tar de långa resorna: folk byter på plats, vid en plattform rakt under varje hållplats.",
+  "An underground depot on a siding": "En depå under jord på ett stickspår", "Underground depot": "Depå under jord",
+  "Underground depot built: metros on lines joined to it by tunnel roll out of it, and get fixed there every night.": "Depå under jord byggd: tunnelbanetåg på linjer förbundna med den via tunnel rullar ut därifrån, och lagas där varje natt.",
   "Underground": "Under jord", "Signals": "Signaler", "Move stop": "Flytta hållplatsen",
   "Pick the stop up and put it a tile or two away from the junction": "Plocka upp hållplatsen och sätt den en ruta eller två från korsningen",
   "Go down to the tunnels with the Traffic tool to set the signals here": "Gå ner till tunnlarna med Trafik-verktyget och ställ signalerna här",
@@ -575,6 +580,10 @@ const MEGA_SV = {
   "fewer people keep a car, all over town": "har färre folk bil, i hela staden",
 };
 const SV_PATTERNS = [
+  [/^Tunnel under its route \((\d+) tiles\)$/, "Tunnel under sträckan ($1 rutor)"],
+  [/^(\d+) underground platforms$/, "$1 plattformar under jord"],
+  [/^Line (\d+) runs under line (\d+): (.+)\.$/, "Linje $1 går under linje $2: $3."],
+  [/^Line (\d+) opens: a metro under line (\d+), with (\d+) stations\. People change between them on the spot\.$/, "Linje $1 öppnar: en tunnelbana under linje $2, med $3 stationer. Folk byter mellan dem på plats."],
   [/^([\d\s\u00a0\u202f]+) people gave up yesterday\. (?:Line (\d+) is|Lines (.+) are) full: buy vehicles there \(press P, then Buy\) before you open more lines\.$/, (_, n, one, many) => `${n} gav upp i går. ${one ? `Linje ${one} är` : `Linjerna ${many.replace(" and ", " och ")} är`} full${one ? "" : "a"}: köp fordon där (tryck P, sedan Köp) innan du öppnar fler linjer.`],
   [/^A new era, and more riders than your network carries: only (\d+)% were happy\. The council gives you a week to catch up: add vehicles where lines are packed \(press P to see where\)\.$/, "En ny epok, och fler resenärer än ditt nät klarar: bara $1 % var nöjda. Fullmäktige ger dig en vecka att komma ikapp: sätt in fler fordon där linjerna är fulla (tryck P för att se var)."],
   [/^Add (.+) at the end$/, "Lägg till $1 sist"],

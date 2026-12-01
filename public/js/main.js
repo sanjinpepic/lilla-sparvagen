@@ -647,7 +647,7 @@ function previewFor(e, tile) {
   } else if (tool === "depot") {
     const c = G.canPlaceDepot(st, x, y);
     R.setPreview([[x, y]], c.ok, true);
-    tipAt(e, c.ok ? (c.garage ? `${tr("Bus garage")} · ${kr(c.cost)}${c.demolish ? ` · ${tr("buys out a house")}` : ""} · ${tr("buses roll out of it onto the street")}` : `Depot · ${kr(c.cost)} · services up to ${G.DEPOT_CAP} vehicles a night`) : c.reason, !c.ok);
+    tipAt(e, c.ok ? (c.garage ? `${tr("Bus garage")} · ${kr(c.cost)}${c.demolish ? ` · ${tr("buys out a house")}` : ""} · ${tr("buses roll out of it onto the street")}` : `${c.under ? tr("Underground depot") : "Depot"} · ${kr(c.cost)} · services up to ${G.DEPOT_CAP} vehicles a night`) : c.reason, !c.ok);
   } else if (tool === "bulldoze") {
     const s = G.topStationAt(st, x, y);
     const has = G.hasAnyTrack(st, G.idx(x, y));
@@ -806,7 +806,7 @@ canvas.addEventListener("pointerup", (e) => {
   } else if (tool === "depot") {
     if (G.canPlaceDepot(st, tile.x, tile.y).ok) checkpoint("depot");
     const res = G.placeDepot(st, tile.x, tile.y);
-    if (res.ok) { play("station"); R.rebuildStations(); markBuildings(true); flashHint(res.depot.bus ? "Bus garage built. Buses for lines it can reach by street roll out of it." : st.depotRule ? "Depot built. Vehicles for lines joined to it by track roll out of it, and get fixed there every night." : "Depot built. Lines connected to it by track now get night service."); renderPanel(); }
+    if (res.ok) { play("station"); R.rebuildStations(); markBuildings(true); flashHint(res.depot.bus ? "Bus garage built. Buses for lines it can reach by street roll out of it." : res.depot.under ? "Underground depot built: metros on lines joined to it by tunnel roll out of it, and get fixed there every night." : st.depotRule ? "Depot built. Vehicles for lines joined to it by track roll out of it, and get fixed there every night." : "Depot built. Lines connected to it by track now get night service."); renderPanel(); }
     else { play("error"); flashHint(res.reason); }
   } else if (tool === "line") {
     const s = G.stationAt(st, tile.x, tile.y);
@@ -1247,12 +1247,14 @@ function refreshProblems(force = false) {
     const row = `<button class="probRow sev${q.sev >= 2 ? 2 : q.sev >= 1.2 ? 1 : 0}" data-k="${k}" type="button"><span class="pi">${ico}</span><span><b>${esc(q.text)}</b><small>${esc(q.fix)}</small></span></button>`;
     if (q.settle) return `<div class="probItem">${row}${q.buses ? `<button class="probBuy" data-buses="1" type="button" title="Replacement buses: only a quarter stay in">Buses · ${krShort(q.buses.cost)}</button>` : ""}<button class="probBuy" data-settle="1" type="button" title="Pay the crews: the strike ends now, and the council likes it">Settle · ${krShort(q.settle.cost)}</button></div>`;
     if (q.kind === "junction" && (q.beside != null || q.under)) return `<div class="probItem">${row}${q.beside != null ? `<button class="probBuy" data-movestop="${k}" type="button" title="Pick the stop up and put it a tile or two away from the junction">Move stop</button>` : `<button class="probBuy" data-signals="${k}" type="button" title="Go down to the tunnels with the Traffic tool to set the signals here">Signals</button>`}</div>`;
+    const reliefBtn = q.relief ? `<button class="probBuy" data-relief="${k}" type="button" title="Draft a metro under this line: a tunnel along its route, platforms under its stops, a depot and two trains">Metro under it</button>` : "";
+    if (q.relief && !q.swap) return `<div class="probItem">${row}<button class="probBuy" data-relief="${k}" type="button" title="Draft a metro under this line: a tunnel along its route, platforms under its stops, a depot and two trains">Metro under it</button></div>`;
     if (q.plough) return `<div class="probItem">${row}<button class="probBuy" data-plough="1" type="button" title="The ploughs clear tracks and streets until the storm is over">Ploughs · ${krShort(q.plough.cost)}</button></div>`;
     if (q.hurry) return `<div class="probItem">${row}<button class="probBuy" data-hurry="${k}" type="button" title="Pay the crew to finish within the hour">Hurry · ${krShort(q.hurry.cost)}</button></div>`;
     if (q.upgrade) return `<div class="probItem">${row}<button class="probBuy" data-upgrade="${k}" type="button" title="Make ${esc(G.stationById(st, q.upgrade.id)?.name ?? "it")} a ${esc(q.upgrade.name.toLowerCase())}: faster boarding, room for more">Upgrade · ${krShort(q.upgrade.cost)}</button></div>`;
     if (q.swap) {
       const m = MODEL[q.swap.type];
-      return `<div class="probItem">${row}<button class="probBuy" data-swap="${k}" type="button" title="Swap ${q.swap.n} for ${esc(m?.name ?? q.swap.type)} on line ${G.lineById(st, q.swap.line)?.number ?? ""}; the old ones go back at half price">Swap ${q.swap.n} · ${krShort(q.swap.cost)}</button></div>`;
+      return `<div class="probItem">${row}<button class="probBuy" data-swap="${k}" type="button" title="Swap ${q.swap.n} for ${esc(m?.name ?? q.swap.type)} on line ${G.lineById(st, q.swap.line)?.number ?? ""}; the old ones go back at half price">Swap ${q.swap.n} · ${krShort(q.swap.cost)}</button>${reliefBtn}</div>`;
     }
     if (!q.buy) return row;
     const m = MODEL[q.buy.type];
@@ -1298,6 +1300,8 @@ $("problemList").addEventListener("click", (e) => {
     if (innerWidth <= 700) toggleProblems(false); // on a phone the box would cover the place
     return;
   }
+  const rq = fix?.dataset.relief != null ? problems?.list[Number(fix.dataset.relief)] : null;
+  if (rq?.relief) { reliefCard(rq.line); return; }
   const hq = fix?.dataset.hurry != null ? problems?.list[Number(fix.dataset.hurry)] : null;
   if (hq?.hurry) {
     checkpoint("hurry roadworks");
@@ -1344,6 +1348,35 @@ $("problemList").addEventListener("click", (e) => {
   if (q.kind === "line") setTab("lines");
 });
 $("problemClose").addEventListener("click", () => toggleProblems(false));
+
+/** A metro under a full line: what it takes, and build it in one go if you say so. */
+function reliefCard(lineId) {
+  const p = G.planRelief(st, lineId);
+  const l = G.lineById(st, lineId);
+  if (!p.ok) { play("error"); flashHint(p.reason); return; }
+  const m = MODEL[p.type];
+  const row = (k, v) => `<div class="lpRow"><span>${esc(tr(k))}</span><b>${kr(v)}</b></div>`;
+  play("click");
+  showCard(`<h2>${esc(tr("A metro under line"))} ${l.number}</h2>
+    <p>${esc(tr("Its trams queue nose to tail and no more fit. A metro on its own track underneath takes the long trips: people change on the spot, at a platform right under each stop."))}</p>
+    <div class="lpRows">
+      ${row(`Tunnel under its route (${p.route.length} tiles)`, p.parts.tunnel)}
+      ${row(`${p.stops.length} underground platforms`, p.parts.stations)}
+      ${p.parts.depot ? row("An underground depot on a siding", p.parts.depot) : ""}
+      ${row(`${G.RELIEF_TRAINS} × ${m?.name ?? p.type}`, p.parts.trains)}
+    </div>
+    <p class="center"><b>${esc(tr("Altogether"))} ${kr(p.cost)}</b>${p.cost > st.money ? ` · <span class="bad">${esc(tr("not enough money"))}</span>` : ""}</p>`, [
+    { label: "Build it", cls: "dark", do: () => {
+      checkpoint("metro under a line");
+      const res = G.buildRelief(st, lineId);
+      if (!res.ok) { history.pop(); updateUndoButtons(); play("error"); flashHint(res.reason); return; }
+      play("goal"); R.rebuildTrack(); R.rebuildStations(); markBuildings(true); syncLabels(true); buildMinimapBase(); refreshProblems(true); renderPanel();
+      setTab("lines"); openLinePage(res.line.id);
+      flashHint(`Line ${res.line.number} runs under line ${l.number}: ${kr(res.cost)}.`);
+    } },
+    { label: "Not now", cls: "ghost", do: () => {} },
+  ], () => {});
+}
 
 // ---------------------------------------------------------------- challenge and week progress
 let lastHud = 0, lastModeHtml = "";

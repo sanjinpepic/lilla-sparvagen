@@ -15,7 +15,7 @@ export function createTrackView(ctx) {
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false });
 
   const keyOf = (st) => {
-    let h = st.stations.length * 7919;
+    let h = st.stations.length * 7919 + (st.depots?.length ?? 0) * 131;
     for (const [i, id] of Object.entries(st.junctionPrio ?? {})) h = (h * 31 + Number(i) * 7 + id * 13 + (st.lines?.find((l) => l.id === id)?.color ?? "").length) >>> 0;
     for (let i = 0; i < W * H; i++) if (st.track[i]) h = (h * 31 + st.track[i] * (i + 1)) >>> 0;
     return String(h);
@@ -67,6 +67,14 @@ export function createTrackView(ctx) {
       const [wx, wz] = toWorld(s.x, s.y);
       p.add(new THREE.CylinderGeometry(0.2, 0.2, 0.026, 18), "#1d2329", { x: wx, y: LAND_TOP + 0.05, z: wz });
       p.add(new THREE.CylinderGeometry(0.15, 0.15, 0.03, 18), s.under ? UNDER : STOP, { x: wx, y: LAND_TOP + 0.052, z: wz });
+      any = true;
+    }
+    // underground depots: a purple square with a dark middle
+    for (const d of st.depots ?? []) {
+      if (!d.under) continue;
+      const [wx, wz] = toWorld(d.x, d.y);
+      p.add(new THREE.BoxGeometry(0.5, 0.03, 0.5), UNDER, { x: wx, y: LAND_TOP + 0.05, z: wz });
+      p.add(new THREE.BoxGeometry(0.3, 0.035, 0.3), "#1d2329", { x: wx, y: LAND_TOP + 0.052, z: wz });
       any = true;
     }
     // signals at tunnel junctions: a ring in the colour of the line that has right of way

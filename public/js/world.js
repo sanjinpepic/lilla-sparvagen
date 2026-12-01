@@ -26,6 +26,7 @@ export * from "./intercity.js";
 import { runDecline } from "./urban.js";
 export * from "./urban.js";
 export * from "./townhall.js";
+export * from "./relief.js";
 
 export const N = 1, E = 2, S = 4, WEST = 8, HAS = 16, TUNNEL = 32;
 export const DIRS = [

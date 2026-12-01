@@ -246,6 +246,7 @@ export function createStations(ctx) {
   })();
   function buildDepots() {
     for (const d of ctx.st.depots ?? []) {
+      if (d.under) continue; // down in the tunnel: nothing shows in the street (the track view marks it)
       if (d.bus) {
         // facing the street it opens onto
         const street = garageStreet(ctx.st, d.x, d.y);

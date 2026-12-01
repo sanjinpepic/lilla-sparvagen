@@ -135,7 +135,8 @@ export function canPlaceDepot(st, x, y) {
   if (!inBounds(x, y)) return { ok: false, reason: "That's off the map." };
   const i = idx(x, y);
   if (!(st.track[i] & HAS)) return canPlaceGarage(st, x, y); // no track here: a bus garage, if it's a lot by a street
-  if (isTunnel(st, i) || isWater(st, i)) return { ok: false, reason: "Depots need solid ground above the surface." };
+  if (isWater(st, i)) return { ok: false, reason: "Depots need solid ground, not water." };
+  const under = isTunnel(st, i); // in a tunnel: an underground depot, a siding hall for the metro
   if (stationAt(st, x, y)) return { ok: false, reason: "There's a station here." };
   if (depotAt(st, x, y)) return { ok: false, reason: "There's already a depot here." };
   if (!isOpenTile(st, i)) return { ok: false, reason: closedReason(st, i) };
@@ -144,13 +145,13 @@ export function canPlaceDepot(st, x, y) {
   const straight = m === (N | S) || m === (E | WEST);
   if (conns > 2 || (conns === 2 && !straight)) return { ok: false, reason: "Depots need straight track or the end of a siding." };
   if (PRICES.depot > st.money) return { ok: false, reason: "Not enough money." };
-  return { ok: true, cost: PRICES.depot, dir: m & (N | S) ? "v" : "h" };
+  return { ok: true, cost: PRICES.depot, dir: m & (N | S) ? "v" : "h", ...(under ? { under: true } : {}) };
 }
 export function placeDepot(st, x, y) {
   const c = canPlaceDepot(st, x, y);
   if (!c.ok) return c;
   st.depots ??= [];
-  const d = { id: st.nextId++, x, y, ...(c.garage ? { bus: true } : {}) };
+  const d = { id: st.nextId++, x, y, ...(c.garage ? { bus: true } : {}), ...(c.under ? { under: true } : {}) };
   if (c.demolish) clearLot(st, idx(x, y));
   st.depots.push(d);
   st.money -= c.cost;
@@ -158,6 +159,8 @@ export function placeDepot(st, x, y) {
   emit(st, { type: "depot", x, y });
   return { ok: true, depot: d };
 }
+/** Where a depot's track starts: on the street, or down on the tunnel level. */
+const depotNode = (d) => idx(d.x, d.y) + (d.under ? W * H * HEIGHT.indexOf(-1) : 0);
 /** Depots a line can reach along the track. Remembered until the track, the depots or the line
  * change (the panels ask for every line each time they're drawn). */
 const reachCache = new WeakMap(); // st -> { key, by: Map(line id -> depots) }
@@ -183,13 +186,13 @@ export function depotsFor(st, line) {
 }
 function reachableDepots(st, line) {
   // buses use any depot they can drive to: a bus garage, or a tram depot by (or on) a street
-  if (line.bus) return st.depots.filter((d) => garageRoute(st, d, line));
+  if (line.bus) return st.depots.filter((d) => !d.under && garageRoute(st, d, line));
   const onLine = new Set(line.path.map(([x, y]) => idx(x, y)));
   return st.depots.filter((d) => {
     if (d.bus) return false; // a bus garage has no track
     // flood along connected track from the depot until we touch the line
     const seen = new Uint8Array(3 * W * H);
-    const q = [idx(d.x, d.y)];
+    const q = [depotNode(d)];
     seen[q[0]] = 1;
     for (let h = 0; h < q.length; h++) {
       const c = q[h];
@@ -215,7 +218,7 @@ function depotRailRoute(st, d, line) {
     const p = line.path[k];
     stopNodes.set(idx(p[0], p[1]) + Math.max(0, HEIGHT.indexOf(p[2] ?? 0)) * WH, k);
   }
-  const start = idx(d.x, d.y);
+  const start = depotNode(d);
   const prev = new Int32Array(3 * WH).fill(-1);
   prev[start] = start;
   const q = [start];
@@ -264,6 +267,7 @@ export function depotRoute(st, line) {
   let best = null;
   for (const d of st.depots ?? []) {
     if (d.bus && !line.bus) continue; // a bus garage has no track; buses can use a tram depot by a street
+    if (d.under && line.bus) continue; // ... but not one down in a tunnel
     const r = line.bus ? garageRoute(st, d, line) : depotRailRoute(st, d, line);
     if (r && (!best || r.path.length < best.path.length)) best = { ...r, depot: d.id };
   }

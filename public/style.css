@@ -1344,3 +1344,10 @@ body.underground .catTiles[data-sub="traffic"] .tool:not(.active) { opacity: 0.4
 .lpNote { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; font-weight: 700; color: var(--muted); margin: 4px 0; }
 /* the longest hotbar label: a touch smaller so it fits its button */
 .tool.under .lbl { font-size: 10.5px; letter-spacing: 0; }
+/* a cost breakdown on a card (the metro under a line) */
+.lpRows { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.lpRow { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: 9px; background: var(--paper); border: 1px solid var(--line); font-weight: 700; }
+/* a problem with two fixes: the text across the top, the buttons side by side under it */
+.probItem:has(.probBuy + .probBuy) { flex-wrap: wrap; }
+.probItem:has(.probBuy + .probBuy) .probRow { flex-basis: 100%; }
+.probItem:has(.probBuy + .probBuy) .probBuy { flex: 1; min-height: 34px; }

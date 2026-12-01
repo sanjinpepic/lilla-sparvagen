@@ -2,7 +2,7 @@
 // Split out of world.js; world.js re-exports all of it.
 import { DISTRICTS, H, W } from "./map.js";
 import { BUS_COST, PLOUGH_COST, STRIKE_KIND_NAME, WORKS_HURRY, settleCost, strikeOn } from "./disruptions.js";
-import { BREAK_BELOW, GAME_HOUR, STATION_LEVELS, VEHICLES, catchmentTiles, depotsFor, emit, headOf, idx, inBounds, isHead, isOpenDistrict, isTunnelJunction, isWater, junctionPrioAt, lineById, lineResting, reachOf, routesNow, stationById, stationLevel, tileFun, tileJobs, tileRes, vehicleLock, vehiclePosition } from "./world.js";
+import { BREAK_BELOW, GAME_HOUR, STATION_LEVELS, VEHICLES, catchmentTiles, depotsFor, emit, headOf, idx, inBounds, isHead, isOpenDistrict, isTunnelJunction, isWater, junctionPrioAt, lineById, lineResting, reachOf, reliefPossible, routesNow, stationById, stationLevel, tileFun, tileJobs, tileRes, vehicleLock, vehiclePosition } from "./world.js";
 
 // ---------------------------------------------------------------- problems: what's going wrong, and where
 /** Middle of each district, in tile coordinates (for labels and desire lines). */
@@ -142,7 +142,8 @@ export function problemReport(st) {
       out.list.push({ kind: "line", sev: 1 + load, x: first.x, y: first.y, line: l.id, buy, text: `Line ${l.number}: packed (${Math.round(load * 100)}% full)`, fix: `Add ${buy.n} more ${buy.n === 1 ? "vehicle" : "vehicles"}, or bigger ones` });
     } else if (jammed) {
       const swap = load > 0.7 ? biggerVehicles(st, l) : null;
-      out.list.push({ kind: "line", sev: 1.4 + queued + (load > 0.85 ? 0.5 : 0), x: first.x, y: first.y, line: l.id, queued, swap, text: `Line ${l.number}: its vehicles queue nose to tail (${Math.round(queued * 100)}% of the time)${load > 0.85 ? ", and they're packed" : ""}`, fix: swap ? `More won't fit: swap in bigger ${VEHICLES[swap.type].name}s, or give part of the route its own track` : load > 0.85 ? "More won't fit, and none bigger yet: give part of the route its own track as a second line, or upgrade its busiest stops" : "Too many for the track: sell one or two, or set a timetable so they spread out" });
+      const relief = load > 0.7 && reliefPossible(st, l) ? true : undefined; // a metro under it, drafted in one go
+      out.list.push({ kind: "line", sev: 1.4 + queued + (load > 0.85 ? 0.5 : 0), x: first.x, y: first.y, line: l.id, queued, swap, relief, text: `Line ${l.number}: its vehicles queue nose to tail (${Math.round(queued * 100)}% of the time)${load > 0.85 ? ", and they're packed" : ""}`, fix: swap ? `More won't fit: swap in bigger ${VEHICLES[swap.type].name}s, or give part of the route its own track` : load > 0.85 ? "More won't fit, and none bigger yet: give part of the route its own track as a second line, or upgrade its busiest stops" : "Too many for the track: sell one or two, or set a timetable so they spread out" });
     }
   }
   if (strikeOn(st)) out.list.unshift({ kind: "strike", sev: 2.2, x: null, y: null, settle: { cost: settleCost(st) }, buses: st.strike.buses ? null : { cost: BUS_COST },

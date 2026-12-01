@@ -3469,3 +3469,30 @@ describe("the mid-game crunch", () => {
     expect(st.dayMark.gaveUp).toBe(st.gaveUp);
   });
 });
+
+describe("a metro under a full line", () => {
+  test("drafted in one go: tunnel, platforms under the stops, an underground depot, line and trains", () => {
+    const st: any = startModeWithDepots("free", { seed: 3, city: "stockholm" });
+    st.money = 1e7;
+    expect(buildTrack(st, lPath(24, STREET_Y, 48, STREET_Y)).ok).toBe(true);
+    const ss = [24, 36, 48].map((x) => placeStation(st, x, STREET_Y).station);
+    const tram = createLine(st, ss.map((s: any) => s.id)).line;
+    expect(G.reliefPossible(st, tram)).toBe(true);
+    const p: any = G.planRelief(st, tram.id);
+    expect(p.ok).toBe(true);
+    expect(p.stops.length).toBe(3);
+    const money = st.money;
+    const r: any = G.buildRelief(st, tram.id);
+    expect(r.ok).toBe(true);
+    expect(money - st.money).toBe(p.cost); // the draft's price is what it costs
+    expect(st.depots.some((d: any) => d.under)).toBe(true);
+    // each new platform shares its street stop's group: people change on the spot
+    for (const id of r.line.stations) { const s = G.stationById(st, id); expect(s.under).toBe(true); expect(st.stations.some((q: any) => q.id !== s.id && q.group === s.group && !q.under)).toBe(true); }
+    run(st, 90);
+    const metros = st.vehicles.filter((v: any) => v.line === r.line.id);
+    expect(metros.length).toBe(G.RELIEF_TRAINS);
+    expect(metros.every((v: any) => !v.depot && (v.trips ?? 0) >= 1)).toBe(true);
+    // a bus line can't use the underground depot
+    expect(G.planRelief(st, r.line.id).ok).toBe(false); // already underground
+  });
+});
