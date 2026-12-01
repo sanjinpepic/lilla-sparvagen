@@ -3007,6 +3007,18 @@ describe("the economy over the eras", () => {
     expect(G.grantShare(0.9)).toBe(1);
     expect(G.grantShare(0.2)).toBe(0);
   });
+  test("the grant stops growing with fares: a busy network that pays its way gets no more than a middling one", () => {
+    const grantFor = (fares: number) => {
+      const st: any = newGame();
+      st.mode = "career"; st.weeks = [{}, {}, {}, {}]; st.trust = 50;
+      st.weekStart = { t: st.t, delivered: 0, gaveUp: 0, earned: 0, money: 0, runCost: 0, spent: 0, trips: {}, lost: {} };
+      st.delivered = 10000; st.gaveUp = 0; st.earned = fares; st.runCost = fares; // breaking even
+      return G.closeWeek(st).grant;
+    };
+    const mid = grantFor(600000), big = grantFor(3000000);
+    expect(mid).toBeGreaterThan(0);
+    expect(big).toBe(mid); // past the cap, more fares bring no more grant
+  });
   test("deep in debt, the council never takes a line's last vehicle, nor more than a third a week", () => {
     const st: any = newGame();
     st.money = 1e6;

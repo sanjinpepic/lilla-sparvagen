@@ -1505,6 +1505,9 @@ export function wageOf(st) {
 }
 /** How much of the grant the council pays at this happiness: a little even in a bad week (no cliff). */
 export const grantShare = (happy) => Math.max(0, Math.min(1, (happy - 0.3) / 0.6));
+// the part of the grant that grows with fares stops growing here: a big network that pays its way
+// needs no more help than a middling one
+export const GRANT_FARE_CAP = 120000;
 export const GRANT_TAPER = 0.4, TAPER_FROM = 100000; // the council keeps back this share of a week's operating surplus above 100 000 kr
 export const INTEREST = 0.02; // per day, on a negative balance
 export const BANKRUPT = -30000; // below this at the end of a week, the council sells vehicles
@@ -1615,7 +1618,7 @@ export function closeWeek(st) {
   const trustMult = 0.7 + (st.trust ?? 50) * 0.008; // 0.7x at no trust, 1.5x at full trust
   // it subsidises a network that costs more than it takes in, not one that makes a profit
   const surplus = Math.max(0, fares - running - ((st.serviceCost ?? 0) - (w0.serviceCost ?? 0)));
-  const grant = !council || riders < 20 ? 0 : Math.max(0, Math.round(((GRANT + fares * 0.2) * grantShare(happy) * trustMult * majorityMult(st) - Math.max(0, surplus - TAPER_FROM) * GRANT_TAPER) / 100) * 100);
+  const grant = !council || riders < 20 ? 0 : Math.max(0, Math.round(((GRANT + Math.min(fares * 0.2, GRANT_FARE_CAP)) * grantShare(happy) * trustMult * majorityMult(st) - Math.max(0, surplus - TAPER_FROM) * GRANT_TAPER) / 100) * 100);
   st.money += grant;
   const grade = gradeOf(happy);
   if ((grade === "A" || grade === "B") && riders + lost > 100) st.goodWeeks = (st.goodWeeks ?? 0) + 1; // for your legacy
