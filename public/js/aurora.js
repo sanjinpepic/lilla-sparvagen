@@ -22,14 +22,16 @@ export function createAurora(ctx) {
         vec3 col = mix(vec3(0.2, 1.0, 0.55), vec3(0.65, 0.35, 0.95), smoothstep(0.45, 1.0, vUv.y));
         gl_FragColor = vec4(col * rays * fold * foot * edge * uAmt, 1.0);
       }`,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+    // drawn first, right after the sky dome and without a depth test: the city and the water then paint
+    // over it, so it shows wherever the sky does (it's far beyond the edge of the water)
+    transparent: false, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
   });
   const group = new THREE.Group();
-  for (const [x, z, w, h, y] of [[-40, -200, 340, 80, 26], [60, -220, 280, 100, 36], [-20, -185, 220, 60, 20]]) {
+  for (const [x, z, w, h, y] of [[-40, -200, 340, 80, -26], [60, -220, 280, 100, -24], [-20, -185, 220, 60, -28]]) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h, 64, 1), mat);
     m.position.set(x, y + h / 2, z);
     m.frustumCulled = false;
-    m.renderOrder = -5;
+    m.renderOrder = -9; // after the sky dome (-10), before everything else
     group.add(m);
   }
   group.visible = false;
@@ -49,7 +51,7 @@ export function createAurora(ctx) {
     if (!group.visible) return;
     mat.uniforms.uT.value = t;
     mat.uniforms.uAmt.value = amt;
-    group.position.set(ctx.camera.position.x, 0, ctx.camera.position.z);
+    group.position.copy(ctx.camera.position); // always at the far edge of the view, round the height of the eye
   }
   return { update, get amount() { return amt; } };
 }

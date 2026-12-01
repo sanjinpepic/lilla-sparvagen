@@ -56,6 +56,17 @@ try {
       return out;
     });
     for (const p of menuProblems) fail(p);
+    // the search box (/) and the right-click menu
+    await page.keyboard.press("/");
+    await page.keyboard.type("a");
+    await page.waitForTimeout(150);
+    if (!(await page.locator(".searchBox").count())) fail("search box didn't open");
+    else if (!(await page.locator(".searchList button").count())) fail("search found nothing for 'a'");
+    await page.keyboard.press("Escape");
+    await page.mouse.click(640, 420, { button: "right" });
+    await page.waitForTimeout(150);
+    if (!(await page.locator(".ctxMenu button").count())) fail("right-click menu didn't open");
+    await page.keyboard.press("Escape");
     // a little time passing, day and night
     await page.evaluate(() => { const { st, G } = window.__lilla; st.t += 14 * G.GAME_HOUR; });
     await page.waitForTimeout(1500);

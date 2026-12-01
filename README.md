@@ -37,6 +37,7 @@ Press **P** (or the ⚠ button, which shows how many serious problems there are)
 - **Missing links:** glowing arcs show busy trips between districts that no line connects.
 - **Vehicles:** red markers float over full ones, and smoke rises from broken-down ones.
 - **To-do list:** a short list ranks the worst problems. Click one to fly there.
+- **By line:** the *By line* button sorts every problem under the line it's about (and the rest under *Elsewhere*), each with its own fix.
 - **One-click fixes:** a packed line or an overflowing station says how many vehicles it needs ("Add 2 to line 3"), and a **Buy** button beside it buys them, the same kind the line already runs. When the line is already full up (see below), the button is **Swap** (bigger vehicles) or **Upgrade** (the crowded stop) instead, and roadworks on one of your lines get a **Hurry** button.
 
 ## Weeks and the council (Grow Stockholm)
@@ -279,12 +280,13 @@ Each step lights up the button to use and moves on by itself once you've done it
 - **Share as a link** (menu, Esc): the whole city goes into the link itself (nothing is uploaded), and the link is copied for you. Whoever opens it gets a copy to look around or keep playing. A small city makes a link of about 20 KB and a big one about 40 KB; waiting crowds and riders on board are left out to keep it short.
 - **Save size:** a save keeps every waiting passenger and rider on board, packed as short lists of numbers, so even a big city (thousands of passengers) stays under half a megabyte. Saves from before still load.
 - **Save to a file** (menu, Esc) and **Load a city from a file** (main menu): back up a city or send it to a friend. A city from a file or a link goes into an empty slot, or asks before replacing one of yours.
-- **Photo mode** (`K`, or the menu): the interface steps aside. Frame your shot, set the light to any hour, blur the edges for a miniature tilt-shift look (*Miniature* and *Focus*), freeze the moment, and **Save picture**. `Esc` or *Done* to go back.
+- **Photo mode** (`K`, or the menu): the interface steps aside. Frame your shot, set the light to any hour, blur the edges for a miniature tilt-shift look (*Miniature* and *Focus*), freeze the moment, and **Save picture**. **Postcard** flies to the city's sights one after another, from a low angle; **Golden hour** sets the warm light just before sunset. `Esc` or *Done* to go back.
 - **Achievements** (menu, or the main menu): 45 to unlock across all your games, in six sections: getting going (Första linjen, Lagom perfect, Kept the trams, Cykelstaden…), building (an underground station, a viaduct station, one station on all three levels, a Hub, 10 tiles over water, 10 lines, ferries and buses), riders and the council (100 000 and a million riders, 95% happy, three A's running, 10 promises kept, trust 90), through the years (1950, 1968, 2026, a pre-1930 tram still running in 2002, careers in Göteborg and Malmö), the fleet (50 vehicles, a coupled set, 12 models, 8 countries, a Tatra, a Shinkansen) and flying (a route, a 747, long-haul, 8 routes). The ones you count towards show a progress bar for the city you're playing.
-- **Settings** (menu, Esc): shadows, picture quality, station signs on or off, interface size, **street life** (full, light or off: cars, wagons, cyclists and strollers), **traffic sound** (normal, quiet or off), **station announcements** (on or off), **line colours** (classic, or colour-blind safe: a palette after Okabe and Ito that keeps lines apart for everyone, and recolours the city's lines) and **language**.
+- **Settings** (menu, Esc): shadows, picture quality, station signs on or off, interface size, **street life** (full, light or off: cars, wagons, cyclists and strollers), **traffic sound** (normal, quiet or off), **station announcements** (on or off), **line colours** (classic, or colour-blind safe: a palette after Okabe and Ito that keeps lines apart for everyone, and recolours the city's lines), **language**, **hint text** size, **calmer motion** (fewer bounces; also on when your system asks for reduced motion) and **Keys**: click an action's key and press a new one (a key already taken swaps over; *Reset keys* puts them back).
 - **What's new:** after an update, a short card lists what's changed the first time you open a city (and the main menu has a *What's new* button).
 - **Svenska:** switch the language to Swedish in Settings. Menus, panels, tool hints and the tutorial switch over as you play.
-- **Renaming:** click a line's or a station's name in the panel to rename it.
+- **Renaming:** click a line's or a station's name in the panel to rename it. Click a line's number chip to pick its colour.
+- **Save formats:** every save carries its format number; an older one is brought up to date step by step as it loads, and one from a newer version of the game is refused rather than garbled.
 - **Saves:** careers have three save slots. Other modes keep one save each. When all three are full, **Replace slot N** starts a new career over an old one (it asks first).
 - **Extra slots:** add `?slot=name` to the address for a separate set of saves, for trying things out.
 
@@ -321,6 +323,10 @@ Each line can run "a vehicle every N minutes" (20 to 120 game minutes; a game da
 - **Districts:** Gamla stan in tall narrow merchant houses with the odd gränd and Stortorget's well; Haga (and much of Majorna and Linné) in landshövdingehus; Möllevången in red brick around a market square. The old towns have wall lanterns.
 - **The water:** sailboats on fine days (many in summer, none in winter), little archipelago ferries shuttling between town quays (fewer as you run your own), quays with bollards and moored boats. In January and February the water freezes: ferries go at half speed.
 - **Weather:** snow settles white on the land and grey as slush on the ploughed streets; after rain the streets shine and puddles dry off slowly.
+- **People about town:** buskers on the shopping streets on fine afternoons, dog walkers mornings and evenings, school children in little groups at 8 and 15 on weekdays, joggers along the quays. People on foot and on bikes wait at level-crossing booms while a train goes by.
+- **Era looks:** as the decades pass, districts change: modernist blocks and tower slabs downtown in the 1960s, the Million Programme's long slabs in the suburbs, eco quarters with green roofs by 2002. Plain stops change with them: a timber shelter with a green gabled roof in 1904, a concrete slab on stout posts in the fifties and sixties, steel and glass today.
+- **Roadworks:** rebuilding a street as another road type puts up barriers and a digger along it for three hours; traffic crawls past.
+- **Landmarks** are floodlit at night, and the Ferris wheel's bulbs turn with it.
 - **The year:** påskris in April, maypoles with dancers in June, paper lanterns and marschaller in October and November, and in December Advent stars in the windows, lights across the shopping streets, Christmas trees on the squares and Lucia walking the squares in the morning and evening. The news says when they go up.
 
 ## Seasons
@@ -330,9 +336,9 @@ Each game week is a month. Grow Stockholm starts in May 1904; City of the day an
 | Season | Look | Effect |
 |---|---|---|
 | Spring | Blossom in the parks, fresh green grass with flowers, petals drifting by | |
-| Summer | Long light evenings, deep green grass, golden dust in the sun, fireflies over the parks at night | A few fewer commuters |
+| Summer | White nights (in June the sky never gets darker than a deep blue, with a pink glow where the sun hides), long light evenings, deep green grass, golden dust in the sun, fireflies over the parks at night | A few fewer commuters |
 | Autumn | Orange trees, yellowing grass, falling leaves | |
-| Winter | Snow on the ground and roofs (the grass under it), short days | A few more riders (nobody cycles in the snow), more wear on vehicles, snowstorms |
+| Winter | Snow on the ground and roofs (the grass under it), short days, northern lights low in the north on some clear nights | A few more riders (nobody cycles in the snow), more wear on vehicles, snowstorms |
 
 **Grass and air:** low-poly grass grows in every park, courtyard and lawn and sways in the wind, and the trees sway too, each on its own beat (a little windier in autumn, blustery in a snowstorm), shadows and all. Overhead is a sky dome, deeper blue above and paler at the horizon, with a glow round the sun: pink and orange at sunrise and sunset, deep blue at night. You see it when you tilt the camera, from the cab, and in photo mode. The distance fades into the horizon's colour, mist lies on the water around sunrise, and the **Nature** setting (full, light or off) turns it down on slower computers.
 
@@ -487,7 +493,7 @@ You can see it all on the map:
 
 Click any tram or train to follow it. The bar at the top shows the line, the vehicle and its speed, how full it is (a small meter), its next stop, and a **Map / Cab / Seat** switch. Press **C** (or *Cab*) to sit in the driver's seat: a first-person view down the track with a dashboard. Drag to look around. The view follows the track's own heading a little way ahead, so it turns smoothly through bends and tilts gently on ramps.
 
-**Inside the tunnels:** arched concrete tunnels with rails, lamps every half tile and pools of light on the walls. Underground stations have white tiled walls, a band in the line's colour and platforms with yellow edges. Where a tunnel splits there's a hall with an opening into each branch, and a dead end finishes at a wall with red buffer lamps.
+**Inside the tunnels:** arched concrete tunnels with rails, lamps every half tile and pools of light on the walls. Underground stations have white tiled walls, a band in the line's colour, platforms with yellow edges, the station's name on blue boards, benches, a clock, splashes of cave art, and as many people waiting as wait up top. Where a tunnel splits there's a hall with an opening into each branch, and a dead end finishes at a wall with red buffer lamps.
 
 **A window seat:** press **V** (or *Seat*) to ride as a passenger instead. The carriage you're in swaps its shell for its inside: a floor, seats facing forward at every window, pillars, a ceiling with a strip of lights, yellow poles by the doors, and as many fellow riders as are aboard. You sit by a window, looking out and a little ahead; drag to look around.
 
@@ -529,7 +535,7 @@ Press `?` in the game for the full sheet.
 | Camera | Drag or middle-drag to move, right-drag to turn and tilt, scroll to zoom toward the cursor. Also `WASD`/arrows, `Q`/`E` to turn, `Z`/`X` to zoom, `Home` to reset, double-click to fly there, click the minimap to jump. |
 | Building | Keys `1`–`9` and `0` pick tools (`8` again switches bus stop and ferry pier, `0` again cycles street types). `Shift`+drag draws straight track. Right-click cancels. `Ctrl+Z`/`Ctrl+Y` undo and redo. `Enter` (or *Finish line*) finishes a line. |
 | Touch screens | One finger moves the map (or draws, with a building tool), two fingers pinch to zoom and turn the map (or pan, while building). Buttons grow bigger for fingers, and *Finish line* and *Done* buttons replace the keyboard. |
-| Game | `Space` pauses, `,`/`.` change speed, `Tab` switches panels, `F` flies to the selected station, `P` shows problems, `T` the traffic view, `K` photo mode, `M` mutes (the speaker button has a volume slider), `Esc` opens the menu (with the way back to the start screen). |
+| Game | `Space` pauses, `,`/`.` change speed, `Tab` switches panels, `F` flies to the selected station, `P` shows problems, `T` the traffic view, `K` photo mode, `M` mutes (the speaker button has a volume slider), `/` finds a station, line, district or sight, right-click (in Look) opens a menu of what you can do there, `Esc` opens the menu (with the way back to the start screen). |
 | Riding along | Click a vehicle to follow it, `C` for the cab view, drag to look around, `Esc` to stop. |
 
 ## Vehicles
@@ -564,19 +570,21 @@ Open `http://localhost:3458/?sandbox` to play in a separate save slot without to
 ## Code
 
 - `public/js/map.js`: the toy Stockholm map: districts, street grid, courtyards, station names
-- `public/js/world.js`: all the rules: track, tunnels, stations, lines, vehicles and queueing, passengers, money, the growing city, events, problems, weeks and the council, requests, eras, upkeep and saving. It has no graphics, so it can be tested.
+- `public/js/world.js`: all the rules: track, tunnels, stations, lines, vehicles and queueing, passengers, money, the growing city, events, weeks, upkeep and saving. It has no graphics, so it can be tested. Some parts live in their own files and world.js re-exports them, so everything still imports from `world.js`: `council.js` (requests and eras), `problems.js`, `townhall.js` (loans, elections, the rival, megaprojects), `intercity.js` (Centralen, the airport, intercity trains, freight, airlines), `carflow.js` (private traffic), `disruptions.js` (roadworks, strikes, ploughs), `people.js` (history and the city's people) and `junctions.js` (traffic control). They import from `world.js` in turn, so none of them may use a world.js value at load time (only inside functions).
 - `public/js/modes.js`: the ways to play: challenges and their stars, the city of the day, free build
 - `public/js/tutorial.js`: the tutorial steps
 - `test/playtest.ts`: a bot that plays the career for a few weeks and reports on pacing (`bun test/playtest.ts 5`)
+- `test/regression.ts`: the bot plays four weeks in every city and checks riders and vehicles against `test/regression-baseline.json` (`bun test/regression.ts`; add `update` to store a new baseline after a deliberate balance change)
+- `.github/workflows/ci.yml`: on every push, the unit tests, a build check, the browser smoke test and the regression run
 - `test/smoke.mjs`: a browser smoke test (`npm run smoke`, needs Playwright with Chromium): loads all three cities on its own save slot and port, picks every build tile, opens every tab and the network map, and fails on any page error, console error or failed request
 - `public/vendor/three/`: three.js 0.160.1 and the add-ons the game uses, served with the game (no CDN needed)
 - `public/js/render.js`: the three.js diorama's core: scene, camera, lights, water, day and night, and the update loop. Each part of the city is its own module, built once by the renderer with a small `ctx` object that reads the renderer's live state:
   - `ground.js` (street surfaces, land, lamps), `cityscape.js` (buildings, seasons, grass, sky and air), `landmarks.js`, `tracks.js`, `tunnels.js` (road bridges and tunnel insides), `stations.js` (stations, bus stops, piers, the airport)
   - `traffic.js` (cars, bikes, people, vehicles, city sound), `streetControl.js` (signals, roundabouts, signs, zebra crossings), `follow.js` (following and the cab view), `passengers.js`, `events.js` (city events, snow, rain, ice), `growth.js`, `overlays.js` (junction boxes, tutorial glow, smoke, the problems view), `ambient.js` (gulls)
-  - `furniture.js` (street furniture, lit signs, the squares), `waterlife.js` (sailboats, quay ferries, bollards), `seasonal.js` (the year's lights and customs)
+  - `furniture.js` (street furniture, lit signs, the squares), `waterlife.js` (sailboats, quay ferries, bollards), `seasonal.js` (the year's lights and customs), `townlife.js` (buskers, dog walkers, school children, joggers), `aurora.js` (northern lights)
 - `public/js/netmap.js`: the network map (SVG), and `airlines.js` (the aircraft and train cards)
   - `vehicleGeo.js` (tram, bus, train and boat bodies) and `geo.js` (shared constants and geometry helpers)
-- `public/js/main.js`: tools, pointer and keyboard input, the HUD and the game loop. Its interface pieces live beside it: `panels.js`, `cards.js`, `buildMenus.js`, `shop.js`, `minimap.js`, `finale.js`, `achievements.js`, `cityFiles.js` (files and share links) and `extras.js` (photo mode, what's new, the unit card). The boot lines sit at the very end of `main.js`, once every piece above exists.
+- `public/js/main.js`: tools, pointer and keyboard input, the HUD and the game loop. Its interface pieces live beside it: `panels.js`, `cards.js`, `buildMenus.js`, `shop.js`, `minimap.js`, `finale.js`, `achievements.js`, `cityFiles.js` (files and share links) and `extras.js` (photo mode, what's new, the unit card) and `interface.js` (the right-click menu, the search box, key rebinding). The boot lines sit at the very end of `main.js`, once every piece above exists.
 - `test/lint.test.ts`: catches the mistakes that have broken the game before: a function declared twice in one scope, a local name hiding an import, a name that refers to nothing, and startup code that reaches a `let`/`const` before its line has run. It uses `test/scope.ts`, a small scope resolver over the [acorn](https://github.com/acornjs/acorn) parser (`bun install` once).
 - `public/js/audio.js`: synthesized bells and coin sounds, and the music player
 - `public/js/icons.js`: the interface's icon set (inline SVG)
