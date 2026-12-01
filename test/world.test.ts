@@ -3231,6 +3231,20 @@ describe("the depot rule (new games)", () => {
     expect(r.vehicle.trips ?? 0).toBeGreaterThanOrEqual(0);
     expect(G.vehiclePosition(st, r.vehicle).x).toBeGreaterThanOrEqual(39.5);
   });
+  test("from a depot at the far end, a vehicle joins the line at that end's stop", () => {
+    const st: any = newGame();
+    st.depotRule = true; st.money = 1e6;
+    const [a, b] = starter(st, 40, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    expect(buildTrack(st, lPath(46, STREET_Y, 49, STREET_Y)).ok).toBe(true);
+    expect(placeDepot(st, 49, STREET_Y).ok).toBe(true);
+    const r = buyVehicle(st, line.id);
+    expect(r.ok).toBe(true);
+    expect(r.vehicle.pos).toBe(line.stops[line.stops.length - 1]); // the east stop, on the line's route
+    run(st, 60);
+    expect(Number.isFinite(r.vehicle.pos)).toBe(true);
+    expect(G.vehiclePosition(st, r.vehicle)).not.toBe(null);
+  });
   test("a depot on other track doesn't count; bus lines need a bus garage by a street", () => {
     const st: any = newGame();
     st.depotRule = true; st.money = 1e6;

@@ -204,7 +204,7 @@ function depotRailRoute(st, d, line) {
       while (nodes[nodes.length - 1] !== start) nodes.push(prev[nodes[nodes.length - 1]]);
       nodes.reverse();
       const path = nodes.map((n) => { const t = n % WH, hh = HEIGHT[Math.floor(n / WH)]; return hh ? [t % W, (t / W) | 0, hh] : [t % W, (t / W) | 0]; });
-      return { path, join: line.stops[stopNodes.get(c)] };
+      return { path, join: stopNodes.get(c) }; // where on the line's route it comes in
     }
     for (const n of nextNodes(st, c)) if (prev[n] === -1) { prev[n] = c; q.push(n); }
   }
@@ -223,7 +223,7 @@ function garageRoute(st, d, line) {
       const tiles = [c];
       while (tiles[tiles.length - 1] !== start) tiles.push(prev[tiles[tiles.length - 1]]);
       tiles.reverse();
-      return { path: tiles.map((t) => [t % W, (t / W) | 0]), join: line.stops[stopTiles.get(c)] };
+      return { path: tiles.map((t) => [t % W, (t / W) | 0]), join: stopTiles.get(c) };
     }
     const cx = c % W, cy = (c / W) | 0;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
