@@ -1626,6 +1626,17 @@ export function closeWeek(st) {
 // ---------------------------------------------------------------- junctions: the yellow box, priority, signals
 const connCount = (m) => (m & N ? 1 : 0) + (m & E ? 1 : 0) + (m & S ? 1 : 0) + (m & WEST ? 1 : 0);
 export const isJunction = (st, i) => (st.track[i] & HAS) !== 0 && connCount(st.track[i] & 15) >= 3;
+/** Would a stop at (x, y) stand on a street-level track junction, or right beside one? Then a tram
+ * standing at it blocks the junction for everyone else. Returns the junction's tile, or null. */
+export function junctionBeside(st, x, y) {
+  for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const nx = x + dx, ny = y + dy;
+    if (!inBounds(nx, ny)) continue;
+    const i = idx(nx, ny);
+    if (isJunction(st, i) && !(st.track[i] & TUNNEL)) return i;
+  }
+  return null;
+}
 export function junctionTiles(st) {
   const out = [];
   for (let i = 0; i < W * H; i++) if (isJunction(st, i) && !(st.track[i] & TUNNEL)) out.push(i);

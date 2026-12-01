@@ -8,6 +8,7 @@ export const getLang = () => lang;
 export function setLang(l) { lang = l === "sv" ? "sv" : "en"; if (typeof document !== "undefined") { document.documentElement.lang = lang; if (lang === "sv") startDom(); } }
 
 const SV = {
+  "⚠ trams standing here block the junction: a tile or two away is better": "⚠ spårvagnar som står här blockerar korsningen: en ruta eller två bort är bättre",
   "What your network grew": "Det ditt nät fått att växa",
   "Grew": "Växte",
   "Lost when service went": "Förlorat när trafiken försvann",
@@ -537,6 +538,7 @@ const MEGA_SV = {
   "fewer people keep a car, all over town": "har färre folk bil, i hela staden",
 };
 const SV_PATTERNS = [
+  [/^(.+) stands at a junction: a tram standing there blocks it for every line through it\. A tile or two away keeps the junction clear \(drag the stop to move it\)\.$/, "$1 står vid en korsning: en spårvagn som står där blockerar den för alla linjer genom den. En ruta eller två bort håller korsningen fri (dra hållplatsen för att flytta den)."],
   [/^Move (.+) a tile or two away from the junction: a tram standing at it blocks the way through$/, "Flytta $1 en ruta eller två från korsningen: en spårvagn som står där blockerar vägen igenom"],
   [/^(.+) has lost its trams: shops shut, and the people who came with the line are leaving\.$/, "$1 har förlorat sina spårvagnar: affärerna stänger, och de som kom med linjen flyttar därifrån."],
   [/^([\d\s\u00a0\u202f]+) \/ ([\d\s\u00a0\u202f]+) riders$/, "$1 / $2 resenärer"],

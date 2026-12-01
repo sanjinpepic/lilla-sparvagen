@@ -599,7 +599,9 @@ function previewFor(e, tile) {
     const d = DISTRICTS[st.grid[G.idx(x, y)]];
     const next = c.ok ? c.other ?? G.stationNextTo(st, px, py) : null;
     const kind = c.ok && c.other ? `${c.under ? "Underground" : c.high ? "Viaduct" : "Street-level"} platform of ${G.headOf(st, c.other.id)?.name ?? c.other.name} · change between levels` : next ? `Platform ${G.platformsOf(st, G.groupOf(st, next.id)).length + 1} of ${next.name}` : c.under ? "Underground station" : c.bridge ? "Bridge station" : c.dir === "c" ? "Station on the bend" : "Station";
-    tipAt(e, c.ok ? `${kind}${d && !next ? ` in ${d.name}` : ""} · ${kr(c.cost)}${c.demolish ? " (buys out a house)" : ""}${c.moved ? " · goes beside the junction" : c.dir === "x" ? " · in the junction hall: every branch stops" : ""}` : c.reason, !c.ok);
+    // a stop on a track junction or right beside it: a tram standing there blocks the junction
+    const blocks = c.ok && stationPref() === G.SURFACE && !c.under && !c.high && G.junctionBeside(st, px, py) != null;
+    tipAt(e, c.ok ? `${kind}${d && !next ? ` in ${d.name}` : ""} · ${kr(c.cost)}${c.demolish ? " (buys out a house)" : ""}${c.moved ? " · goes beside the junction" : c.dir === "x" ? " · in the junction hall: every branch stops" : ""}${blocks ? ` · ${tr("⚠ trams standing here block the junction: a tile or two away is better")}` : ""}` : c.reason, !c.ok);
   } else if (tool === "line" || tool === "edit") {
     const s = G.stationAt(st, x, y);
     R.setPreview([[x, y]], !!s);
@@ -838,7 +840,9 @@ function buildStation(tile) {
     R.rebuildStations();
     markBuildings(true);
     syncLabels(true);
-    if (res.stacked) flashHint(`${res.station.name} now has a platform on each level. Passengers change between the street and the tunnel here.`);
+    const blocks = !res.station.under && !res.station.high && G.junctionBeside(st, res.station.x, res.station.y) != null;
+    if (blocks) flashHint(`${res.station.name} stands at a junction: a tram standing there blocks it for every line through it. A tile or two away keeps the junction clear (drag the stop to move it).`);
+    else if (res.stacked) flashHint(`${res.station.name} now has a platform on each level. Passengers change between the street and the tunnel here.`);
     else if (res.joined) flashHint(`Platform ${res.station.platform} added to ${res.station.name}. Route lines through it with Edit in the Lines panel.`);
     renderPanel();
   } else { play("error"); flashHint(res.reason); }

@@ -3119,3 +3119,15 @@ describe("jammed junctions", () => {
     expect(q.beside).toBe(near.id);
   });
 });
+
+describe("stops at junctions", () => {
+  test("a stop on a junction or right beside it is spotted before you build it", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    buildTrack(st, lPath(24, STREET_Y, 48, STREET_Y));
+    buildTrack(st, lPath(36, STREET_Y, 36, 48));
+    expect(G.junctionBeside(st, 36, STREET_Y)).toBe(idx(36, STREET_Y));
+    expect(G.junctionBeside(st, 37, STREET_Y)).toBe(idx(36, STREET_Y));
+    expect(G.junctionBeside(st, 39, STREET_Y)).toBeNull();
+  });
+});
