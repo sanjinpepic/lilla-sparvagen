@@ -3120,6 +3120,24 @@ describe("jammed junctions", () => {
   });
 });
 
+describe("tips for growth and decline", () => {
+  test("the first storey lost brings the decline tip; enough growth points at the growth view", async () => {
+    const { createTips } = await import("../public/js/tips.js");
+    const st: any = newGame();
+    const shown: string[] = [];
+    const kit = createTips({ get st() { return st; }, toast: (_i: string, title: string) => shown.push(title), news: () => {} });
+    const decline = kit.TIPS.find((t: any) => t.id === "decline"), view = kit.TIPS.find((t: any) => t.id === "growthview");
+    expect(decline.when(st, { list: [] })).toBe(false);
+    G.logGrowth(st, 100, -1);
+    expect(decline.when(st, { list: [] })).toBe(true);
+    expect(view.when(st, { list: [] })).toBe(false);
+    st.grownLv = new Uint8Array(W * H); for (let k = 0; k < 40; k++) st.grownLv[200 + k] = 1;
+    expect(view.when(st, { list: [] })).toBe(true);
+    kit.check({ list: [] });
+    expect(shown[0]).toBe("The people who came with the line");
+  });
+});
+
 describe("stops at junctions", () => {
   test("a stop on a junction or right beside it is spotted before you build it", () => {
     const st: any = newGame();

@@ -8,6 +8,12 @@ export const getLang = () => lang;
 export function setLang(l) { lang = l === "sv" ? "sv" : "en"; if (typeof document !== "undefined") { document.documentElement.lang = lang; if (lang === "sv") startDom(); } }
 
 const SV = {
+  "Four views of the city": "Fyra vyer av staden",
+  "Press U: homes and shops, then what land is worth, then noise and air, then what your network grew. Good lines lift land values; highways drag them down.": "Tryck U: bostäder och affärer, sedan vad marken är värd, sedan buller och luft, sedan det ditt nät fått att växa. Bra linjer höjer markvärdet; motorleder drar ner det.",
+  "The people who came with the line": "De som kom med linjen",
+  "Where a line stops running, the shops shut first, then the storeys it brought come down and their people leave. Keep a line running where the town grew round it.": "Där en linje slutar gå stänger affärerna först, sedan rivs våningarna den förde med sig och deras folk flyttar. Håll en linje igång där staden har vuxit runt den.",
+  "Watch your city grow": "Se din stad växa",
+  "Press U until the growth view: green where your network built, red where it was lost again. Replay plays it back from the first storey.": "Tryck U tills tillväxtvyn: grönt där ditt nät har byggt, rött där det förlorades igen. Spela upp visar det från första våningen.",
   "⚠ trams standing here block the junction: a tile or two away is better": "⚠ spårvagnar som står här blockerar korsningen: en ruta eller två bort är bättre",
   "What your network grew": "Det ditt nät fått att växa",
   "Grew": "Växte",

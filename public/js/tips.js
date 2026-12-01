@@ -6,11 +6,17 @@ import { tr } from "./i18n.js";
 
 const GAP = 30000; // ms between two tips
 const TIPS = [
+  { id: "decline", icon: "alert", title: "The people who came with the line",
+    text: "Where a line stops running, the shops shut first, then the storeys it brought come down and their people leave. Keep a line running where the town grew round it.",
+    when: (st) => (st.growLog ?? []).some((v) => v < 0) },
+  { id: "growthview", icon: "city", title: "Watch your city grow",
+    text: "Press U until the growth view: green where your network built, red where it was lost again. Replay plays it back from the first storey.",
+    when: (st) => G.growthTotals(st).built >= 40 },
   { id: "rush", icon: "clock", title: "Packed in the rush hour?",
     text: "On a line's page, give it a timetable, then pick a Rush hour interval: it runs more often 7–9 and 16–18:30, and spares its vehicles the rest of the day.",
     when: (st, pr) => G.inRush(st) && pr.list.some((q) => (q.kind === "line" && /packed/.test(q.text)) || (q.kind === "station" && q.sev >= 1.6)) },
-  { id: "views", icon: "map", title: "Three views of the city",
-    text: "Press U: homes and shops, then what land is worth, then noise and air. Good lines lift land values; highways drag them down.",
+  { id: "views", icon: "map", title: "Four views of the city",
+    text: "Press U: homes and shops, then what land is worth, then noise and air, then what your network grew. Good lines lift land values; highways drag them down.",
     when: (st) => (st.open?.length ?? 0) >= 8 || st.roadType?.some((t) => t === 3) },
   { id: "netmap", icon: "map", title: "Your network as a map",
     text: "Lines tab ▸ Map draws your lines as a transit diagram, day or night service, ready to download.",
