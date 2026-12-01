@@ -1336,3 +1336,8 @@ button:focus-visible, [role="button"]:focus-visible, .tool:focus-visible, .tab:f
 .pbHead .pbLegend { order: 3; flex: 1 0 100%; white-space: nowrap; }
 .pbMode { flex: none; white-space: nowrap; margin-left: 0; border-color: rgba(29, 42, 58, 0.25); }
 #problemClose { flex: none; }
+/* phones: the problems box stays clear of the two bars at the top */
+@media (max-width: 700px) { .problemBox { left: 8px; right: 8px; width: auto; } #problemList { max-height: calc(100vh - 330px); } }
+/* underground, the Traffic tiles are for the streets: the tool sets signals in the tunnels instead */
+body.underground .catTiles[data-sub="traffic"] .tool .price { visibility: hidden; }
+body.underground .catTiles[data-sub="traffic"] .tool:not(.active) { opacity: 0.45; }

@@ -1271,7 +1271,8 @@ $("problemList").addEventListener("click", (e) => {
   if (jq?.kind === "junction") {
     R.flyTo(jq.x, jq.y, 12);
     if (fix.dataset.movestop != null && G.stationById(st, jq.beside)) { if (underground) setUnderground(false); startMove(jq.beside); }
-    else { if (!underground) setUnderground(true); setTool("traffic"); }
+    else { if (!underground) setUnderground(true); menuLock = true; setTool("traffic"); closeCat(); menuLock = false; } // the street tiles mean nothing down there
+    if (innerWidth <= 700) toggleProblems(false); // on a phone the box would cover the place
     return;
   }
   const hq = fix?.dataset.hurry != null ? problems?.list[Number(fix.dataset.hurry)] : null;
@@ -1315,7 +1316,7 @@ $("problemList").addEventListener("click", (e) => {
   const b = e.target.closest(".probRow");
   const q = b && problems?.list[Number(b.dataset.k)];
   if (!q) return;
-  if (q.x != null) R.flyTo(q.x, q.y, q.kind === "desire" ? 34 : 12); // a strike or a storm is everywhere
+  if (q.x != null) { R.flyTo(q.x, q.y, q.kind === "desire" ? 34 : 12); if (innerWidth <= 700) toggleProblems(false); } // a strike or a storm is everywhere
   if (q.kind === "station") { selected = q.id; setTab("info"); }
   if (q.kind === "line") setTab("lines");
 });
