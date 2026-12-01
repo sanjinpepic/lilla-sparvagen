@@ -50,13 +50,13 @@ export function createStreetControl(ctx) {
       if (kind === "roundabout" && ctx.st.track[i] & HAS) {
         // a tram roundabout: the tracks cross straight through the middle, so the island is four
         // grassy quarters between them; a dashed give-way ring, and a red light at each entry
-        // that holds the cars while a tram crosses
+        // on each corner of the pavement that holds the cars while a tram crosses
         for (const [qx, qz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
           p.add(new THREE.CylinderGeometry(0.085, 0.09, 0.035, 12), "#8fc977", { x: wx + qx * 0.16, y: LAND_TOP + 0.017, z: wz + qz * 0.16 });
           p.add(new THREE.TorusGeometry(0.087, 0.008, 4, 14).rotateX(Math.PI / 2), "#f4f4f0", { x: wx + qx * 0.16, y: LAND_TOP + 0.03, z: wz + qz * 0.16 });
         }
         for (let k = 0; k < 16; k += 2) { const a = (k / 16) * Math.PI * 2; p.add(new THREE.BoxGeometry(0.06, 0.004, 0.015), "#f4f4f0", { x: wx + Math.cos(a) * 0.43, y: LAND_TOP + 0.003, z: wz + Math.sin(a) * 0.43, ry: -a + Math.PI / 2 }); }
-        for (const [cx, cz] of [[-0.46, 0.3], [0.46, -0.3], [0.3, 0.46], [-0.3, -0.46]]) {
+        for (const [cx, cz] of [[-0.44, -0.44], [0.44, 0.44], [0.44, -0.44], [-0.44, 0.44]]) {
           p.add(new THREE.CylinderGeometry(0.01, 0.012, 0.3, 6), "#2b3035", { x: wx + cx, y: LAND_TOP + 0.15, z: wz + cz });
           p.add(new THREE.BoxGeometry(0.04, 0.07, 0.04), "#15191c", { x: wx + cx, y: LAND_TOP + 0.3, z: wz + cz });
           signalList.push({ i, axis: null, x: wx + cx, z: wz + cz, tram: true });

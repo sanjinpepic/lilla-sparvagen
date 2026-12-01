@@ -199,6 +199,22 @@ export function createTracks(ctx) {
   };
   GEO.spanPole = spanHalf(false);
   GEO.spanWall = spanHalf(true);
+  // where the street crosses another, the poles stand back on the corners of the pavement (or the
+  // wire runs to the corner of a house), and the span comes in on the diagonal: local corner (+X, +Z)
+  const DIAG = 0.472;
+  const diagHalf = (wall) => {
+    const p = parts(), top = WIRE_Y + 0.13, end = wall ? 0.5 : DIAG, wy = WIRE_Y + 0.05;
+    if (wall) p.add(new THREE.BoxGeometry(0.04, 0.05, 0.04), "#3a3f44", { x: 0.49, y: wy, z: 0.49, ry: Math.PI / 4 }); // the rosette on the corner
+    else {
+      p.add(new THREE.CylinderGeometry(0.014, 0.02, top, 6), POLE, { x: end, y: top / 2, z: end });
+      p.add(new THREE.CylinderGeometry(0.02, 0.02, 0.02, 6), POLE, { x: end, y: top + 0.01, z: end });
+    }
+    p.add(new THREE.BoxGeometry(end * Math.SQRT2, 0.005, 0.005), WIRE, { x: end / 2, y: wy, z: end / 2, ry: -Math.PI / 4 });
+    p.add(new THREE.BoxGeometry(0.018, 0.05, 0.018), "#3a3f44", { x: LANE, y: WIRE_Y + 0.025, z: LANE, ry: Math.PI / 4 });
+    return p.merge();
+  };
+  GEO.diagPole = diagHalf(false);
+  GEO.diagWall = diagHalf(true);
   // railway: two lattice-ish masts and a beam across, droppers to the messenger wires
   const portal = (half) => {
     const p = parts(), top = CAT_Y + MSG + 0.06;
@@ -351,13 +367,28 @@ export function createTracks(ctx) {
       return !!(t & HAS) && !(t & TUNNEL) && !isWater(ctx.st, j) && ctx.st.zone[j] === ZONE.STREET && !ctx.ramps.has(j) && !ctx.rampsUp.has(j);
     };
     // overhead wires over one tile, following the rails; poles on every other straight tile and on bends
-    const POLE_KEYS = new Set(["spanPole", "spanWall", "portalLow", "portalHigh", "cornerPole", "cornerMast", "cornerWall"]);
+    const POLE_KEYS = new Set(["spanPole", "spanWall", "diagPole", "diagWall", "portalLow", "portalHigh", "cornerPole", "cornerMast", "cornerWall"]);
     /** Which ends of a bend (pair[0] = "A", pair[1] = "B") run into street track. */
     const edgeOf = (tx, ty, pair) => (streetTrackNext(tx, ty, pair[0]) ? "A" : "") + (streetTrackNext(tx, ty, pair[1]) ? "B" : "");
     const facadeNext = (tx, ty, d) => {
       const nx = tx + STEP[d][0], ny = ty + STEP[d][1];
       const f = nx >= 0 && ny >= 0 && nx < W && ny < H ? ctx.facadeAt?.(ny * W + nx, OPP[d]) : null;
       return f && f.top > WIRE_Y + 0.1 ? f : null;
+    };
+    // the street's corners: is the tile at (tx+dx, ty+dy) street, so there's no pavement corner to stand on?
+    const streetAt = (x, y) => x < 0 || y < 0 || x >= W || y >= H || ctx.st.zone[y * W + x] === ZONE.STREET;
+    const DIAG_RY = (dx, dy) => (dx > 0 ? (dy > 0 ? 0 : Math.PI / 2) : dy > 0 ? -Math.PI / 2 : Math.PI);
+    /** A house standing right at the pavement on the corner (dx, dy): the wire can go to its wall. */
+    const cornerHouse = (tx, ty, dx, dy) => {
+      const j = (ty + dy) * W + tx + dx;
+      const a = ctx.facadeAt?.(j, dx > 0 ? "W" : "E"), b = ctx.facadeAt?.(j, dy > 0 ? "N" : "S");
+      return a && b && a.reach > 0.44 && b.reach > 0.44 && a.top > WIRE_Y + 0.1 && b.top > WIRE_Y + 0.1;
+    };
+    /** A span from each of these corners to the middle, if every one has pavement to stand on. */
+    const diagonals = (tx, ty, wx, wz, y, corners) => {
+      if (corners.some(([dx, dy]) => streetAt(tx + dx, ty + dy))) return false;
+      for (const [dx, dy] of corners) add(cornerHouse(tx, ty, dx, dy) ? "diagWall" : "diagPole", wx, y, wz, DIAG_RY(dx, dy));
+      return true;
     };
     const hang = (tx, ty, wx, wz, y, dirs, cat, poleKey, quiet, ground = false) => {
       const has = (d) => dirs.includes(d), half = cat ? "catHalf" : "wireHalf", arc = cat ? "catArc" : "wireArc", wy = y + (cat ? CAT_Y : WIRE_Y);
@@ -367,7 +398,8 @@ export function createTracks(ctx) {
         // a bend running into street track carries only the contact wire, like the street
         add(cat && ground && c[0].some((d) => streetTrackNext(tx, ty, d)) ? "wireArc" : arc, wx, wy, wz, c[1]);
         const outside = ["N", "E", "S", "W"].filter((d) => !has(d));
-        if (!quiet) add(cat ? "cornerMast" : outside.some((d) => facadeNext(tx, ty, d)) ? "cornerWall" : "cornerPole", wx, y, wz, c[1]);
+        const odx = Math.sign(Math.round(Math.cos(c[1]) - Math.sin(c[1]))), ody = Math.sign(Math.round(-Math.sin(c[1]) - Math.cos(c[1])));
+        if (!quiet && !(poleKey === "span" && streetAt(tx + odx, ty + ody))) add(cat ? "cornerMast" : outside.some((d) => facadeNext(tx, ty, d)) ? "cornerWall" : "cornerPole", wx, y, wz, c[1]);
         return;
       }
       if (dirs.length === 3) {
@@ -378,20 +410,36 @@ export function createTracks(ctx) {
         if (!quiet) {
           const free = ["N", "E", "S", "W"].find((d) => !has(d));
           if (cat) add(poleKey, wx, y, wz, straightNS ? Math.PI / 2 : 0);
-          else { const f = facadeNext(tx, ty, free); if (f) add("spanWall", wx, y, wz, ROT[free], { sx: (1 - f.reach) / 0.5 }); else add("spanPole", wx, y, wz, ROT[free]); }
+          else if (poleKey === "span" && streetAt(tx + STEP[free][0], ty + STEP[free][1])) {
+            // the street carries on that way: from the two corners on that side instead, never out in the road
+            const [fx, fy] = STEP[free];
+            diagonals(tx, ty, wx, wz, y, fx ? [[fx, -1], [fx, 1]] : [[-1, fy], [1, fy]]);
+          } else { const f = facadeNext(tx, ty, free); if (f) add("spanWall", wx, y, wz, ROT[free], { sx: (1 - f.reach) / 0.5 }); else add("spanPole", wx, y, wz, ROT[free]); }
         }
         return;
       }
       if (dirs.length === 4) {
         for (const d of dirs) add(half, wx, wy, wz, ROT[d]);
-        if (!quiet) add(cat ? "cornerMast" : "cornerPole", wx, y, wz, CORNERS[0][1]); // a pull-off from one corner
+        if (quiet) return;
+        if (cat) { add("cornerMast", wx, y, wz, CORNERS[0][1]); return; }
+        // a pull-off from a corner that has pavement (or a house) on it
+        for (const [, ry] of CORNERS) {
+          const dx = Math.sign(Math.round(Math.cos(ry) - Math.sin(ry))), dy = Math.sign(Math.round(-Math.sin(ry) - Math.cos(ry)));
+          if (poleKey === "span" && streetAt(tx + dx, ty + dy)) continue;
+          add(poleKey === "span" && cornerHouse(tx, ty, dx, dy) ? "cornerWall" : "cornerPole", wx, y, wz, ry);
+          break;
+        }
         return;
       }
       // railway running into street track: the messenger wire ends at a mast here, and only the
       // contact wire carries on over the street
       const meets = cat && ground && dirs.some((d) => streetTrackNext(tx, ty, d));
       for (const d of dirs) add(meets && streetTrackNext(tx, ty, d) ? "catEnd" : half, wx, wy, wz, ROT[d]);
-      if (dirs.length !== 2 || quiet || ((tx + ty) % 2 && !meets)) return;
+      if (dirs.length !== 2 || quiet) return;
+      // a street crossing ours: poles on two opposite corners, the span on the diagonal, nothing in the road
+      const across = poleKey === "span" && (straightNS ? ["E", "W"] : ["N", "S"]).some((d) => streetAt(tx + STEP[d][0], ty + STEP[d][1]));
+      if (across) { diagonals(tx, ty, wx, wz, y, [[1, -1], [-1, 1]]) || diagonals(tx, ty, wx, wz, y, [[-1, -1], [1, 1]]); return; }
+      if ((tx + ty) % 2 && !meets) return;
       if (poleKey !== "span") { add(poleKey, wx, y, wz, straightNS ? Math.PI / 2 : 0); return; }
       // street: each side to a facade if a tall enough house stands at the pavement, else a pole
       for (const side of straightNS ? ["E", "W"] : ["N", "S"]) {
