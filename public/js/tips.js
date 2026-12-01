@@ -5,7 +5,23 @@ import * as G from "./world.js";
 import { tr } from "./i18n.js";
 
 const GAP = 30000; // ms between two tips
+const tunnelJunction = (st) => { for (let i = 0; i < st.track.length; i++) { const x = i % 96, y = (i / 96) | 0; if ((st.track[i] || st.deep?.[i]) && G.isTunnelJunction(st, x, y) && G.linesThroughJunction(st, x, y).length >= 2) return true; } return false; };
 const TIPS = [
+  { id: "relief", icon: "tram", title: "No room for more trams?",
+    text: "A line that queues nose to tail can get a metro underneath: its problem (P) has Metro under it. You see the tunnel on the map first, with its price; platforms go right under its stops, so people change on the spot.",
+    when: (st, pr) => pr.list.some((q) => q.relief) },
+  { id: "underground", icon: "tunnel", title: "Down in the tunnels",
+    text: "Press B (or the purple button) for the Underground view: the city above is put away, Track draws tunnel, stations go below the street, and depots can go on a tunnel siding.",
+    when: (st) => st.track.some((t) => t & G.TUNNEL) || st.deep?.some((t) => t) },
+  { id: "signals", icon: "light", title: "Signals where tunnels meet",
+    text: "Where metro lines share a junction, one can have right of way: in the Underground view (B), pick Roads ▸ Traffic and click the junction. Each click gives the next line through it priority.",
+    when: (st) => tunnelJunction(st) },
+  { id: "busdepot", icon: "bus", title: "Where buses start",
+    text: "A bus line needs a depot its buses can drive to: a bus garage on a lot by a street, or a tram depot on (or beside) a street they use.",
+    when: (st) => st.depotRule && st.lines.some((l) => l.bus) },
+  { id: "addend", icon: "line", title: "Lines that come round again",
+    text: "Editing a line, Add stops at the end (or Shift+click) adds stations in order, like drawing it: a line can call at a stop twice, A → B → C → B → A, and the numbers on the map show the order.",
+    when: (st) => st.lines.filter((l) => !l.freight).length >= 3 },
   { id: "decline", icon: "alert", title: "The people who came with the line",
     text: "Where a line stops running, the shops shut first, then the storeys it brought come down and their people leave. Keep a line running where the town grew round it.",
     when: (st) => (st.growLog ?? []).some((v) => v < 0) },
