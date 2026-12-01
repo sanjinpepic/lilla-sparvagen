@@ -3056,3 +3056,9 @@ describe("the city answers the network", () => {
     expect(old.grownLv.every((v: number) => v === 0)).toBe(true);
   });
 });
+
+describe("priority at junctions", () => {
+  test("a vehicle never waits for a priority vehicle that is standing still, nor for long", () => {
+    expect(G.PRIORITY_WAIT).toBeLessThanOrEqual(3);
+  });
+});

@@ -1660,6 +1660,7 @@ export function lostWhy(st, why, n = 1) { st.lostWhy ??= {}; st.lostWhy[why] = (
 function inside(st, v, x, y) {
   return bodyPoints(st, v).some((q) => Math.round(q.x) === x && Math.round(q.y) === y);
 }
+export const PRIORITY_WAIT = 2; // seconds (about twelve game minutes) a vehicle gives way to priority lines before it goes anyway
 export function junctionHold(st, v, line) {
   const ahead = junctionsAhead(st, v, line);
   if (!ahead.length) return null;
@@ -1698,12 +1699,15 @@ export function junctionHold(st, v, line) {
       if (o.waitSince < mine - 1e-9 || (Math.abs(o.waitSince - mine) < 1e-9 && o.id < v.id)) { blocked = o.id; break; }
     }
   }
-  // give way to a priority line about to use the same junction
-  if (!blocked && !line.priority) {
+  // give way to a priority line about to use the same junction: one that's on its way in, not
+  // one standing still (queued, held by its timetable, or waiting on us: that would lock both
+  // for good), and never for longer than PRIORITY_WAIT, so priority can't starve a line
+  const waited = v.waitJ === idx(jx, jy) && v.waitSince != null ? st.t - v.waitSince : 0;
+  if (!blocked && !line.priority && waited < PRIORITY_WAIT) {
     for (const o of st.vehicles) {
       if (o === v || o.depot || o.stalled || o.line === v.line) continue;
       const ol = lineById(st, o.line);
-      if (!ol?.priority || !ol.path || o.dwell > 0) continue;
+      if (!ol?.priority || !ol.path || o.dwell > 0 || o.resting || (o.speed ?? 0) < 0.15 || o.waitJ != null) continue;
       if (junctionsAhead(st, o, ol).some((q) => q.jx === jx && q.jy === jy && q.jl === jl && q.entry < 1.6)) { blocked = o.id; break; }
     }
   }

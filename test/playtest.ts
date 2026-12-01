@@ -1,7 +1,8 @@
 // A bot that plays Grow Stockholm the way a good player might, to check pacing and balance: it
-// builds out, tends its fleet, presses the problem list's fixes, puts a metro under a line that
-// queues on the street, gives jammed junctions transit priority, timetables its lines and puts a
-// big bank balance into megaprojects. Add "naive" for the older, simpler bot.
+// builds out, tends its fleet, presses the problem list's fixes and puts a big bank balance into
+// megaprojects. Habits to try (in single runs none was a clear win everywhere): "prio" gives the
+// busiest line priority where lines share a junction, "timetable" timetables lines with five or
+// more vehicles, "metro" puts a metro under a line queueing on the street. "naive": no megaprojects.
 // Run: bun test/playtest.ts [weeks] [city]   (not part of `bun test`)
 import { startMode } from "../public/js/modes.js";
 import * as G from "../public/js/world.js";
@@ -178,6 +179,7 @@ let reliefs = 0, prios = 0, timetabled = 0, megas = 0;
 const relieved = new Set<number>();
 let lastRelief = -1;
 function relief() {
+  if (!process.argv.includes("metro")) return; // off unless asked: its short L-shaped metros cost more than they relieve
   // a line queueing nose to tail on its street track: a metro underneath between its ends, with
   // stations every few tiles (where they meet the street stops, people change)
   if ((st.era ?? 1) < 2 || st.money < 300000) return;
@@ -208,6 +210,12 @@ function relief() {
 }
 function smarts() {
   const rep = G.problemReport(st);
+  // priority and timetables are opt-in: in single runs they helped one city and hurt another
+  if (process.argv.includes("prio")) prioritise(rep);
+  if (process.argv.includes("timetable")) timetable();
+  megaprojects();
+}
+function prioritise(rep: any) {
   // lines squeezing through one track junction: the busiest gets priority (the ⭐ on its page),
   // unless one of them already has it
   for (const q of rep.list.filter((x: any) => x.kind === "junction" && x.lines?.length > 1)) {
@@ -216,6 +224,8 @@ function smarts() {
     const busiest = ls.sort((a: any, b: any) => st.vehicles.filter((v: any) => v.line === b.id).length - st.vehicles.filter((v: any) => v.line === a.id).length)[0];
     if (busiest) { busiest.priority = true; prios++; }
   }
+}
+function timetable() {
   // established lines get a timetable (even gaps, no bunching), and run more often in the rush
   for (const l of st.lines) {
     if (l.headway || l.ferry || l.freight) continue;
@@ -228,6 +238,8 @@ function smarts() {
     if (rush) G.setRushHeadway(st, l.id, rush);
     timetabled++;
   }
+}
+function megaprojects() {
   // a big bank balance goes into the city
   for (const p of G.megaList(st)) {
     if (st.megaprojects?.[p.id] || (st.era ?? 1) < p.era || st.money < p.cost * 2 + 200000) continue;
