@@ -237,8 +237,8 @@ export function createTunnels(ctx) {
         for (let k = 0; k < n; k++) {
           const coat = ["#2f5d8a", "#c8352b", "#f2c23a", "#2f7d5b", "#1d2329", "#7a3d8c"][Math.floor(hash(i, 40 + k + side * 9) * 6)];
           const x = -0.42 + hash(i, 50 + k + side * 9) * 0.84, z = side * (0.27 + hash(i, 60 + k) * 0.06);
-          p.add(new THREE.CapsuleGeometry(0.016, 0.03, 2, 6), coat, { x, y: 0.092, z });
-          p.add(new THREE.SphereGeometry(0.014, 8, 6), "#f1c9a5", { x, y: 0.132, z });
+          p.add(new THREE.CapsuleGeometry(0.016, 0.03, 1, 6), coat, { x, y: 0.092, z });
+          p.add(new THREE.SphereGeometry(0.014, 6, 5), "#f1c9a5", { x, y: 0.132, z });
         }
         p.add(new THREE.BoxGeometry(0.012, 0.1, 0.012), "#3b4248", { x: 0.45, y: 0.11, z: side * 0.33 }); // and a clock on a post
         p.add(new THREE.CylinderGeometry(0.03, 0.03, 0.01, 12), "#ffffff", { x: 0.45, y: 0.18, z: side * 0.33, rx: Math.PI / 2 });

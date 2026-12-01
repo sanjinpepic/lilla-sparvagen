@@ -275,7 +275,8 @@ export function createGround(ctx) {
     const p = parts(), w = 0.5 - KERB;
     p.add(new THREE.BoxGeometry(1.0, CURB, w), "#ffffff", { y: CURB / 2, z: KERB + w / 2 }); // the paving (tinted per era)
     p.add(new THREE.BoxGeometry(1.0, CURB + 0.002, 0.014), "#b8b2a6", { y: (CURB + 0.002) / 2, z: KERB + 0.007 }); // the kerbstone
-    for (let k = -2; k <= 2; k++) p.add(new THREE.BoxGeometry(0.006, CURB + 0.0006, w - 0.016), "#c4c4c4", { x: k * 0.2 + 0.1, y: (CURB + 0.0006) / 2, z: KERB + 0.016 + (w - 0.016) / 2 }); // joints between slabs (darkened by tint)
+    // joints between slabs (darkened by tint): flat strips on top, all you ever see of them (2 triangles, not 12)
+    for (let k = -2; k <= 2; k++) p.add(new THREE.PlaneGeometry(0.006, w - 0.016).rotateX(-Math.PI / 2), "#c4c4c4", { x: k * 0.2 + 0.1, y: CURB + 0.0006, z: KERB + 0.016 + (w - 0.016) / 2 });
     return p.merge();
   })();
   const cornerGeo = (() => {

@@ -39,7 +39,7 @@ export function createFurniture(ctx) {
     bike: (() => {
       const p = parts(), r = 0.017, tyre = "#2b2f33";
       for (const x of [-0.032, 0.032]) {
-        p.add(new THREE.TorusGeometry(r, 0.0035, 3, 8), tyre, { x, y: r + 0.002 }); // a few pixels across: an octagon will do
+        p.add(new THREE.TorusGeometry(r, 0.0035, 3, 6), tyre, { x, y: r + 0.002 }); // a few pixels across: a hexagon will do
       }
       const rod = (ax, ay, bx, by, t = 0.004) => p.add(new THREE.BoxGeometry(Math.hypot(bx - ax, by - ay), t, t), "#ffffff", { x: (ax + bx) / 2, y: (ay + by) / 2, rz: Math.atan2(by - ay, bx - ax) });
       const hy = r + 0.002;
@@ -235,6 +235,16 @@ export function createFurniture(ctx) {
   // and a soft halo round each sign, in its colour
   const haloMat = new THREE.PointsMaterial({ size: 0.32, map: ctx.glowTex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
   function setGlow(g) { litMat.emissiveIntensity = g * 0.85; haloMat.opacity = g * 0.75; }
+  // the smallest things (a bike against a wall, a bin, the guild signs) are under a pixel from far
+  // off: draw them only when the camera is close enough to see them
+  const FINE = new Set(["bike", "bin", "pretzel", "cup", "bowl", "dock"]);
+  let fineShown = true;
+  function setDetail(camDist) {
+    const show = camDist < 30;
+    if (show === fineShown || !group) return;
+    fineShown = show;
+    for (const o of group.children) if (o.name?.startsWith("furniture:") && FINE.has(o.name.slice(10))) o.visible = show;
+  }
   const SCALE = { blade: 1.4, bladeLit: 1.4, aframe: 1.35, postbox: 1.2 }; // small things you should still spot from above
 
   /** Where a lot's facade meets the street on `side`, if it stands at the pavement. */
@@ -406,6 +416,7 @@ export function createFurniture(ctx) {
         mesh.setMatrixAt(k, m);
         if (TINTED.has(kind)) mesh.setColorAt(k, c.set(it.col ?? "#ffffff"));
       });
+      mesh.visible = !FINE.has(kind) || fineShown;
       mesh.castShadow = kind === "kiosk" || kind === "column" || kind === "bench";
       mesh.receiveShadow = true;
       group.add(mesh);
@@ -423,5 +434,5 @@ export function createFurniture(ctx) {
     const p = new THREE.Vector3().setFromMatrixPosition(m);
     return [p.x, p.z];
   }
-  return { build, counts, where, setGlow };
+  return { build, counts, where, setGlow, setDetail };
 }

@@ -742,6 +742,7 @@ export function createRenderer(canvas) {
     }
     updateAir(t);
     auroraKit.update(t, lastTime?.night ?? 0, dt);
+    furnitureKit.setDetail(camera.position.distanceTo(controls.target));
     if (st) { worksKit.updateWorks(t, now); lifeKit.updateStreetLife(); townKit.update(t, !st.backdrop && camera.position.distanceTo(controls.target) < 40); landKit.updateLandUse(); trackViewKit.updateTrackView(t); trackViewKit.updateLineView(); updateVehicles(t); updateBooms(now / 1000, boomDt(now)); updateWindowPeople(); updatePeople(t); updatePickMarker(t); updateFests(t); updateSnow(t); updateRain(t); animateStationPops(now); updateClouds(t, now); updateRises(now); updateOverlay(t); updateSmoke(t); updateSignals(); updateGuide(t); updatePlanes(t); updateCars(); updateBikesAndPeople(); updateTrafficView(t); }
     stepFly(now);
     if (followKit.follow) updateFollow(dt);

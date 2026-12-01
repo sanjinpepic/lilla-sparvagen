@@ -79,8 +79,8 @@ export function createStreetLife(ctx) {
   // ---------------------------------------------------------------- people walking to and from the stop
   const personGeo = (coat) => {
     const p = parts();
-    p.add(new THREE.CapsuleGeometry(0.016, 0.03, 2, 6), coat, { y: 0.032 });
-    p.add(new THREE.SphereGeometry(0.014, 8, 6), "#f1c9a5", { y: 0.072 });
+    p.add(new THREE.CapsuleGeometry(0.016, 0.03, 1, 6), coat, { y: 0.032 });
+    p.add(new THREE.SphereGeometry(0.014, 6, 5), "#f1c9a5", { y: 0.072 });
     return p.merge();
   };
   const walkerMeshes = COATS.map((c) => { const m = new THREE.InstancedMesh(personGeo(c), ctx.vcMat, Math.ceil(MAX_WALKERS / COATS.length) + 4); m.count = 0; m.frustumCulled = false; m.castShadow = true; group.add(m); return m; });
@@ -238,7 +238,7 @@ export function createStreetLife(ctx) {
     return p.merge();
   };
   const vanGeos = VAN_COLORS.map(vanGeo);
-  const parcelGeo = (() => { const p = parts(); p.add(new THREE.CapsuleGeometry(0.016, 0.03, 2, 6), "#7a4a2a", { y: 0.032 }); p.add(new THREE.SphereGeometry(0.014, 8, 6), "#f1c9a5", { y: 0.072 }); p.add(new RoundedBoxGeometry(0.04, 0.03, 0.03, 1, 0.006), "#c9955a", { x: 0.02, y: 0.05 }); return p.merge(); })();
+  const parcelGeo = (() => { const p = parts(); p.add(new THREE.CapsuleGeometry(0.016, 0.03, 1, 6), "#7a4a2a", { y: 0.032 }); p.add(new THREE.SphereGeometry(0.014, 6, 5), "#f1c9a5", { y: 0.072 }); p.add(new RoundedBoxGeometry(0.04, 0.03, 0.03, 1, 0.006), "#c9955a", { x: 0.02, y: 0.05 }); return p.merge(); })();
   const vans = [];
   let nextVan = 0;
   function spawnVan(st, near, target) {
@@ -339,11 +339,11 @@ export function createStreetLife(ctx) {
     return p.merge();
   })();
   const beaconOn = new THREE.MeshBasicMaterial({ color: "#ffb02e" }), beaconOff = new THREE.MeshBasicMaterial({ color: "#7a5a20" });
-  const beaconGeo = new THREE.SphereGeometry(0.016, 8, 6);
+  const beaconGeo = new THREE.SphereGeometry(0.016, 6, 5);
   const mechanicGeo = (() => {
     const p = parts();
-    p.add(new THREE.CapsuleGeometry(0.016, 0.03, 2, 6), "#1f4e8c", { y: 0.032 });
-    p.add(new THREE.SphereGeometry(0.014, 8, 6), "#f1c9a5", { y: 0.072 });
+    p.add(new THREE.CapsuleGeometry(0.016, 0.03, 1, 6), "#1f4e8c", { y: 0.032 });
+    p.add(new THREE.SphereGeometry(0.014, 6, 5), "#f1c9a5", { y: 0.072 });
     p.add(new THREE.SphereGeometry(0.016, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), "#f26b1d", { y: 0.077 });
     p.add(new THREE.BoxGeometry(0.008, 0.04, 0.008), "#9aa0a6", { x: 0.02, y: 0.06, rz: 0.6 }); // the wrench
     return p.merge();

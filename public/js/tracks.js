@@ -264,11 +264,11 @@ export function createTracks(ctx) {
     if (k === 3) { // a cyclist, astride the bike
       for (const x of [-0.04, 0.04]) p.add(new THREE.TorusGeometry(0.022, 0.004, 4, 10), "#1d2329", { x, y: 0.024 });
       p.add(new THREE.BoxGeometry(0.08, 0.006, 0.006), "#2f6fd1", { y: 0.03 });
-      p.add(new THREE.CapsuleGeometry(0.015, 0.03, 2, 6), coat, { y: 0.07 });
-      p.add(new THREE.SphereGeometry(0.013, 8, 6), "#f1c9a5", { y: 0.106 });
+      p.add(new THREE.CapsuleGeometry(0.015, 0.03, 1, 6), coat, { y: 0.07 });
+      p.add(new THREE.SphereGeometry(0.013, 6, 5), "#f1c9a5", { y: 0.106 });
     } else {
-      p.add(new THREE.CapsuleGeometry(0.016, 0.03, 2, 6), coat, { y: 0.032 });
-      p.add(new THREE.SphereGeometry(0.014, 8, 6), "#f1c9a5", { y: 0.072 });
+      p.add(new THREE.CapsuleGeometry(0.016, 0.03, 1, 6), coat, { y: 0.032 });
+      p.add(new THREE.SphereGeometry(0.014, 6, 5), "#f1c9a5", { y: 0.072 });
     }
     return p.merge();
   });

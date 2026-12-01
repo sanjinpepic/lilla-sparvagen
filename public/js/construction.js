@@ -126,7 +126,7 @@ export function createConstruction(ctx) {
     j.add(rbox(0.12, 0.09, 0.1, 0.02), "#6d767a", { x: -0.13, y: -0.01 }); // the counterweight
     j.add(rbox(0.08, 0.08, 0.08, 0.02), "#f4f1ea", { x: 0.02, y: -0.06, z: 0.06 }); // the driver's cab
     j.add(box(0.05, 0.03, 0.03), "#2e4356", { x: 0.02, y: -0.055, z: 0.1 });
-    j.add(new THREE.SphereGeometry(0.018, 8, 6), STRIPE, { y: 0.05 }); // a red bobble on top
+    j.add(new THREE.SphereGeometry(0.018, 6, 5), STRIPE, { y: 0.05 }); // a red bobble on top
     jib.add(new THREE.Mesh(j.merge(), ctx.vcMat));
     const hook = new THREE.Group();
     const cable = new THREE.Mesh(box(0.005, 1, 0.005).translate(0, -0.5, 0), ctx.plainMat(DARK));
@@ -142,8 +142,8 @@ export function createConstruction(ctx) {
   /** A little worker: an orange body, a yellow hard hat, hopping. */
   const workerGeo = (() => {
     const p = parts();
-    p.add(new THREE.CapsuleGeometry(0.016, 0.03, 2, 6), "#f26b1d", { y: 0.035 });
-    p.add(new THREE.SphereGeometry(0.014, 8, 6), "#f1c9a5", { y: 0.075 });
+    p.add(new THREE.CapsuleGeometry(0.016, 0.03, 1, 6), "#f26b1d", { y: 0.035 });
+    p.add(new THREE.SphereGeometry(0.014, 6, 5), "#f1c9a5", { y: 0.075 });
     p.add(new THREE.SphereGeometry(0.017, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), "#f2c23a", { y: 0.08 });
     return p.merge();
   })();
@@ -252,7 +252,7 @@ export function createConstruction(ctx) {
     p.add(new THREE.SphereGeometry(0.02, 8, 6), "#f1c9a5", { x: -0.045, y: 0.18 }); // the driver
     p.add(new THREE.SphereGeometry(0.022, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), "#f2c23a", { x: -0.045, y: 0.19 }); // and their hard hat
     p.add(new THREE.CylinderGeometry(0.009, 0.009, 0.08, 8), DARK, { x: 0.04, y: 0.17, z: 0.035 }); // exhaust
-    p.add(new THREE.SphereGeometry(0.012, 8, 6), STRIPE, { x: -0.045, y: 0.23 }); // a flashing light on the roof
+    p.add(new THREE.SphereGeometry(0.012, 6, 5), STRIPE, { x: -0.045, y: 0.23 }); // a flashing light on the roof
     p.add(rbox(0.035, 0.08, 0.22, 0.012), "#c9ced2", { x: 0.14, y: 0.05 }); // the big blade
     for (const sg of [-1, 1]) p.add(box(0.07, 0.016, 0.016), DARK, { x: 0.1, y: 0.07, z: sg * 0.07 });
     return p.merge();
@@ -423,7 +423,7 @@ export function createConstruction(ctx) {
     const p = parts();
     for (let k = 0; k < 4; k++) p.add(box(0.06, 0.032, 0.012), k % 2 ? "#ffffff" : STRIPE, { x: -0.09 + k * 0.06, y: 0.075 });
     for (const sx of [-0.1, 0.1]) { p.add(box(0.012, 0.08, 0.012), DARK, { x: sx, y: 0.04 }); p.add(box(0.014, 0.01, 0.06), DARK, { x: sx, y: 0.005 }); }
-    p.add(new THREE.SphereGeometry(0.011, 8, 6), "#f2c23a", { x: 0.1, y: 0.1 }); // a little lamp on top
+    p.add(new THREE.SphereGeometry(0.011, 6, 5), "#f2c23a", { x: 0.1, y: 0.1 }); // a little lamp on top
     return p.merge();
   })();
   const holeGeo = (() => { const p = parts(); p.add(rbox(1, 0.01, 1, 0.004), "#3b2a1d", { y: 0.006 }); return p.merge(); })();
@@ -449,7 +449,7 @@ export function createConstruction(ctx) {
     p.add(rbox(0.14, 0.06, 0.11, 0.022), CRANE, { y: 0.075 }); // body
     p.add(rbox(0.075, 0.08, 0.085, 0.02), CRANE, { x: -0.035, y: 0.145 }); // cab
     p.add(box(0.077, 0.045, 0.087), "#bfe3f0", { x: -0.035, y: 0.15 }); // its windows
-    p.add(new THREE.SphereGeometry(0.017, 8, 6), "#f1c9a5", { x: -0.035, y: 0.155 }); // the driver
+    p.add(new THREE.SphereGeometry(0.017, 6, 5), "#f1c9a5", { x: -0.035, y: 0.155 }); // the driver
     p.add(new THREE.SphereGeometry(0.019, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), "#f2c23a", { x: -0.035, y: 0.165 });
     p.add(new THREE.SphereGeometry(0.01, 8, 6), STRIPE, { x: -0.035, y: 0.195 }); // the flashing light
     return p.merge();

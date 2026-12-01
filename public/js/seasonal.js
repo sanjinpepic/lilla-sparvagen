@@ -78,8 +78,8 @@ export function createSeasonal(ctx) {
   })();
   const dancerGeo = (() => {
     const p = parts();
-    p.add(new THREE.CapsuleGeometry(0.016, 0.03, 2, 6), "#ffffff", { y: 0.032 });
-    p.add(new THREE.SphereGeometry(0.014, 8, 6), "#f1c9a5", { y: 0.072 });
+    p.add(new THREE.CapsuleGeometry(0.016, 0.03, 1, 6), "#ffffff", { y: 0.032 });
+    p.add(new THREE.SphereGeometry(0.014, 6, 5), "#f1c9a5", { y: 0.072 });
     p.add(new THREE.TorusGeometry(0.014, 0.004, 4, 8), "#f2c23a", { y: 0.084, rx: Math.PI / 2 }); // a flower crown
     return p.merge();
   })();
@@ -99,12 +99,12 @@ export function createSeasonal(ctx) {
   // a marschall: a fat wax torch in a little tin on the pavement (its flame is a flickering glow)
   const marschGeo = (() => { const p = parts(); p.add(new THREE.CylinderGeometry(0.009, 0.011, 0.03, 8), "#3a3f44", { y: 0.015 }); p.add(new THREE.CylinderGeometry(0.008, 0.008, 0.012, 8), "#e8dcc0", { y: 0.035 }); return p.merge(); })();
   // a paper lantern (lit material, so it glows in its colour); strung on a line between two posts
-  const lanternGeo = (() => { const p = parts(); p.add(new THREE.SphereGeometry(0.018, 8, 6).scale(1, 1.2, 1), "#ffffff", {}); return p.merge(); })();
+  const lanternGeo = (() => { const p = parts(); p.add(new THREE.SphereGeometry(0.018, 6, 5).scale(1, 1.2, 1), "#ffffff", {}); return p.merge(); })();
   const postGeo = (() => { const p = parts(); p.add(new THREE.CylinderGeometry(0.006, 0.008, 0.36, 5), "#4a3a2c", { y: 0.18 }); return p.merge(); })();
   const LANTERNS = ["#ffb347", "#ff6b5a", "#ffe08a", "#f7a8c8", "#ffd0a0"];
   // the Lucia procession: white gowns, a red sash; Lucia herself in a crown of candles
-  const singerGeo = (() => { const p = parts(); p.add(new THREE.CapsuleGeometry(0.017, 0.036, 2, 6), "#f7f5ef", { y: 0.035 }); p.add(new THREE.SphereGeometry(0.014, 8, 6), "#f1c9a5", { y: 0.078 }); p.add(new THREE.BoxGeometry(0.036, 0.006, 0.036), "#c8352b", { y: 0.045 }); p.add(new THREE.CylinderGeometry(0.002, 0.002, 0.03, 4), "#f4ecd2", { x: 0.016, y: 0.06 }); return p.merge(); })();
-  const luciaGeo = (() => { const p = parts(); p.add(new THREE.CapsuleGeometry(0.018, 0.04, 2, 6), "#ffffff", { y: 0.037 }); p.add(new THREE.SphereGeometry(0.015, 8, 6), "#f1c9a5", { y: 0.084 }); p.add(new THREE.BoxGeometry(0.038, 0.007, 0.038), "#c8352b", { y: 0.047 }); p.add(new THREE.TorusGeometry(0.014, 0.004, 4, 10), "#4f8a3c", { y: 0.094, rx: Math.PI / 2 }); for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; p.add(new THREE.CylinderGeometry(0.0022, 0.0022, 0.016, 4), "#fffaf0", { x: Math.cos(a) * 0.013, y: 0.104, z: Math.sin(a) * 0.013 }); } return p.merge(); })();
+  const singerGeo = (() => { const p = parts(); p.add(new THREE.CapsuleGeometry(0.017, 0.036, 1, 6), "#f7f5ef", { y: 0.035 }); p.add(new THREE.SphereGeometry(0.014, 6, 5), "#f1c9a5", { y: 0.078 }); p.add(new THREE.BoxGeometry(0.036, 0.006, 0.036), "#c8352b", { y: 0.045 }); p.add(new THREE.CylinderGeometry(0.002, 0.002, 0.03, 4), "#f4ecd2", { x: 0.016, y: 0.06 }); return p.merge(); })();
+  const luciaGeo = (() => { const p = parts(); p.add(new THREE.CapsuleGeometry(0.018, 0.04, 1, 6), "#ffffff", { y: 0.037 }); p.add(new THREE.SphereGeometry(0.015, 6, 5), "#f1c9a5", { y: 0.084 }); p.add(new THREE.BoxGeometry(0.038, 0.007, 0.038), "#c8352b", { y: 0.047 }); p.add(new THREE.TorusGeometry(0.014, 0.004, 4, 10), "#4f8a3c", { y: 0.094, rx: Math.PI / 2 }); for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; p.add(new THREE.CylinderGeometry(0.0022, 0.0022, 0.016, 4), "#fffaf0", { x: Math.cos(a) * 0.013, y: 0.104, z: Math.sin(a) * 0.013 }); } return p.merge(); })();
   const flameMat = new THREE.PointsMaterial({ size: 0.14, map: ctx.glowTex, color: "#ffb04a", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
   // the procession's gowns catch their own candlelight, and its candles burn a little bigger
   const gownMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, emissive: "#ffe0a8", emissiveIntensity: 0 });

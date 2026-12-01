@@ -45,7 +45,7 @@ export function createFollow(ctx) {
   // window seat, looking out a little ahead
   const hiddenMat = new THREE.MeshBasicMaterial({ visible: false });
   const riderMat = new THREE.MeshLambertMaterial({ color: "#ffffff" });
-  const riderGeo = new THREE.CapsuleGeometry(0.016, 0.05, 2, 6).translate(0, 0.04, 0);
+  const riderGeo = new THREE.CapsuleGeometry(0.016, 0.05, 1, 6).translate(0, 0.04, 0);
   const RIDER_WEAR = ["#2f5d8a", "#c8352b", "#f2c23a", "#2f7d5b", "#e8e2d6", "#7a3d8c", "#1d2329", "#d9784a"];
   function seatSection(g) {
     const secs = g.userData.secs.filter((q) => q.userData.inside?.panes.length);

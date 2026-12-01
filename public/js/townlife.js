@@ -14,8 +14,8 @@ export function createTownLife(ctx) {
   ctx.scene.add(group);
   const person = (coat, s = 1, extra) => {
     const p = parts();
-    p.add(new THREE.CapsuleGeometry(0.016 * s, 0.03 * s, 2, 6), coat, { y: 0.032 * s });
-    p.add(new THREE.SphereGeometry(0.014 * s, 8, 6), "#f1c9a5", { y: 0.072 * s });
+    p.add(new THREE.CapsuleGeometry(0.016 * s, 0.03 * s, 1, 6), coat, { y: 0.032 * s });
+    p.add(new THREE.SphereGeometry(0.014 * s, 6, 5), "#f1c9a5", { y: 0.072 * s });
     extra?.(p, s);
     return p.merge();
   };
