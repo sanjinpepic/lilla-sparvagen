@@ -3018,6 +3018,12 @@ describe("the economy over the eras", () => {
     const mid = grantFor(600000), big = grantFor(3000000);
     expect(mid).toBeGreaterThan(0);
     expect(big).toBe(mid); // past the cap, more fares bring no more grant
+    // but a network that costs more to run than it takes in gets most of the gap made up
+    const st: any = newGame();
+    st.mode = "career"; st.weeks = [{}, {}, {}, {}]; st.trust = 50;
+    st.weekStart = { t: st.t, delivered: 0, gaveUp: 0, earned: 0, money: 0, runCost: 0, spent: 0, trips: {}, lost: {} };
+    st.delivered = 10000; st.earned = 3000000; st.runCost = 3500000;
+    expect(G.closeWeek(st).grant).toBeGreaterThan(big + 500000 * G.DEFICIT_COVER * 0.7 - 100);
   });
   test("deep in debt, the council never takes a line's last vehicle, nor more than a third a week", () => {
     const st: any = newGame();
