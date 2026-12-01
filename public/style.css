@@ -1327,3 +1327,10 @@ button:focus-visible, [role="button"]:focus-visible, .tool:focus-visible, .tab:f
 .perfBox b { color: #a8f08a; }
 .landLegend .replayDay { font-weight: 400; opacity: 0.75; margin-left: 6px; }
 .landLegend [data-replay] { margin-left: 4px; }
+/* the problems box's header: title, By line and close on one row, the colour legend under them
+   (all on one row pushed the close button out of the box) */
+.pbHead { flex-wrap: wrap; row-gap: 4px; }
+.pbHead > b { flex: 1 1 auto; }
+.pbHead .pbLegend { order: 3; flex: 1 0 100%; white-space: nowrap; }
+.pbMode { flex: none; white-space: nowrap; margin-left: 0; border-color: rgba(29, 42, 58, 0.25); }
+#problemClose { flex: none; }

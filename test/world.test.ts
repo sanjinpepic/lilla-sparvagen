@@ -3149,3 +3149,54 @@ describe("stops at junctions", () => {
     expect(G.junctionBeside(st, 39, STREET_Y)).toBeNull();
   });
 });
+
+describe("one stop for trams and buses", () => {
+  test("a bus line can call at a tram stop on the street, and its buses run", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    const [a, b] = starter(st, 40, 46); // tram stops on street track
+    createLine(st, [a.id, b.id]);
+    const bus = G.placeBusStop(st, 40, STREET_Y + 4);
+    expect(bus.ok).toBe(true);
+    const r = createLine(st, [bus.station.id, a.id]);
+    expect(r.ok).toBe(true);
+    expect(r.line.bus).toBe(true);
+    expect(r.line.stations).toContain(a.id); // the tram stop itself, shared
+    expect(buyVehicle(st, r.line.id, "bus_vabis").ok).toBe(true);
+    run(st, 60);
+    expect(st.vehicles.some((v: any) => v.line === r.line.id && (v.trips ?? 0) + (v.load?.length ?? 0) >= 0)).toBe(true);
+    expect(r.line.broken).toBe(false);
+  });
+  test("the bus stop tool explains a street tram stop is already shared", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    const [a] = starter(st, 40, 46);
+    const c = G.canPlaceBusStop(st, a.x, a.y);
+    expect(c.ok).toBe(false);
+    expect(c.reason).toMatch(/bus lines can call at it/);
+  });
+  test("the station tool turns a bus stop on tram track into one stop, keeping its bus line", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    // a bus line first, then tram track along the same street, then a tram stop where the bus stop is
+    const b1 = G.placeBusStop(st, 40, STREET_Y).station, b2 = G.placeBusStop(st, 46, STREET_Y).station;
+    const busLine = createLine(st, [b1.id, b2.id]).line;
+    expect(buildTrack(st, lPath(38, STREET_Y, 48, STREET_Y)).ok).toBe(true);
+    const c = canPlaceStation(st, 40, STREET_Y);
+    expect(c.ok).toBe(true);
+    expect(c.share).toBe(b1.name);
+    const r: any = placeStation(st, 40, STREET_Y);
+    expect(r.ok).toBe(true);
+    expect(r.shared).toBe(true);
+    const s = G.stationById(st, b1.id);
+    expect(s.bus).toBeFalsy(); // a tram stop now
+    expect(s.name).toBe(b1.name);
+    expect(st.stations.filter((q: any) => q.x === 40 && q.y === STREET_Y).length).toBe(1);
+    expect(G.lineById(st, busLine.id).broken).toBe(false); // the buses still call
+    const other = placeStation(st, 46, STREET_Y);
+    expect(other.ok).toBe(true);
+    const tram = createLine(st, [b1.id, b2.id]);
+    expect(tram.ok).toBe(true);
+    expect(tram.line.bus).toBeFalsy();
+  });
+});

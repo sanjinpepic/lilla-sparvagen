@@ -575,6 +575,13 @@ function districtNear(st, x, y) {
 
 /** Can a station go on tile (x, y)? `want`: the level to try first (SURFACE, UNDER or ABOVE); then the others. */
 export function canPlaceStation(st, x, y, want) {
+  const bus = inBounds(x, y) ? busStopToShare(st, x, y, want) : null;
+  if (bus) {
+    // checked as if the bus stop weren't there: it becomes the shared stop
+    st.stations = st.stations.filter((q) => q !== bus);
+    try { const c = canPlaceStation(st, x, y, SURFACE); return c.ok ? { ...c, share: bus.name } : c; }
+    finally { st.stations.push(bus); }
+  }
   if (!inBounds(x, y)) return { ok: false, reason: "That's off the map." };
   const i = idx(x, y);
   const has = (lv) => (bitsAt(st, i, lv) & HAS) !== 0;
@@ -629,7 +636,28 @@ export function streetCrossing(st, i) {
   return st.zone[i] === ZONE.STREET && isStreetJunction(st, i);
 }
 
+/** A bus stop on a street with tram track: the Station tool turns it into one stop for both. */
+function busStopToShare(st, x, y, want) {
+  if ((want ?? SURFACE) !== SURFACE) return null;
+  const bus = st.stations.find((q) => q.bus && q.x === x && q.y === y);
+  return bus && (bitsAt(st, idx(x, y), SURFACE) & HAS) ? bus : null;
+}
 export function placeStation(st, x, y, want) {
+  // a bus stop already here, on tram track: it becomes a tram stop that buses still call at
+  const bus = busStopToShare(st, x, y, want);
+  if (bus) {
+    st.stations = st.stations.filter((q) => q !== bus); // out of the way while the tram stop is checked
+    const r = placeStation(st, x, y, SURFACE);
+    if (!r.ok) { st.stations.push(bus); return r; }
+    // the new stop takes over the bus stop's id, name, crowd and lines: one stop for both
+    const tram = r.station;
+    tram.id = bus.id; tram.group = tram.group === r.station.id ? bus.id : tram.group;
+    tram.name = bus.name; tram.waiting = bus.waiting; tram.served = bus.served ?? 0;
+    st.nextId = Math.max(st.nextId, bus.id + 1);
+    recomputeLines(st);
+    emit(st, { type: "news", text: `${bus.name} is now one stop for trams and buses: change between them on the same platform.` });
+    return { ...r, shared: true };
+  }
   let c = canPlaceStation(st, x, y, want);
   if (!c.ok) return c;
   if (c.at) { [x, y] = c.at; c = { ...canPlaceStation(st, x, y, SURFACE), at: c.at }; } // clicked a street junction: it goes beside it
@@ -1828,7 +1856,8 @@ onCity((c) => {
 export function canPlaceBusStop(st, x, y) {
   if (!inBounds(x, y)) return { ok: false, reason: "That's off the map." };
   const i = idx(x, y);
-  if (stationAt(st, x, y)) return { ok: false, reason: "There's already a stop here." };
+  const here = stationAt(st, x, y);
+  if (here) return { ok: false, reason: !here.bus && busCalls(st, here) ? `${headOf(st, here.id)?.name ?? here.name} is a tram stop on the street: bus lines can call at it already, no bus stop needed.` : "There's already a stop here." };
   if (depotAt(st, x, y)) return { ok: false, reason: "That's a depot." };
   if (!isOpenTile(st, i)) return { ok: false, reason: closedReason(st, i) };
   if (isWater(st, i) || st.zone[i] !== ZONE.STREET) return { ok: false, reason: "Bus stops go on a street." };
@@ -1993,6 +2022,9 @@ export function setStreetRule(st, tiles, rule) {
 // link islands without a bridge or a tunnel. Slow, cheap, and very Stockholm.
 /** "rail", "bus" or "ferry": what kind of line can call at this stop. */
 export const stopMode = (s) => (s?.ferry ? "ferry" : s?.bus ? "bus" : "rail");
+/** Can a bus line call here? At a bus stop, and at a tram stop down on a street buses can drive
+ * (the shared tram and bus stop): passengers change between the two right there. */
+export const busCalls = (st, s) => !!s && !s.ferry && !s.airport && !s.portal && (s.bus || (!s.under && !s.high && drivable(st, idx(s.x, s.y))));
 /** Can a boat sail on this tile? Open water, under any bridge. */
 const waterOk = (st, i) => isWater(st, i);
 /** The water tile beside (x, y) where boats tie up: the one with the most open water round it. */

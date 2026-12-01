@@ -215,6 +215,7 @@ Junctions and streets can be managed, and the cars on the map follow the rules:
 
 The Bus stop tool (8) puts stops on any street.
 - **Lines:** a line between bus stops is a bus line. It follows the roads, crosses water on bridges, and needs no track.
+- **One stop for trams and buses:** a tram stop down on a street is a bus stop too. A bus line (any line with a bus stop in it) can call at it, and passengers change between tram and bus on the same platform. The Bus stop tool on a street tram stop says so. The Station tool on a bus stop with tram track under it makes it one shared stop, keeping its name, its waiting crowd and its bus lines.
 - **On the map:** each bus line shows as a coloured stripe on the street, and buses queue with trams on shared streets.
 - **Upkeep:** buses are serviced at the bus garage, so no depot is needed.
 - **Roads:** the Road tool (9) draws new streets and road bridges. Buses that cross a tunnel stay on the street above it.

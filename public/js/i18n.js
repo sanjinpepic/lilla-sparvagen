@@ -8,6 +8,7 @@ export const getLang = () => lang;
 export function setLang(l) { lang = l === "sv" ? "sv" : "en"; if (typeof document !== "undefined") { document.documentElement.lang = lang; if (lang === "sv") startDom(); } }
 
 const SV = {
+  "Make it one stop for trams and buses": "Gör den till en hållplats för spårvagn och buss",
   "Four views of the city": "Fyra vyer av staden",
   "Press U: homes and shops, then what land is worth, then noise and air, then what your network grew. Good lines lift land values; highways drag them down.": "Tryck U: bostäder och affärer, sedan vad marken är värd, sedan buller och luft, sedan det ditt nät fått att växa. Bra linjer höjer markvärdet; motorleder drar ner det.",
   "The people who came with the line": "De som kom med linjen",
@@ -544,6 +545,11 @@ const MEGA_SV = {
   "fewer people keep a car, all over town": "har färre folk bil, i hela staden",
 };
 const SV_PATTERNS = [
+  [/^(.+) is a tram stop on the street: bus lines can call at it already, no bus stop needed\.$/, "$1 är en spårvagnshållplats på gatan: busslinjer kan redan stanna där, ingen busshållplats behövs."],
+  [/^(.+) is one stop now: trams stop here, and its buses still call\. Passengers change on the same platform\.$/, "$1 är en hållplats nu: spårvagnarna stannar här, och dess bussar stannar fortfarande. Resenärerna byter på samma plattform."],
+  [/^(.+) is now one stop for trams and buses: change between them on the same platform\.$/, "$1 är nu en hållplats för spårvagn och buss: byt mellan dem på samma plattform."],
+  [/^Buses can't call at (.+): bus lines stop at bus stops, or at tram stops down on a street\.$/, "Bussar kan inte stanna vid $1: busslinjer stannar vid busshållplatser, eller vid spårvagnshållplatser nere på gatan."],
+  [/^No track connects (.+) and (.+)\. Buses could: start a bus line at a bus stop and it can call at these street stops too\.$/, "Inget spår förbinder $1 och $2. Bussar kan: börja en busslinje vid en busshållplats så kan den stanna vid de här gatuhållplatserna också."],
   [/^(.+) stands at a junction: a tram standing there blocks it for every line through it\. A tile or two away keeps the junction clear \(drag the stop to move it\)\.$/, "$1 står vid en korsning: en spårvagn som står där blockerar den för alla linjer genom den. En ruta eller två bort håller korsningen fri (dra hållplatsen för att flytta den)."],
   [/^Move (.+) a tile or two away from the junction: a tram standing at it blocks the way through$/, "Flytta $1 en ruta eller två från korsningen: en spårvagn som står där blockerar vägen igenom"],
   [/^(.+) has lost its trams: shops shut, and the people who came with the line are leaving\.$/, "$1 har förlorat sina spårvagnar: affärerna stänger, och de som kom med linjen flyttar därifrån."],

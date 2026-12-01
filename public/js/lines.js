@@ -3,7 +3,7 @@
 import { H, W, ZONE } from "./map.js";
 import { vehicleLock } from "./council.js";
 import { isStreetJunction } from "./junctions.js";
-import { ABOVE, DIRS, E, HAS, HEIGHT, LEVELS, N, NEEDS_RAIL, PRICES, S, SURFACE, UNDER, VEHICLES, WEST, bitsAt, canPlaceStation, emit, groupOf, headOf, idx, inBounds, isLevelCrossing, levelOfStation, lineById, linePalette, linkOf, manhattan, placeStation, platformsOf, rampDir, rampUpDir, roadBfs, stationAt, stationById, stopMode, streetTilesOn, trackKind, vehiclePosition, waterBfs } from "./world.js";
+import { ABOVE, DIRS, E, HAS, HEIGHT, LEVELS, N, NEEDS_RAIL, PRICES, S, SURFACE, UNDER, VEHICLES, WEST, bitsAt, canPlaceStation, emit, groupOf, headOf, idx, inBounds, isLevelCrossing, levelOfStation, lineById, linePalette, linkOf, manhattan, placeStation, platformsOf, rampDir, rampUpDir, roadBfs, stationAt, stationById, stopMode, busCalls, streetTilesOn, trackKind, vehiclePosition, waterBfs } from "./world.js";
 
 // ---------------------------------------------------------------- lines
 /** A station's place in the track graph: its tile, on the tunnel level if it's underground. */
@@ -155,17 +155,31 @@ function levelsFor(st, ids, loop) {
   for (const s of added) emit(st, { type: "news", text: `${headOf(st, s.id)?.name ?? s.name} gets a platform ${s.under ? "underground" : s.high ? "up on the viaduct" : "on the street"} for the new line (${PRICES.station.toLocaleString("sv-SE")} kr).` });
   return { ok: true, ids: p.ids, added };
 }
+/** A bus line's stops: each one a bus stop, or the street-level platform of a tram stop buses can
+ * call at. Returns the ids, or a reason. */
+function busStops(st, given) {
+  const ids = [];
+  for (const id of given) {
+    const s = stationById(st, id);
+    const pick = busCalls(st, s) ? s : platformsOf(st, groupOf(st, id)).find((q) => busCalls(st, q));
+    if (!pick) return { ok: false, reason: `Buses can't call at ${headOf(st, id)?.name ?? s?.name ?? "that stop"}: bus lines stop at bus stops, or at tram stops down on a street.` };
+    ids.push(pick.id);
+  }
+  return { ok: true, ids };
+}
 export function createLine(st, stationIds, loop = false) {
   const given = stationIds.filter((id, k) => k === 0 || id !== stationIds[k - 1]);
   if (given.length < 2) return { ok: false, reason: "A line needs at least two stations." };
-  const lv = levelsFor(st, given, loop);
+  // a line with a bus stop in it is a bus line, and may call at tram stops on the street too
+  const wantsBus = given.some((id) => stationById(st, id)?.bus);
+  const lv = wantsBus ? busStops(st, given) : levelsFor(st, given, loop);
   if (!lv.ok) return lv;
   const ids = lv.ids;
   const usedColors = new Set(st.lines.map((l) => l.color));
   const color = linePalette.find((c) => !usedColors.has(c)) ?? linePalette[st.lines.length % linePalette.length];
   const number = Math.max(0, ...st.lines.filter((l) => !l.heritage).map((l) => l.number)) + 1; // the heritage ferry keeps its own number
-  const kinds = new Set(ids.map((id) => stopMode(stationById(st, id))));
-  if (kinds.size > 1) return { ok: false, reason: "A line runs between bus stops, between ferry piers or between tram stations, not a mix." };
+  const kinds = new Set(ids.map((id) => (wantsBus ? "bus" : stopMode(stationById(st, id)))));
+  if (kinds.size > 1) return { ok: false, reason: "A line runs between bus stops, between ferry piers or between tram stations, not a mix (bus lines can call at tram stops on a street)." };
   const bus = kinds.has("bus"), ferry = kinds.has("ferry");
   const line = { id: st.nextId++, number, color, stations: ids, loop: loop && ids.length >= 3, path: null, stops: [], length: 0, broken: false, bus };
   if (ferry) line.ferry = true;
@@ -175,7 +189,7 @@ export function createLine(st, stationIds, loop = false) {
     if (bus) return { ok: false, reason: "No street connects those bus stops." };
     if (ferry) return { ok: false, reason: "No open water connects those piers." };
     for (let k = 1; k < s.length; k++) {
-      if (!bfs(st, s[k - 1], s[k])) return { ok: false, reason: `No track connects ${s[k - 1].name} and ${s[k].name}.` };
+      if (!bfs(st, s[k - 1], s[k])) return { ok: false, reason: `No track connects ${s[k - 1].name} and ${s[k].name}.${busCalls(st, s[k - 1]) && busCalls(st, s[k]) ? " Buses could: start a bus line at a bus stop and it can call at these street stops too." : ""}` };
     }
     return { ok: false, reason: "Those stations aren't connected by track." };
   }
@@ -191,11 +205,11 @@ export function updateLine(st, id, stationIds, loop) {
   const given = stationIds.filter((s, k) => k === 0 || s !== stationIds[k - 1]);
   if (given.length < 2) return { ok: false, reason: "A line needs at least two stations." };
   const mode = l.ferry ? "ferry" : l.bus ? "bus" : "rail";
-  if (given.some((x) => stopMode(stationById(st, x)) !== mode)) return { ok: false, reason: l.ferry ? "Ferry lines only call at piers." : l.bus ? "Bus lines only stop at bus stops." : "Tram lines only stop at tram stations." };
-  const lv = levelsFor(st, given, loop);
+  if (!l.bus && given.some((x) => stopMode(stationById(st, x)) !== mode)) return { ok: false, reason: l.ferry ? "Ferry lines only call at piers." : "Tram lines only stop at tram stations." };
+  const lv = l.bus ? busStops(st, given) : levelsFor(st, given, loop);
   if (!lv.ok) return lv;
   const ids = lv.ids;
-  if (ids.some((x) => stopMode(stationById(st, x)) !== mode)) return { ok: false, reason: l.ferry ? "Ferry lines only call at piers." : l.bus ? "Bus lines only stop at bus stops." : "Tram lines only stop at tram stations." };
+  if (!l.bus && ids.some((x) => stopMode(stationById(st, x)) !== mode)) return { ok: false, reason: l.ferry ? "Ferry lines only call at piers." : "Tram lines only stop at tram stations." };
   const before = { stations: l.stations, loop: l.loop };
   l.stations = ids;
   l.loop = !!loop && ids.length >= 3;
