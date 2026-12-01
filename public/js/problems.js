@@ -2,7 +2,7 @@
 // Split out of world.js; world.js re-exports all of it.
 import { DISTRICTS, H, W } from "./map.js";
 import { BUS_COST, PLOUGH_COST, STRIKE_KIND_NAME, WORKS_HURRY, settleCost, strikeOn } from "./disruptions.js";
-import { BREAK_BELOW, GAME_HOUR, STATION_LEVELS, VEHICLES, catchmentTiles, depotsFor, emit, headOf, idx, inBounds, isHead, isOpenDistrict, isWater, lineById, lineResting, reachOf, routesNow, stationById, stationLevel, tileFun, tileJobs, tileRes, vehicleLock, vehiclePosition } from "./world.js";
+import { BREAK_BELOW, GAME_HOUR, STATION_LEVELS, VEHICLES, catchmentTiles, depotsFor, emit, headOf, idx, inBounds, isHead, isOpenDistrict, isTunnelJunction, isWater, junctionPrioAt, lineById, lineResting, reachOf, routesNow, stationById, stationLevel, tileFun, tileJobs, tileRes, vehicleLock, vehiclePosition } from "./world.js";
 
 // ---------------------------------------------------------------- problems: what's going wrong, and where
 /** Middle of each district, in tile coordinates (for labels and desire lines). */
@@ -88,15 +88,18 @@ export function problemReport(st) {
     const x = Number(i) % W, y = (Number(i) / W) | 0;
     // which lines squeeze through it, and where it is
     const through = st.lines.filter((l) => l.path?.some(([px, py]) => px === x && py === y)).map((l) => l.number).sort((a, b) => a - b);
+    // down in a tunnel? (then there are no cars and no stops in the way: signals sort it out)
+    const under = st.lines.some((l) => l.path?.some(([px, py, pl]) => px === x && py === y && pl === -1)) && isTunnelJunction(st, x, y);
     const near = st.stations.filter(isHead).sort((a, b) => Math.abs(a.x - x) + Math.abs(a.y - y) - (Math.abs(b.x - x) + Math.abs(b.y - y)))[0];
     const where = near && Math.abs(near.x - x) + Math.abs(near.y - y) <= 4 ? ` by ${near.name}` : "";
     const who = through.length > 1 ? `Lines ${through.slice(0, -1).join(", ")} and ${through[through.length - 1]} all squeeze through one junction${where}` : `A busy junction${where}: vehicles keep waiting to get through`;
     // a stop on the junction or right beside it: a tram standing there blocks the way through,
     // priority or not
-    const beside = st.stations.find((q) => !q.bus && !q.ferry && !q.under && !q.high && Math.abs(q.x - x) + Math.abs(q.y - y) <= 1);
-    const fix = beside ? `Move ${headOf(st, beside.id)?.name ?? beside.name} a tile or two away from the junction: a tram standing at it blocks the way through`
+    const beside = under ? null : st.stations.find((q) => !q.bus && !q.ferry && !q.under && !q.high && Math.abs(q.x - x) + Math.abs(q.y - y) <= 1);
+    const fix = under ? (junctionPrioAt(st, x, y) ? "The signals already favour one line here: give it its own tunnel, or favour the busier line" : "Underground (B), the Traffic tool gives the busiest line right of way here")
+      : beside ? `Move ${headOf(st, beside.id)?.name ?? beside.name} a tile or two away from the junction: a tram standing at it blocks the way through`
       : through.length > 1 ? "Give one of them its own track (a street over, or a tunnel under), or the busiest line ⭐ priority" : "Give the main line ⭐ priority, or build a second route";
-    out.list.push({ kind: "junction", sev: 1 + Math.min(1.5, n / 12) + (through.length > 2 ? 0.4 : 0), x, y, lines: through, text: who, fix, beside: beside?.id ?? null });
+    out.list.push({ kind: "junction", sev: 1 + Math.min(1.5, n / 12) + (through.length > 2 ? 0.4 : 0), x, y, lines: through, text: who, fix, beside: beside?.id ?? null, under });
   }
   out.junctions = Object.keys(st.jam ?? {}).map(Number);
   for (const s of st.stations) {

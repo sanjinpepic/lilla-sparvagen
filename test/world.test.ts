@@ -3320,6 +3320,14 @@ describe("signals at metro junctions", () => {
     G.setJunctionPrio(st, 36, STREET_Y);
     expect((deserialize(serialize(st)) as any).junctionPrio[idx(36, STREET_Y)]).toBe(a.id);
   });
+  test("a jammed tunnel junction points to the signals, a jammed street one to the stop beside it", () => {
+    const { st } = metroT();
+    st.jam = { [idx(36, STREET_Y)]: 10 };
+    const q = problemReport(st).list.find((p: any) => p.kind === "junction");
+    expect(q.under).toBe(true);
+    expect(q.beside).toBe(null);
+    expect(q.fix).toContain("Underground");
+  });
   test("the favoured line waits less at the junction, and the other still runs", () => {
     const waits = (signal: boolean) => {
       const { st, a, b } = metroT();

@@ -1223,6 +1223,7 @@ function refreshProblems(force = false) {
     const ico = icon({ station: "people", line: "tram", unserved: "home", breakdown: "alert", worn: "wrench", depot: "depot", junction: "route", desire: "line", works: "sign", strike: "people", snow: "snow" }[q.kind] ?? "alert", 18);
     const row = `<button class="probRow sev${q.sev >= 2 ? 2 : q.sev >= 1.2 ? 1 : 0}" data-k="${k}" type="button"><span class="pi">${ico}</span><span><b>${esc(q.text)}</b><small>${esc(q.fix)}</small></span></button>`;
     if (q.settle) return `<div class="probItem">${row}${q.buses ? `<button class="probBuy" data-buses="1" type="button" title="Replacement buses: only a quarter stay in">Buses · ${krShort(q.buses.cost)}</button>` : ""}<button class="probBuy" data-settle="1" type="button" title="Pay the crews: the strike ends now, and the council likes it">Settle · ${krShort(q.settle.cost)}</button></div>`;
+    if (q.kind === "junction" && (q.beside != null || q.under)) return `<div class="probItem">${row}${q.beside != null ? `<button class="probBuy" data-movestop="${k}" type="button" title="Pick the stop up and put it a tile or two away from the junction">Move stop</button>` : `<button class="probBuy" data-signals="${k}" type="button" title="Go down to the tunnels with the Traffic tool to set the signals here">Signals</button>`}</div>`;
     if (q.plough) return `<div class="probItem">${row}<button class="probBuy" data-plough="1" type="button" title="The ploughs clear tracks and streets until the storm is over">Ploughs · ${krShort(q.plough.cost)}</button></div>`;
     if (q.hurry) return `<div class="probItem">${row}<button class="probBuy" data-hurry="${k}" type="button" title="Pay the crew to finish within the hour">Hurry · ${krShort(q.hurry.cost)}</button></div>`;
     if (q.upgrade) return `<div class="probItem">${row}<button class="probBuy" data-upgrade="${k}" type="button" title="Make ${esc(G.stationById(st, q.upgrade.id)?.name ?? "it")} a ${esc(q.upgrade.name.toLowerCase())}: faster boarding, room for more">Upgrade · ${krShort(q.upgrade.cost)}</button></div>`;
@@ -1264,6 +1265,13 @@ $("problemList").addEventListener("click", (e) => {
     const res = fn(st);
     if (res.ok) { play("buy"); flashHint(ok); } else { history.pop(); updateUndoButtons(); play("error"); flashHint(res.reason); }
     refreshProblems(true);
+    return;
+  }
+  const jq = fix?.dataset.movestop != null ? problems?.list[Number(fix.dataset.movestop)] : fix?.dataset.signals != null ? problems?.list[Number(fix.dataset.signals)] : null;
+  if (jq?.kind === "junction") {
+    R.flyTo(jq.x, jq.y, 12);
+    if (fix.dataset.movestop != null && G.stationById(st, jq.beside)) { if (underground) setUnderground(false); startMove(jq.beside); }
+    else { if (!underground) setUnderground(true); setTool("traffic"); }
     return;
   }
   const hq = fix?.dataset.hurry != null ? problems?.list[Number(fix.dataset.hurry)] : null;
