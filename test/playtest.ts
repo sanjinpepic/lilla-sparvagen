@@ -241,35 +241,21 @@ let reliefs = 0, prios = 0, timetabled = 0, megas = 0;
 const relieved = new Set<number>();
 let lastRelief = -1;
 function relief() {
-  if (!process.argv.includes("metro")) return; // off unless asked: its short L-shaped metros cost more than they relieve
-  // a line queueing nose to tail on its street track: a metro underneath between its ends, with
-  // stations every few tiles (where they meet the street stops, people change)
-  if ((st.era ?? 1) < 2 || st.money < 300000) return;
+  // a line queueing nose to tail with packed vehicles: a metro under its route, drafted the way the
+  // problems view offers it (platforms under its stops, a depot, two trains). Off with "nometro".
+  if (process.argv.includes("nometro") || st.money < 250000) return;
   const day = Math.floor(st.t / G.DAY);
   if (day === lastRelief) return;
   lastRelief = day;
-  const busy = st.lines.filter((l: any) => !l.ferry && !l.bus && !l.freight && !relieved.has(l.id) && (l.path?.length ?? 0) >= 10)
-    .map((l: any) => { const vs = st.vehicles.filter((v: any) => v.line === l.id); const q = vs.reduce((a: number, v: any) => a + (v.qSm ?? 0), 0) / Math.max(1, vs.length); return { l, q }; })
-    .filter((x: any) => x.q > 0.3).sort((a: any, b: any) => b.q - a.q)[0];
-  if (!busy) return;
-  relieved.add(busy.l.id);
-  const a = G.stationById(st, busy.l.stations[0]), b = G.stationById(st, busy.l.stations[busy.l.stations.length - 1]);
-  if (!a || !b) return;
-  const path = G.lPath(a.x, a.y, b.x, b.y);
-  const plan = G.planTrack(st, path, "tunnel");
-  if (!plan.ok || plan.cost > st.money - 150000) { log(`  week ${week + 1}: no metro under line ${busy.l.number}: ${plan.reason ?? "too dear " + plan.cost}`); return; }
-  G.buildTrack(st, path, "tunnel");
-  const ids: number[] = [];
-  for (let k = 0; k < path.length; k += 5) { const [x, y] = path[k]; const r = G.placeStation(st, x, y, G.UNDER); if (r.ok) ids.push(r.station.id); }
-  const [lx, ly] = path[path.length - 1];
-  const end = G.placeStation(st, lx, ly, G.UNDER);
-  if (end.ok) ids.push(end.station.id);
-  const r = ids.length >= 2 ? G.createLine(st, ids) : { ok: false, reason: "no stations" };
-  if (!r.ok) { log(`  week ${week + 1}: metro under line ${busy.l.number} failed: ${r.reason}`); return; }
-  ensureDepot(r.line);
-  for (let k = 0; k < 3; k++) G.buyVehicle(st, r.line.id, bestFast());
+  const q = G.problemReport(st).list.find((p: any) => p.relief && !relieved.has(p.line));
+  if (!q) return;
+  relieved.add(q.line);
+  const plan = G.planRelief(st, q.line);
+  if (!plan.ok || plan.cost > st.money - 150000) { log(`  week ${week + 1}: no metro under line ${G.lineById(st, q.line)?.number}: ${plan.reason ?? "too dear " + plan.cost}`); return; }
+  const r = G.buildRelief(st, q.line);
+  if (!r.ok) { log(`  week ${week + 1}: metro under line ${G.lineById(st, q.line)?.number} failed: ${r.reason}`); return; }
   reliefs++;
-  log(`  week ${week + 1}: metro line ${r.line.number} under line ${busy.l.number} (${ids.length} stations, ${plan.cost} kr of tunnel)`);
+  log(`  week ${week + 1}: metro line ${r.line.number} under line ${G.lineById(st, q.line)?.number} (${r.line.stations.length} stations, ${r.cost} kr)`);
 }
 function smarts() {
   const rep = G.problemReport(st);

@@ -1,7 +1,7 @@
 // The simulation: one step of the clock moves every vehicle along its route, boards and drops
 // passengers, spawns new ones where people live and work, and keeps the books. Split out of
 // world.js; world.js re-exports all of it.
-import { DISTRICTS, W, H, ZONE } from "./map.js";
+import { CITY, DISTRICTS, W, H, ZONE } from "./map.js";
 import { LINK_MODES, awayHours, linkFare, linkRunCost, linkUnits, railTripCost, runFreight, terminalOf } from "./intercity.js";
 import { rivalCut } from "./townhall.js";
 import { WORKS_SLOW, runStrikes, runWorks, strikeStops, worksAt } from "./disruptions.js";
@@ -464,7 +464,7 @@ export function step(st, dt) {
         s.angry = (s.angry ?? 0) + 0.2;
         return;
       }
-      at.waiting.push({ dest: dest.id, hop: route.hop, t0: st.t, fare: Math.round(fareBase(st, s, dest) * price.fareMult * (st.mode === "career" ? CAREER_FARE : 1)), hue: Math.floor(r() * 360), purpose, ...extra });
+      at.waiting.push({ dest: dest.id, hop: route.hop, t0: st.t, fare: Math.round(fareBase(st, s, dest) * price.fareMult * (st.mode === "career" ? CAREER_FARE * (CITY.fare ?? 1) : 1)), hue: Math.floor(r() * 360), purpose, ...extra });
     };
     // who sets off from here right now: commuters from homes, commuters from offices, day-trippers
     const flows = stationFlows(s, demand);

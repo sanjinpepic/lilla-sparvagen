@@ -218,6 +218,7 @@ const GOTEBORG = {
 // ---------------------------------------------------------------- Malmö
 const MALMO = {
   id: "malmo", name: "Malmö", country: "Sweden", paper: "Malmö Kuriren",
+  fare: 0.75, // small and dense: lines carry many on few vehicles, so a ride pays a little less here
   blurb: "By the Öresund: the canal-ringed old town, Malmöhus castle, Turning Torso in Västra hamnen, and out to Limhamn and Hyllie.",
   districts: {
     V: D("Västra hamnen", "modern", 8, 6, { ox: 2 }), C: D("Centrum", "city", 4, 15, { era3: "modern" }), K: D("Kirseberg", "suburb", 7, 3),
