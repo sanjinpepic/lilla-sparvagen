@@ -6,3 +6,9 @@ node_modules/
 Thumbs.db
 # personal Claude Code settings
 .claude/settings.local.json
+# the Android build
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk

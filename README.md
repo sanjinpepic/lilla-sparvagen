@@ -289,6 +289,18 @@ On your first career, a coach walks you through the basics in 13 steps:
 
 Each step lights up the button to use and moves on by itself once you've done it. Replay it from the menu (Esc).
 
+## On an Android phone
+
+`android/` wraps the game as an Android app: the files in `public/` are packed into the app and shown full screen (the phone's Back button works as Esc). Saves stay on the phone, in the app. To build it you need Java 17 or newer and the Android SDK (platform 35):
+
+```
+cd android
+echo "sdk.dir=/path/to/android-sdk" > local.properties   # or set ANDROID_HOME
+gradle assembleDebug
+```
+
+The APK lands in `android/app/build/outputs/apk/debug/app-debug.apk`. It's debug-signed: install it by opening it on the phone (allow installing from that app when asked).
+
 ## Settings and saves
 
 - **Share as a link** (menu, Esc): the whole city goes into the link itself (nothing is uploaded), and the link is copied for you. Whoever opens it gets a copy to look around or keep playing. A small city makes a link of about 20 KB and a big one about 40 KB; waiting crowds and riders on board are left out to keep it short.
