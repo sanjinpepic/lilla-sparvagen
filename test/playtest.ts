@@ -202,7 +202,7 @@ function spend() {
   if (process.argv.includes("nospend") || st.money < 120000) return;
   let budget = (st.money - 100000) / 2;
   const scored = st.lines.filter((l: any) => !l.ferry && !l.freight && !l.intercity && !l.broken && l.path).map((l: any) => {
-    const vs = st.vehicles.filter((v: any) => v.line === l.id && !v.depot);
+    const vs = st.vehicles.filter((v: any) => v.line === l.id);
     const cap = vs.reduce((a: number, v: any) => a + G.VEHICLES[v.type].cap, 0) || 1;
     const load = vs.reduce((a: number, v: any) => a + v.load.length, 0) / cap;
     const waiting = l.stations.reduce((a: number, id: number) => a + (G.stationById(st, id)?.waiting.length ?? 0), 0) / Math.max(1, l.stations.length);
@@ -210,7 +210,7 @@ function spend() {
     return { l, vs, need: load + waiting / 40, queued };
   }).filter((x: any) => x.vs.length && x.need > 0.8 && x.queued < G.QUEUE_FULL).sort((a: any, b: any) => b.need - a.need);
   for (const { l, vs } of scored) {
-    if (vs.length >= Math.max(6, Math.floor(l.path.length / 1.8))) continue;
+    if (vs.length >= Math.max(4, Math.floor(l.path.length / 2.5))) continue; // the same room tend() keeps to (else it sells them back)
     const type = vs[vs.length - 1].type, cost = G.VEHICLES[type].cost;
     if (cost > budget) continue;
     if (G.buyVehicle(st, l.id, type).ok) { bought++; budget -= cost; }
