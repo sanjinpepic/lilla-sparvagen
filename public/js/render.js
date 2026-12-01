@@ -7,7 +7,7 @@ import { MapControls } from "three/addons/controls/MapControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { W, H, DISTRICTS, LANDMARKS, ZONE, CITY, CITIES } from "./map.js";
-import { signalPhase, SIGNAL_CYCLE, isStreetJunction, ctlAt, idx, HAS, TUNNEL, N, E, S, WEST, PATIENCE, VEHICLES, lineById, isWater, stationAt, rampDir, EVENT_TYPES, GAME_HOUR, isOpenDistrict, junctionTiles, trafficLevels, drivesRight, drivable, rampUpDir, monthOf, megaList } from "./world.js";
+import { signalPhase, SIGNAL_CYCLE, isStreetJunction, ctlAt, idx, HAS, TUNNEL, N, E, S, WEST, PATIENCE, VEHICLES, lineById, isWater, stationAt, rampDir, EVENT_TYPES, GAME_HOUR, isOpenDistrict, junctionTiles, trafficLevels, drivesRight, drivable, rampUpDir, monthOf, megaList, vehiclePosition } from "./world.js";
 const G_CITY_SOUTH = () => CITY?.name === "Malmö"; // further south: the summer nights get a little darker
 import { MODEL, noseProfile, noseReach, colorOf } from "./fleet.js";
 import { hash, choose, colored, parts, LAND_TOP, RAIL_Y, WATER_Y, LANE, UNDER, MOUTH, DROP, PITCH, toWorld, FACADES, ROOFS, GLASS, LIT } from "./geo.js";
@@ -709,8 +709,41 @@ export function createRenderer(canvas) {
   // the tunnels (drawn by the track view) are what you see
   let underOn = false;
   const aboveGround = () => [cityscapeKit.bldGroup, furnitureKit.group, landmarksKit.group, townKit.group, lifeKit.group, trafficKit.carGroup, groundKit.lampGroup, seasonalKit.group];
+  // the ground goes dim (the glowing network stays bright on top), and every metro in a tunnel
+  // shows as a dot in its line's colour
+  const dimMat = new THREE.MeshBasicMaterial({ color: "#0b1020", transparent: true, opacity: 0.45, depthWrite: false });
+  const dim = new THREE.Mesh(new THREE.PlaneGeometry(W + 40, H + 40).rotateX(-Math.PI / 2), dimMat);
+  dim.position.y = LAND_TOP + 0.03;
+  dim.renderOrder = 19;
+  const dotMat = new THREE.MeshBasicMaterial({ depthTest: false, depthWrite: false });
+  const dots = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.17, 0.17, 0.03, 14), dotMat, 400);
+  dots.renderOrder = 21;
+  dots.frustumCulled = false;
+  dots.count = 0;
+  const dotM = new THREE.Matrix4(), dotC = new THREE.Color();
+  function updateDots() {
+    let n = 0;
+    for (const v of st.vehicles) {
+      if (n >= 400) break;
+      if (v.depot && !v.trip) continue;
+      const l = lineById(st, v.line), P = v.trip ? v.trip.path : l?.path;
+      if (!P) continue;
+      const k = Math.max(0, Math.min(P.length - 1, Math.round(v.trip ? v.trip.pos : v.pos)));
+      if (P[k]?.[2] !== -1) continue; // only those down in the tunnels
+      const p = vehiclePosition(st, v);
+      if (!p) continue;
+      const [wx, wz] = toWorld(p.x, p.y);
+      dots.setMatrixAt(n, dotM.makeTranslation(wx, LAND_TOP + 0.09, wz));
+      dots.setColorAt(n, dotC.set(l?.color ?? "#ffffff"));
+      n++;
+    }
+    dots.count = n;
+    dots.instanceMatrix.needsUpdate = true;
+    if (dots.instanceColor) dots.instanceColor.needsUpdate = true;
+  }
   function setUnderground(on) {
     underOn = on;
+    if (on) { scene.add(dim); scene.add(dots); } else { scene.remove(dim); scene.remove(dots); }
     if (!on) for (const g of aboveGround()) if (g) g.visible = true;
   }
   function update(dt, now) {
@@ -756,7 +789,7 @@ export function createRenderer(canvas) {
     auroraKit.update(t, lastTime?.night ?? 0, dt);
     furnitureKit.setDetail(camera.position.distanceTo(controls.target));
     if (st) { worksKit.updateWorks(t, now); lifeKit.updateStreetLife(); townKit.update(t, !st.backdrop && camera.position.distanceTo(controls.target) < 40); landKit.updateLandUse(); trackViewKit.updateTrackView(t); trackViewKit.updateLineView(); updateVehicles(t); updateBooms(now / 1000, boomDt(now)); updateWindowPeople(); updatePeople(t); updatePickMarker(t); updateFests(t); updateSnow(t); updateRain(t); animateStationPops(now); updateClouds(t, now); updateRises(now); updateOverlay(t); updateSmoke(t); updateSignals(); updateGuide(t); updatePlanes(t); updateCars(); updateBikesAndPeople(); updateTrafficView(t); }
-    if (underOn) for (const g of aboveGround()) if (g) g.visible = false;
+    if (underOn) { for (const g of aboveGround()) if (g) g.visible = false; if (st) updateDots(); }
     stepFly(now);
     if (followKit.follow) updateFollow(dt);
     if (!followKit.follow?.cab) {

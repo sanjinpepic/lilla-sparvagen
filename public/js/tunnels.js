@@ -273,6 +273,16 @@ export function createTunnels(ctx) {
       }
       // a lamp in the middle of the roof
       glows.push([cx, CE - 0.02, cz]);
+      // signals favouring one line here: a mast in the corner, its lamp in that line's colour
+      const fav = ctx.st.junctionPrio?.[hl.ty * W + hl.tx];
+      const fl = fav != null && ctx.st.lines.find((l) => l.id === fav);
+      if (fl) {
+        const mast = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.36, 0.03), new THREE.MeshLambertMaterial({ color: "#2b3035" }));
+        mast.position.set(cx + 0.43, FL + 0.18, cz + 0.43);
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), new THREE.MeshBasicMaterial({ color: fl.color }));
+        lamp.position.set(cx + 0.43, FL + 0.38, cz + 0.43);
+        tunnelGroup.add(mast, lamp);
+      }
     }
     // dead ends: an end wall the shape of the tunnel, and a red lamp on the buffer
     for (const cp of caps) {

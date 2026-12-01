@@ -738,7 +738,7 @@ canvas.addEventListener("pointerup", (e) => {
     const plan = G.planJunctionPrio(st, tile.x, tile.y);
     if (plan.ok) checkpoint("signals");
     const res = G.setJunctionPrio(st, tile.x, tile.y);
-    if (res.ok) { play("build"); renderPanel(); flashHint(res.line ? `Line ${res.line.number} has right of way here: the other lines wait for it (never for long).` : "Nobody has right of way here now: the lines take turns."); }
+    if (res.ok) { play("build"); R.rebuildTrack(); renderPanel(); flashHint(res.line ? `Line ${res.line.number} has right of way here: the other lines wait for it (never for long).` : "Nobody has right of way here now: the lines take turns."); }
     else { play("error"); flashHint(res.reason); }
   } else if (tool === "traffic" && !d.moved) {
     const plan = G.planJunction(st, tile.x, tile.y, trafficMode);
