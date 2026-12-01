@@ -8,6 +8,14 @@ export const getLang = () => lang;
 export function setLang(l) { lang = l === "sv" ? "sv" : "en"; if (typeof document !== "undefined") { document.documentElement.lang = lang; if (lang === "sv") startDom(); } }
 
 const SV = {
+  "What your network grew": "Det ditt nät fått att växa",
+  "Grew": "Växte",
+  "Lost when service went": "Förlorat när trafiken försvann",
+  "storeys built and standing": "våningar byggda och kvar",
+  "lost again": "förlorade igen",
+  "Replay": "Spela upp",
+  "Day": "Dag",
+  "Nothing has grown yet: busy stations grow the town round them.": "Inget har vuxit än: livliga stationer får staden att växa runt sig.",
   "Performance readout": "Prestandamätare",
   "Frames a second and what's drawn, in a corner (also F3). Handy to report how the game runs on your computer.": "Bilder per sekund och vad som ritas, i ett hörn (även F3). Bra för att berätta hur spelet går på din dator.",
   "The new tunnelbana": "Nya tunnelbanan",
@@ -529,6 +537,7 @@ const MEGA_SV = {
   "fewer people keep a car, all over town": "har färre folk bil, i hela staden",
 };
 const SV_PATTERNS = [
+  [/^(.+) has lost its trams: shops shut, and the people who came with the line are leaving\.$/, "$1 har förlorat sina spårvagnar: affärerna stänger, och de som kom med linjen flyttar därifrån."],
   [/^([\d\s\u00a0\u202f]+) \/ ([\d\s\u00a0\u202f]+) riders$/, "$1 / $2 resenärer"],
   [/^([\d\s\u00a0\u202f]+) \/ ([\d\s\u00a0\u202f]+) districts$/, "$1 / $2 stadsdelar"],
   [/^(.+): (\d+)\/(\d+) waiting, people giving up$/, "$1: $2/$3 väntar, folk ger upp"],

@@ -1,14 +1,14 @@
 // The simulation: one step of the clock moves every vehicle along its route, boards and drops
 // passengers, spawns new ones where people live and work, and keeps the books. Split out of
 // world.js; world.js re-exports all of it.
-import { DISTRICTS, W, ZONE } from "./map.js";
+import { DISTRICTS, W, H, ZONE } from "./map.js";
 import { LINK_MODES, awayHours, linkFare, linkRunCost, linkUnits, railTripCost, runFreight, terminalOf } from "./intercity.js";
 import { rivalCut } from "./townhall.js";
 import { WORKS_SLOW, runStrikes, runWorks, strikeStops, worksAt } from "./disruptions.js";
 import { congestionAt, rushFactor, trafficKey, updateTraffic } from "./carflow.js";
 import { advanceEra, eraDemand, runRequests } from "./council.js";
 import { oilCrisis, runHistory } from "./people.js";
-import { BREAK_BELOW, CAREER_FARE, DAY, FOLLOW_GAP, GAME_HOUR, ICE_SLOW, NEEDS_RAIL, OVERFLOW_LOSS, RAIN_PATIENCE, SEASONS, TRAFFIC_EVERY, VEHICLES, WEAR, WEEK, attachRandom, catchmentTiles, checkGoals, closeWeek, demandAt, emit, fareBase, groupOf, growCity, hasSurfaceTrack, headOf, holdForTimetable, iceOn, idx, isHead, isOpenDistrict, junctionHold, landValue, lineById, lineResting, lostWhy, lotAppeal, monthOf, museumStops, newDay, nightService, priceEffect, reachOf, roofFits, runHappenings, runningLines, seasonOf, shopShare, stationAt, stationById, stationFlows, stationLevel, tileJobs, tileRes, timeOf, trackKind, traffic, updateCatchment, updateModes, useOf, wageOf, weatherOf } from "./world.js";
+import { BREAK_BELOW, CAREER_FARE, DAY, FOLLOW_GAP, GAME_HOUR, ICE_SLOW, NEEDS_RAIL, OVERFLOW_LOSS, RAIN_PATIENCE, SEASONS, TRAFFIC_EVERY, VEHICLES, WEAR, WEEK, attachRandom, catchmentTiles, checkGoals, closeWeek, demandAt, emit, fareBase, groupOf, growCity, hasSurfaceTrack, headOf, holdForTimetable, iceOn, idx, isHead, isOpenDistrict, junctionHold, landValue, lineById, lineResting, lostWhy, lotAppeal, monthOf, museumStops, newDay, nightService, priceEffect, reachOf, roofFits, runHappenings, runningLines, seasonOf, shopShare, stationAt, stationById, stationFlows, stationLevel, tileJobs, tileRes, timeOf, trackKind, traffic, updateCatchment, updateModes, useOf, wageOf, weatherOf, reachMult, logGrowth } from "./world.js";
 
 // ---------------------------------------------------------------- simulation
 function stopStation(line, k) {
@@ -90,9 +90,10 @@ export function pickWeighted(r, items, weight) {
 function grow(st, s, n) {
   const r = st.rand;
   const tiles = catchmentTiles(s.x, s.y, reachOf(s));
+  const mult = reachMult(st, s); // a station that reaches many jobs grows faster, a dead end slower
   for (let k = 0; k < n; k++) {
     const i = tiles[Math.floor(r() * tiles.length)];
-    if (r() > 0.07 * lotAppeal(st, i)) continue; // a boulevard draws new building, a highway's noise keeps it away
+    if (r() > 0.07 * lotAppeal(st, i) * mult) continue; // a boulevard draws new building, a highway's noise keeps it away
     const d = DISTRICTS[st.grid[i]];
     if (!d || d.kind === "park" || !isOpenDistrict(st, st.grid[i]) || st.landmark[i] >= 0 || st.zone[i] !== ZONE.LOT || hasSurfaceTrack(st, i) || stationAt(st, i % W, (i / W) | 0) || st.level[i] >= 3) continue;
     const homes0 = tileRes(st, i), jobs0 = tileJobs(st, i);
@@ -109,6 +110,9 @@ function grow(st, s, n) {
     }
     st.level[i]++;
     st.levelVer = (st.levelVer ?? 0) + 1;
+    (st.grownLv ??= new Uint8Array(W * H))[i]++; // the network built this storey: it needs the network
+    if (st.shopClosed?.[i]) delete st.shopClosed[i];
+    logGrowth(st, i, 1);
     const dHomes = Math.round(tileRes(st, i) - homes0), dJobs = Math.round(tileJobs(st, i) - jobs0);
     s.grown ??= { homes: 0, jobs: 0, storeys: 0, shops: 0 };
     s.grown.homes += Math.max(0, dHomes); s.grown.jobs += Math.max(0, dJobs); s.grown.storeys++;

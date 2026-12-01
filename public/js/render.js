@@ -808,7 +808,7 @@ export function createRenderer(canvas) {
     sendRepair: (id) => lifeKit.sendRepair(id),
     repairDone: (id) => lifeKit.repairDone(id),
     /** The land-use view: homes, shops and parks tinted. */
-    setLandUse: (on) => landKit.setLandUse(on),
+    setLandUse: (on) => landKit.setLandUse(on), playGrowth: (fn) => landKit.playGrowth(fn), get growthReplaying() { return landKit.replaying; },
     /** The whole track network drawn over the map (tunnels too), while building. */
     setTrackView: (on) => trackViewKit.setTrackView(on),
     /** Every line's route in its colour over the map, while drawing or editing lines. */

@@ -1325,3 +1325,5 @@ button:focus-visible, [role="button"]:focus-visible, .tool:focus-visible, .tab:f
 /* the performance readout (F3) */
 .perfBox { position: fixed; left: 12px; top: 86px; z-index: 30; padding: 6px 10px; border-radius: 8px; background: rgba(13, 23, 48, 0.82); color: #e9f0f6; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; pointer-events: none; }
 .perfBox b { color: #a8f08a; }
+.landLegend .replayDay { font-weight: 400; opacity: 0.75; margin-left: 6px; }
+.landLegend [data-replay] { margin-left: 4px; }

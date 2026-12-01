@@ -3006,3 +3006,53 @@ describe("the economy over the eras", () => {
     expect(st.vehicles.length).toBe(1);
   });
 });
+
+describe("the city answers the network", () => {
+  test("a station that reaches more jobs grows faster than a dead end", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    // one long line through the middle, and a lonely two-stop stub
+    const long = lPath(30, STREET_Y, 50, STREET_Y);
+    expect(buildTrack(st, long).ok).toBe(true);
+    const ids = [30, 35, 40, 45, 50].map((x) => placeStation(st, x, STREET_Y).station.id);
+    const l1 = createLine(st, ids).line;
+    for (let k = 0; k < 4; k++) buyVehicle(st, l1.id);
+    const [a, b] = starter(st, 40, 42, STREET_Y + 6);
+    const l2 = createLine(st, [a.id, b.id]).line;
+    buyVehicle(st, l2.id);
+    for (const s of st.stations) G.updateCatchment(st, s);
+    const mid = G.stationById(st, ids[2]), stub = G.stationById(st, a.id);
+    expect(G.reachMult(st, mid)).toBeGreaterThan(G.reachMult(st, stub));
+    expect(G.reachMult(st, stub)).toBeGreaterThanOrEqual(0.5);
+  });
+  test("close the line and what it built comes down, shops first; the old city stays", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    const [a, b] = starter(st, 40, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    buyVehicle(st, line.id);
+    // pretend the line grew two storeys on a lot by the stop, one of them a shop
+    const i = G.catchmentTiles(a.x, a.y, 2).find((j: number) => st.zone[j] === ZONE.LOT && st.landmark[j] < 0 && st.level[j] > 0)!;
+    const base = st.level[i];
+    st.level[i] += 2; st.grownLv = st.grownLv ?? new Uint8Array(W * H); st.grownLv[i] = 2; st.use[i] = 1;
+    // served: nothing comes down
+    for (let k = 0; k < 20; k++) G.runDecline(st);
+    expect(st.level[i]).toBe(base + 2);
+    // the line goes: day by day, the shop shuts, then the storeys come down to what stood before
+    G.deleteLine(st, line.id);
+    for (let k = 0; k < 60; k++) G.runDecline(st);
+    expect(st.use[i]).toBe(0);
+    expect(st.level[i]).toBe(base);
+    expect(st.grownLv[i]).toBe(0);
+    expect(G.growthEvents(st).filter((e: any) => e.i === i && e.d < 0).length).toBe(2);
+  });
+  test("what the network built is saved, and older saves keep their growth for good", () => {
+    const st: any = newGame();
+    st.grownLv = new Uint8Array(W * H); st.grownLv[100] = 3;
+    const back: any = G.deserialize(G.serialize(st));
+    expect(back.grownLv[100]).toBe(3);
+    const o = JSON.parse(G.serialize(st)); delete o.grownLv; o.format = 2;
+    const old: any = G.deserialize(JSON.stringify(o));
+    expect(old.grownLv.every((v: number) => v === 0)).toBe(true);
+  });
+});

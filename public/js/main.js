@@ -1862,7 +1862,7 @@ function frame(ts) {
     tickTutorial();
     if (R.following && ts - lastFollowHud > 150) { lastFollowHud = ts; updateFollowHud(); }
     if (ts - lastMini > 100) { drawMinimap(); lastMini = ts; }
-    if (ts - lastPanel > 1000) renderPanelSoft();
+    if (ts - lastPanel > 1000) { renderPanelSoft(); refreshGrowthLegend(); }
     if (ts - lastNews > 22000) news(pickNews());
     if (ts - lastChatter > 3500 && speed > 0) {
       lastChatter = ts;
@@ -1920,7 +1920,7 @@ const uiKit = createInterface({
 /** The land-use view (U): homes orange, shops and offices blue, parks green, with a little legend. */
 /** U: homes and shops → land value → noise and air → off. A button can ask for a view (true = homes and shops). */
 function toggleLandUse(want) {
-  const order = [false, "use", "value", "noise"];
+  const order = [false, "use", "value", "noise", "growth"];
   const now = R.landUseOn || false;
   const on = want === undefined ? order[(order.indexOf(now) + 1) % order.length] : want === true ? "use" : want;
   R.setLandUse(on);
@@ -1930,9 +1930,36 @@ function toggleLandUse(want) {
   const grad = (cs) => `<i class="ramp" style="background:linear-gradient(90deg,${cs.join(",")})"></i>`;
   leg.innerHTML = on === "value" ? `<b>${tr("Land value")}</b><span>${tr("cheap")} ${grad(["#3a6fb0", "#5aa7a0", "#9bc96a", "#f2c23a", "#e0453a"])} ${tr("dear")}</span><small>${tr("Up near your stops and along boulevards, down by busy roads. Dear blocks turn to offices.")}</small><kbd>U</kbd>`
     : on === "noise" ? `<b>${tr("Noise and air")}</b><span>${tr("quiet")} ${grad(["#7fc47a", "#d9d36a", "#f29a3a", "#d8452f", "#7a1f3a"])} ${tr("loud")}</span><small>${tr("From the cars, lorries and highways; a little from trains. Fewer cars, cleaner air.")}</small><kbd>U</kbd>`
+    : on === "growth" ? growthLegend()
     : `<b>${tr("Homes and shops")}</b><span><i style="background:#f29a3a"></i>${tr("Homes")}</span><span><i style="background:#3d7fd1"></i>${tr("Shops and offices")}</span><span><i style="background:#59b36b"></i>${tr("Parks")}</span><kbd>U</kbd>`;
   leg.hidden = !on;
+  leg.querySelector("[data-replay]")?.addEventListener("click", replayGrowth);
   renderPanel();
+}
+/** The growth view's legend: what the network built and lost, and the replay button. */
+function growthLegend(day = null) {
+  const g = G.growthTotals(st);
+  const when = day == null ? "" : ` <span class="replayDay">${esc(tr("Day"))} ${day + 1}</span>`;
+  return `<b>${tr("What your network grew")}${when}</b><span><i style="background:#3f9d3a"></i>${tr("Grew")}</span><span><i style="background:#d8452f"></i>${tr("Lost when service went")}</span><small>${g.built.toLocaleString("sv-SE")} ${tr("storeys built and standing")}, ${g.lost.toLocaleString("sv-SE")} ${tr("lost again")}.</small><button class="btn small" data-replay type="button">${icon("play", 14)} ${tr("Replay")}</button><kbd>U</kbd>`;
+}
+/** Keep the growth view's numbers current (not while the replay runs). */
+function refreshGrowthLegend() {
+  if (R.landUseOn !== "growth" || R.growthReplaying) return;
+  const leg = document.getElementById("landLegend");
+  const small = leg?.querySelector("small");
+  if (!small) return;
+  const g = G.growthTotals(st);
+  small.textContent = `${g.built.toLocaleString("sv-SE")} ${tr("storeys built and standing")}, ${g.lost.toLocaleString("sv-SE")} ${tr("lost again")}.`;
+}
+function replayGrowth() {
+  const leg = document.getElementById("landLegend");
+  const ok = R.playGrowth((day) => {
+    if (!leg) return;
+    leg.innerHTML = growthLegend(day);
+    leg.querySelector("[data-replay]")?.addEventListener("click", replayGrowth);
+  });
+  if (!ok) flashHint(tr("Nothing has grown yet: busy stations grow the town round them."));
+  else play("click");
 }
 
 // ---------------------------------------------------------------- boot (last, once every piece above exists)

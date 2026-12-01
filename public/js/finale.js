@@ -128,6 +128,8 @@ function drainEvents() {
       ctx.floatAt(ev.station, "bubble angry", ctx.SAY_ANGRY[Math.floor(Math.random() * ctx.SAY_ANGRY.length)]);
       play("grumpy", 1500);
       if (Math.random() < 0.15) ctx.news(`${G.headOf(ctx.st, ev.station)?.name ?? "A station"} passengers getting grumpy. "Where are the trams?"`);
+    } else if (ev.type === "decline") {
+      markBuildings(); // storeys coming down where the service went
     } else if (ev.type === "grow") {
       markBuildings();
       // up it goes: scaffolding, a crane, workers (or just a pop when the city's very busy)

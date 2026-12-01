@@ -23,6 +23,8 @@ export * from "./junctions.js";
 export * from "./carflow.js";
 export * from "./disruptions.js";
 export * from "./intercity.js";
+import { runDecline } from "./urban.js";
+export * from "./urban.js";
 export * from "./townhall.js";
 
 export const N = 1, E = 2, S = 4, WEST = 8, HAS = 16, TUNNEL = 32;
@@ -1363,7 +1365,7 @@ function unpackPassenger(a) {
 // The save's layout, step by step: each step's migration brings a save one step up. A save with no
 // `format` predates the numbering (format 1): everything since is filled in by the defaults below
 // and by MIGRATIONS[1]. A save from a newer game than this one is refused rather than garbled.
-export const SAVE_FORMAT = 2;
+export const SAVE_FORMAT = 3;
 const MIGRATIONS = {
   // 1 → 2: roadworks got ids and an end time from the start; the town hall's books (loans, bonds) are lists
   1: (o) => {
@@ -1371,6 +1373,9 @@ const MIGRATIONS = {
     for (const w of o.works) w.id ??= (o.worksId = (o.worksId ?? 0) + 1);
     if (o.loans && !Array.isArray(o.loans)) o.loans = [];
   },
+  // 2 -> 3: storeys the network built are counted per lot (they come down when service goes);
+  // what grew before stays for good, so the count starts at nothing
+  2: (o) => { o.grownLv ??= null; o.growLog ??= []; },
 };
 /** Bring a parsed save up to SAVE_FORMAT, one step at a time. */
 export function migrate(o) {
@@ -1385,7 +1390,7 @@ export function serialize(st) {
   const o = { ...st, events: [], format: SAVE_FORMAT };
   o.stations = st.stations.map((s) => (s.waiting?.length ? { ...s, waiting: s.waiting.map(packPassenger) } : s));
   o.vehicles = st.vehicles.map((v) => (v.load?.length ? { ...v, load: v.load.map(packPassenger) } : v));
-  for (const k of ["level", "variant", "use", "landmark", "track", "deep", "high", "zone", "road", "roadType", "roadDir", "fast", "streetRule", "streetSign"]) if (st[k]) o[k] = Array.from(st[k]);
+  for (const k of ["level", "variant", "use", "landmark", "track", "deep", "high", "zone", "road", "roadType", "roadDir", "fast", "streetRule", "streetSign", "grownLv"]) if (st[k]) o[k] = Array.from(st[k]);
   return JSON.stringify(o);
 }
 
@@ -1408,6 +1413,7 @@ export function deserialize(json) {
   for (const k of ["roadType", "roadDir", "fast"]) o[k] = o[k] ? Uint8Array.from(o[k]) : new Uint8Array(W * H);
   o.streetRule = o.streetRule ? Uint8Array.from(o.streetRule) : new Uint8Array(W * H);
   o.streetSign = o.streetSign ? Uint8Array.from(o.streetSign) : new Uint8Array(W * H);
+  o.grownLv = o.grownLv ? Uint8Array.from(o.grownLv) : new Uint8Array(W * H); // older saves: what grew before stays for good
   o.junctionCtl ??= {};
   o.works ??= [];
   o.autoCtl ??= {};
@@ -1523,6 +1529,7 @@ export function nightService(st) {
 export function newDay(st) {
   // the council forgets: low trust creeps back up a little each day
   if (st.mode === "career" && (st.trust ?? 50) < 40) st.trust = Math.min(40, st.trust + TRUST_DRIFT);
+  runDecline(st); // lots that lost their service let go of what the network built there
   if (st.money < 0) {
     const interest = Math.round(-st.money * INTEREST);
     st.money -= interest;
