@@ -575,6 +575,8 @@ const MEGA_SV = {
   "fewer people keep a car, all over town": "har färre folk bil, i hela staden",
 };
 const SV_PATTERNS = [
+  [/^([\d\s\u00a0\u202f]+) people gave up yesterday\. (?:Line (\d+) is|Lines (.+) are) full: buy vehicles there \(press P, then Buy\) before you open more lines\.$/, (_, n, one, many) => `${n} gav upp i går. ${one ? `Linje ${one} är` : `Linjerna ${many.replace(" and ", " och ")} är`} full${one ? "" : "a"}: köp fordon där (tryck P, sedan Köp) innan du öppnar fler linjer.`],
+  [/^A new era, and more riders than your network carries: only (\d+)% were happy\. The council gives you a week to catch up: add vehicles where lines are packed \(press P to see where\)\.$/, "En ny epok, och fler resenärer än ditt nät klarar: bara $1 % var nöjda. Fullmäktige ger dig en vecka att komma ikapp: sätt in fler fordon där linjerna är fulla (tryck P för att se var)."],
   [/^Add (.+) at the end$/, "Lägg till $1 sist"],
   [/^(?:(\d+) on (?:its|their) way from the depot\. )?(?:The depot is (\d+) tiles from the line: new vehicles take a while to get there\. A depot nearer the line saves the trip\.)?$/, (_, n, far) => `${n ? `${n} på väg från depån. ` : ""}${far ? `Depån ligger ${far} rutor från linjen: nya fordon tar ett tag att komma dit. En depå närmare linjen sparar resan.` : ""}`],
   [/^(?:Line (\d+) has right of way here · )?(?:Give line (\d+) right of way|Take the signals' favour away)( · .+)?$/, (_, now, next, cost) => `${now ? `Linje ${now} har företräde här · ` : ""}${next ? `Ge linje ${next} företräde` : "Ta bort signalernas företräde"}${cost ?? ""}`],

@@ -3438,3 +3438,34 @@ describe("editing lines", () => {
     expect(l.broken).toBe(false);
   });
 });
+
+describe("the mid-game crunch", () => {
+  test("a new era gets a week's grace from the council", () => {
+    const st: any = startMode("career", { seed: 3 });
+    st.weeks = [{}, {}, {}, {}]; // past the first weeks' grace
+    st.era = 2; st.eraAt = st.t;
+    st.weekStart = { t: st.t, delivered: 0, gaveUp: 0, earned: 0, money: 0, runCost: 0, spent: 0, trips: {}, lost: {} };
+    st.delivered = 100; st.gaveUp = 400; st.strikes = 1; // a bad week, after a warning
+    const lines = st.lines.length;
+    const r = closeWeek(st);
+    expect(st.lines.length).toBe(lines); // no line closed
+    expect(r.verdict.some((v: any) => /new era/.test(v.text))).toBe(true);
+  });
+  test("when many give up at full lines, the news says which and what helps", () => {
+    const st: any = newGame();
+    st.mode = "free"; st.money = 1e6;
+    const [a, b] = starter(st, 24, 40);
+    const line = createLine(st, [a.id, b.id]).line;
+    buyVehicle(st, line.id);
+    for (let k = 0; k < 300; k++) a.waiting.push({ dest: b.id, born: st.t, home: a.id } as any);
+    run(st, 20);
+    st.dayMark = { delivered: st.delivered, gaveUp: st.gaveUp };
+    st.gaveUp += 500;
+    const n = st.events.length;
+    G.newDay(st);
+    const news = st.events.slice(n).filter((e: any) => e.type === "news").map((e: any) => e.text).join(" ");
+    expect(problemReport(st).list.some((q: any) => q.buy)).toBe(true);
+    expect(news).toMatch(/gave up yesterday\. Line \d+ is full/);
+    expect(st.dayMark.gaveUp).toBe(st.gaveUp);
+  });
+});

@@ -1567,12 +1567,29 @@ export function newDay(st) {
   // the council forgets: low trust creeps back up a little each day
   if (st.mode === "career" && (st.trust ?? 50) < 40) st.trust = Math.min(40, st.trust + TRUST_DRIFT);
   runDecline(st); // lots that lost their service let go of what the network built there
+  adviseFull(st);
   if (st.money < 0) {
     const interest = Math.round(-st.money * INTEREST);
     st.money -= interest;
     st.interestPaid = (st.interestPaid ?? 0) + interest;
     emit(st, { type: "interest", amount: interest });
   }
+}
+
+/** Once a day: if many gave up because lines are full, say which and what helps (every other day at most). */
+export const ADVISE_SHARE = 0.25;
+function adviseFull(st) {
+  const mark = st.dayMark ?? { delivered: st.delivered, gaveUp: st.gaveUp };
+  st.dayMark = { delivered: st.delivered, gaveUp: st.gaveUp };
+  if (st.backdrop || (st.mode !== "career" && st.mode !== "free" && st.mode !== "week")) return;
+  const rode = st.delivered - mark.delivered, lost = st.gaveUp - mark.gaveUp;
+  if (lost < 200 || lost / Math.max(1, rode + lost) < ADVISE_SHARE || st.t < (st.adviseAt ?? 0)) return;
+  const full = problemReport(st).list.filter((q) => q.buy).map((q) => lineById(st, q.buy.line)?.number).filter((n) => n != null);
+  const lines = [...new Set(full)].slice(0, 3);
+  if (!lines.length) return;
+  st.adviseAt = st.t + DAY * 2;
+  const which = lines.length === 1 ? `Line ${lines[0]} is` : `Lines ${lines.slice(0, -1).join(", ")} and ${lines[lines.length - 1]} are`;
+  emit(st, { type: "news", text: `${lost.toLocaleString("sv-SE")} people gave up yesterday. ${which} full: buy vehicles there (press P, then Buy) before you open more lines.` });
 }
 
 /** Sunday night: count the week, pay the grant, and let the council have its say. */
@@ -1588,6 +1605,8 @@ export function closeWeek(st) {
   const council = !st.mode || st.mode === "career" || st.mode === "week";
   // a new Stockholm gets three weeks to settle in before the council closes lines or sells vehicles
   const grace = st.mode === "career" && (st.weeks?.length ?? 0) < GRACE_WEEKS;
+  // and a new era (more riders all at once) gets the rest of that week and the next to catch up
+  const eraGrace = st.mode === "career" && (st.era ?? 1) > 1 && st.eraAt != null && st.t - st.eraAt < WEEK * 1.5;
   const trustMult = 0.7 + (st.trust ?? 50) * 0.008; // 0.7x at no trust, 1.5x at full trust
   // it subsidises a network that costs more than it takes in, not one that makes a profit
   const surplus = Math.max(0, fares - running - ((st.serviceCost ?? 0) - (w0.serviceCost ?? 0)));
@@ -1611,7 +1630,7 @@ export function closeWeek(st) {
   // two bad weeks in a row and the council closes your worst line
   const verdict = [];
   if (st.mode === "career" && riders + lost > 100) st.trust = Math.max(0, Math.min(100, (st.trust ?? 50) + TRUST_BY_GRADE[grade]));
-  if (council && !grace && happy < BAD_WEEK && riders + lost > 100) {
+  if (council && !grace && !eraGrace && happy < BAD_WEEK && riders + lost > 100) {
     st.strikes = (st.strikes ?? 0) + 1;
     if (st.strikes >= 2) {
       const lineLoss = (l) => l.stations.reduce((a, id) => a + ((stationById(st, id)?.lost ?? 0) - (w0.lost[id] ?? 0)), 0);
@@ -1624,9 +1643,10 @@ export function closeWeek(st) {
       st.strikes = 0;
     } else verdict.push({ kind: "warning", text: "Warning from the council: another week like this and they close your worst line." });
   } else st.strikes = 0;
+  if (council && !grace && eraGrace && happy < BAD_WEEK && riders + lost > 100) verdict.push({ kind: "warning", text: `A new era, and more riders than your network carries: only ${Math.round(happy * 100)}% were happy. The council gives you a week to catch up: add vehicles where lines are packed (press P to see where).` });
   if (council && grace && happy < BAD_WEEK && riders + lost > 100) verdict.push({ kind: "warning", text: `The council is watching: only ${Math.round(happy * 100)}% of riders were happy. Add vehicles where lines are packed (press P to see where). From week ${GRACE_WEEKS + 1}, bad weeks have consequences.` });
   // deep in debt: the council sells vehicles to pay it off
-  if (council && !grace && st.money < BANKRUPT) {
+  if (council && !grace && !eraGrace && st.money < BANKRUPT) {
     // newest first, at most a third of the fleet a week, and never a line's last vehicle: a
     // network that still runs can earn its way back
     let sold = 0;
