@@ -1341,3 +1341,4 @@ button:focus-visible, [role="button"]:focus-visible, .tool:focus-visible, .tab:f
 /* underground, the Traffic tiles are for the streets: the tool sets signals in the tunnels instead */
 body.underground .catTiles[data-sub="traffic"] .tool .price { visibility: hidden; }
 body.underground .catTiles[data-sub="traffic"] .tool:not(.active) { opacity: 0.45; }
+.lpNote { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; font-weight: 700; color: var(--muted); margin: 4px 0; }

@@ -41,17 +41,40 @@ function placeAlong(tiles: number[][], every = 7) {
 /** A depot the line can reach (new games need one before any vehicle): a short siding off one of
  * its stations, tried in every direction. */
 function ensureDepot(l: any) {
-  if (!st.depotRule || l.ferry || G.depotsFor(st, l).length) return true;
-  for (const id of [l.stations[0], l.stations[l.stations.length - 1], ...l.stations]) {
-    const s = G.stationById(st, id);
-    if (!s || s.under || s.high) continue;
+  if (!st.depotRule || l.ferry) return true;
+  const near = () => { const r = G.depotRoute(st, l); return !!r && r.path.length <= 24; };
+  if (near()) return true;
+  if (l.bus) {
+    // a bus garage on a lot beside a street near one of its stops
+    for (const id of l.stations) {
+      const s = G.stationById(st, id);
+      if (!s) continue;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        if (G.canPlaceDepot(st, s.x + dx, s.y + dy).ok && G.placeDepot(st, s.x + dx, s.y + dy).ok && near()) return true;
+      }
+    }
+    return !!G.depotRoute(st, l);
+  }
+  // a siding straight on past the end of the line, so the depot doesn't make a junction at a stop
+  const P = l.path ?? [];
+  for (const [a, b] of [[P[0], P[1]], [P[P.length - 1], P[P.length - 2]]]) {
+    if (!a || !b || a[2] || b[2]) continue;
+    const dx = Math.sign(a[0] - b[0]), dy = Math.sign(a[1] - b[1]);
+    const ex = a[0] + dx * 2, ey = a[1] + dy * 2;
+    if (!G.buildTrack(st, G.lPath(a[0], a[1], ex, ey)).ok) continue;
+    if (G.placeDepot(st, ex, ey).ok && near()) return true;
+  }
+  // else a short spur off the track a few tiles from a terminus (not off the stop itself)
+  for (const k of [3, P.length - 4, 5, P.length - 6]) {
+    const a = P[k];
+    if (!a || a[2] || G.stationAt(st, a[0], a[1])) continue;
     for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
-      const sx = s.x + dx * 2, sy = s.y + dy * 2;
-      if (!G.buildTrack(st, G.lPath(s.x, s.y, sx, sy)).ok) continue;
-      if (G.placeDepot(st, sx, sy).ok && G.depotsFor(st, l).length) return true;
+      const sx = a[0] + dx * 2, sy = a[1] + dy * 2;
+      if (!G.buildTrack(st, G.lPath(a[0], a[1], sx, sy)).ok) continue;
+      if (G.placeDepot(st, sx, sy).ok && near()) return true;
     }
   }
-  return G.depotsFor(st, l).length > 0;
+  return !!G.depotRoute(st, l);
 }
 // ---------------------------------------------------------------- opening: a long street line + depot
 // In Stockholm, Hornsgatan; elsewhere the longest straight street through the open districts.

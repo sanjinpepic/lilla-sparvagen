@@ -139,7 +139,7 @@ function lineRowHtml(l) {
 function vehicleRowHtml(v, l) {
   const m = MODEL[v.type] ?? MODEL.tram;
   const cond = Math.round((v.cond ?? 1) * 100);
-  const state = v.broken > 0 ? `<span class="bad">${icon("alert", 13)} Broken down</span>` : v.depot ? "In the depot" : `${v.load.length} / ${m.cap} aboard`;
+  const state = v.broken > 0 ? `<span class="bad">${icon("alert", 13)} Broken down</span>` : v.depot ? (v.trip ? "On its way from the depot" : "In the depot") : `${v.load.length} / ${m.cap} aboard`;
   const others = ctx.st.lines.filter((q) => q.id !== l.id && G.canTransfer(ctx.st, v.id, q.id).ok);
   return `<div class="vehRow">
     <span class="sw" style="background:${m.colors.body};border-color:${m.colors.stripe}" aria-hidden="true"></span>
@@ -181,6 +181,15 @@ function linePageHtml(l) {
     ${stopsHtml}
     ${isEditing ? `<div class="row"><button class="btn ghost" data-act="toggleLoop" ${l.stations.length < 3 ? "disabled" : ""}>${l.loop ? "Make it end-to-end" : "Make it a loop"}</button><button class="btn ghost" data-act="reverse">Reverse order</button></div><div class="lineStops">Click stations on the map to add or remove them.</div>` : ""}
     ${l.broken ? `<div class="broken">${icon("alert", 15)} Track is missing between these stations</div>` : ""}
+    ${(() => {
+      // vehicles roll out of a depot: say so if it's a long way off, or if one's on its way now
+      if (!G.depotRuleOn(ctx.st, l) || l.broken) return "";
+      const r = G.depotRoute(ctx.st, l), coming = vs.filter((v) => v.trip).length;
+      if (!r) return "";
+      const far = r.path.length > 24;
+      if (!far && !coming) return "";
+      return `<div class="lpNote">${icon("depot", 15)} ${coming ? `${coming} on ${coming === 1 ? "its" : "their"} way from the depot. ` : ""}${far ? `The depot is ${r.path.length - 1} tiles from the line: new vehicles take a while to get there. A depot nearer the line saves the trip.` : ""}</div>`;
+    })()}
     <div class="lpStats">
       <div><small>Status</small><b class="${st.cls}">${st.text}</b></div>
       <div><small>A vehicle every</small><b>${ls ? `~${Math.max(1, Math.round(ls.every))} min` : "–"}</b></div>
