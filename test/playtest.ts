@@ -221,3 +221,6 @@ while (week < WEEKS) {
 log(`weather: ${weatherLog.join(", ") || "none"}`);
 log(`history: ${seen.history.join(", ") || "none"} · residents switched ${seen.switched}`);
 log(`eras: ${seen.eras.join("; ") || "still 1904"} · requests done ${seen.requestsDone}, missed ${seen.requestsFailed} · goals ${st.goals.filter((g: any) => g.done).map((g: any) => g.id).join(",")} · ${((Date.now() - t0) / 1000).toFixed(0)}s`);
+// save=path: keep the city the bot built (to load in the browser with ?slot=…, or to profile)
+const saveArg = process.argv.find((a) => a.startsWith("save="));
+if (saveArg) { require("fs").writeFileSync(saveArg.slice(5), G.serialize(st)); log(`saved to ${saveArg.slice(5)}`); }

@@ -119,7 +119,7 @@ export function createStreetLife(ctx) {
       if (!isHead(s) || s.ferry || s.airport || !near(s.x, s.y)) continue;
       const want = Math.round(Math.min(10, (1.5 + s.waiting.length * 0.2) * busy));
       const mine = walkers.filter((w) => w.sid === s.id).length;
-      if (mine >= want || walkers.length >= MAX_WALKERS || Math.random() > dtGame * 1.5) continue;
+      if (mine >= want * level || walkers.length >= MAX_WALKERS * level || Math.random() > dtGame * 1.5) continue;
       const r = routesFor(st, s);
       // mornings: out of the homes to the stop, and off the tram to the shops and offices; evenings the other way
       const toStation = Math.random() < 0.5;
@@ -283,7 +283,7 @@ export function createStreetLife(ctx) {
     // deliveries come in the morning and early afternoon
     const often = hour >= 6 && hour < 15 ? 1 : hour >= 15 && hour < 19 ? 0.4 : 0.05;
     nextVan -= dtGame * often;
-    if (nextVan <= 0 && vans.length < MAX_VANS) { nextVan = 4 + Math.random() * 6; spawnVan(st, near, target); }
+    if (nextVan <= 0 && vans.length < Math.round(MAX_VANS * level)) { nextVan = 4 + Math.random() * 6; spawnVan(st, near, target); }
     for (let k = vans.length - 1; k >= 0; k--) {
       const v = vans[k];
       const path = v.legs[v.leg];
@@ -480,6 +480,8 @@ export function createStreetLife(ctx) {
   }
 
   // ---------------------------------------------------------------- every frame
+  // the Street life setting: 1 full, 0.5 light (half the walkers and vans, no café tables), 0 off
+  let level = 1;
   function updateStreetLife() {
     const st = ctx.st;
     if (!st || st.backdrop) return;
@@ -492,8 +494,9 @@ export function createStreetLife(ctx) {
     const { hour, weekend } = timeOf(st);
     const rain = ctx.eventsKit.rainAmt ?? 0;
     updateWalkers(st, dtGame, near, hour, weekend, rain);
+    if (level < 1) cafes.count = parasols.count = sitters.count = 0;
     churchBell(st, hour, target, camDist);
-    updateCafes(st, hour, ctx.cityscapeKit.season, rain, near);
+    if (level >= 1) updateCafes(st, hour, ctx.cityscapeKit.season, rain, near);
     if (camDist < 40) updateVans(st, dtGame, near, hour, target);
     const now = performance.now(), dt = Math.min(0.1, (now - (lastNow || now)) / 1000);
     lastNow = now;
@@ -516,5 +519,5 @@ export function createStreetLife(ctx) {
     lastT = null;
   }
 
-  return { setSound(fn) { sound = fn; }, updateStreetLife, resetStreetLife, sendRepair, repairDone, get repairCount() { return repairs.size; }, get walkerCount() { return walkers.length; }, get vanCount() { return vans.length; }, get cafeCount() { return cafes.count; } };
+  return { setSound(fn) { sound = fn; }, setLevel(v) { level = v; }, updateStreetLife, resetStreetLife, sendRepair, repairDone, get repairCount() { return repairs.size; }, get walkerCount() { return walkers.length; }, get vanCount() { return vans.length; }, get cafeCount() { return cafes.count; } };
 }

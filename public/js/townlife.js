@@ -28,7 +28,7 @@ export function createTownLife(ctx) {
   };
   const meshes = {};
   for (const [k, g] of Object.entries(GEO)) { const m = new THREE.InstancedMesh(g, ctx.vcMat, 80); m.count = 0; m.frustumCulled = false; m.castShadow = true; group.add(m); meshes[k] = m; }
-  let agents = [];
+  let agents = [], level = 1; // the Street life setting
   const isStreet = (x, y) => x >= 0 && y >= 0 && x < W && y < H && ctx.st.zone[y * W + x] === ZONE.STREET;
 
   function build() {
@@ -69,9 +69,10 @@ export function createTownLife(ctx) {
   function update(t, life) {
     const st = ctx.st;
     for (const m of Object.values(meshes)) m.count = 0;
-    if (!st || !life) return;
+    if (!st || !life || !level) return;
     const { hour, weekend } = timeOf(st), rain = ctx.rainAmt ?? 0;
-    for (const a of agents) {
+    for (const [k, a] of agents.entries()) {
+      if (level < 1 && k % 2) continue; // Light: every other one
       if (!out(a.kind, hour, weekend, rain)) continue;
       const m = meshes[a.kind];
       if (m.count >= 80) continue;
@@ -90,5 +91,5 @@ export function createTownLife(ctx) {
     }
     for (const m of Object.values(meshes)) m.instanceMatrix.needsUpdate = true;
   }
-  return { build, update };
+  return { build, update, setLevel(v) { level = v; } };
 }
