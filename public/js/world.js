@@ -1360,9 +1360,10 @@ export function vehiclePosition(st, v) {
     return { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, dx: b[0] - a[0], dy: b[1] - a[1] };
   }
   const l = lineById(st, v.line);
-  if (!l?.path) return null;
-  const p = Math.max(0, Math.min(l.length, v.pos));
-  const k = Math.min(l.length - 1, Math.floor(p));
+  if (!l?.path?.length) return null; // a line with no route (its track went)
+  const last = Math.min(l.length ?? 0, l.path.length - 1);
+  const p = Math.max(0, Math.min(last, v.pos));
+  const k = Math.max(0, Math.min(last - 1, Math.floor(p)));
   const f = p - k;
   const a = l.path[k], b = l.path[k + 1] ?? a;
   return { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, dx: (b[0] - a[0]) * v.dir, dy: (b[1] - a[1]) * v.dir };

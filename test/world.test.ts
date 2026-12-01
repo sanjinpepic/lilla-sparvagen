@@ -3346,3 +3346,17 @@ describe("signals at metro junctions", () => {
     expect(sig.b).toBeGreaterThan(sig.a);
   });
 });
+
+describe("robustness", () => {
+  test("a vehicle on a line whose route is one tile (or none) has a position, or none, without throwing", () => {
+    const st: any = newGame();
+    const l: any = { id: 99, number: 99, stations: [], path: [[30, 44, 0]], length: 0 };
+    st.lines.push(l);
+    const v: any = { id: 1, line: 99, pos: 0, dir: 1, type: "tram", load: [] };
+    expect(G.vehiclePosition(st, v)).toEqual({ x: 30, y: 44, dx: 0, dy: 0 });
+    l.path = [];
+    expect(G.vehiclePosition(st, v)).toBe(null);
+    l.path = [[30, 44, 0], [31, 44, 0]]; l.length = 5; v.pos = 4; // a length that outran the route
+    expect(G.vehiclePosition(st, v).x).toBe(31);
+  });
+});
