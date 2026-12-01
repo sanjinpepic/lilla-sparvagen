@@ -248,6 +248,19 @@ function megaprojects() {
   }
 }
 
+/** The share of all the storeys your network built that stand round the single busiest station. */
+function hubShare() {
+  const total = G.growthTotals(st).built;
+  if (!total) return 0;
+  let best = 0;
+  for (const s of st.stations.filter(G.isHead)) {
+    let n = 0;
+    for (const i of G.catchmentTiles(s.x, s.y, G.reachOf(s))) n += st.grownLv?.[i] ?? 0;
+    best = Math.max(best, n);
+  }
+  return Math.round((best / total) * 100);
+}
+
 // ---------------------------------------------------------------- play
 let week = 0;
 const seen = { requestsDone: 0, requestsFailed: 0, eras: [] as string[], history: [] as string[], switched: 0 };
@@ -292,7 +305,7 @@ while (week < WEEKS) {
     st.events.length = 0;
   }
   const r = st.weeks[st.weeks.length - 1];
-  log(`week ${String(r.week).padStart(2)} ${G.MONTHS[(G.monthOf(st) + 11) % 12].slice(0, 3)} ${G.yearOf(st)} | grade ${r.grade} happy ${Math.round(r.happy * 100)}% | riders ${r.riders} lost ${r.lost} | fares ${Math.round(r.fares)} run ${r.running} built ${r.built} upkeep ${r.upkeep} grant ${r.grant} | money ${r.money} | open ${st.open.length} lines ${st.lines.length} veh ${st.vehicles.length} depots ${st.depots.length} | breakdowns ${r.breakdowns} trust ${st.trust} ${r.verdict.map((v: any) => v.kind).join(",")} | carFree ${Math.round((st.tripStats?.carFree ?? 0) * 100)}% bike ${Math.round((st.tripStats?.bike ?? 0) * 100)}% people ${(st.residents ?? []).filter((q: any) => ["walk", "ride", "bike"].includes(q.mode)).length}/${(st.residents ?? []).length} | atCap ${atCap()}/${st.lines.length} fixes ${fixesUsed} swaps ${swaps} upgrades ${upgrades} couples ${couples} metros ${reliefs} prio ${prios} tt ${timetabled} mega ${megas} legacy ${G.legacy(st).total} | why ${JSON.stringify(st.lostWhy ?? {})} waiting ${st.stations.reduce((a: number, q: any) => a + q.waiting.length, 0)}`);
+  log(`week ${String(r.week).padStart(2)} ${G.MONTHS[(G.monthOf(st) + 11) % 12].slice(0, 3)} ${G.yearOf(st)} | grade ${r.grade} happy ${Math.round(r.happy * 100)}% | riders ${r.riders} lost ${r.lost} | fares ${Math.round(r.fares)} run ${r.running} built ${r.built} upkeep ${r.upkeep} grant ${r.grant} | money ${r.money} | open ${st.open.length} lines ${st.lines.length} veh ${st.vehicles.length} depots ${st.depots.length} | breakdowns ${r.breakdowns} trust ${st.trust} ${r.verdict.map((v: any) => v.kind).join(",")} | carFree ${Math.round((st.tripStats?.carFree ?? 0) * 100)}% bike ${Math.round((st.tripStats?.bike ?? 0) * 100)}% people ${(st.residents ?? []).filter((q: any) => ["walk", "ride", "bike"].includes(q.mode)).length}/${(st.residents ?? []).length} | atCap ${atCap()}/${st.lines.length} fixes ${fixesUsed} swaps ${swaps} upgrades ${upgrades} couples ${couples} metros ${reliefs} prio ${prios} tt ${timetabled} mega ${megas} legacy ${G.legacy(st).total} | grown ${G.growthTotals(st).built} lost ${G.growthTotals(st).lost} hub ${hubShare()}% | why ${JSON.stringify(st.lostWhy ?? {})} waiting ${st.stations.reduce((a: number, q: any) => a + q.waiting.length, 0)}`);
   st.lostWhy = {};
   week++;
 }
