@@ -228,6 +228,7 @@ const SV = {
   "Creative tools": "Kreativa verktyg", "The city looks like": "Staden ser ut som", "Growth round your stops": "Tillväxt kring hållplatserna",
   "A district at a stroke": "En stadsdel i ett svep", "Build up": "Bygg ut", "Clear": "Töm", "City events": "Evenemang i staden", "festivals, matches and the like": "festivaler, matcher och sådant",
   "Very fast": "Mycket snabb",
+  "Couldn't save": "Kunde inte spara", "The browser's storage is full. Save the city to a file (menu, Esc), or start a new city over an old slot.": "Webbläsarens lagring är full. Spara staden till en fil (menyn, Esc), eller börja en ny stad i en gammal plats.",
   "Underground": "Under jord", "Signals": "Signaler", "Move stop": "Flytta hållplatsen",
   "Pick the stop up and put it a tile or two away from the junction": "Plocka upp hållplatsen och sätt den en ruta eller två från korsningen",
   "Go down to the tunnels with the Traffic tool to set the signals here": "Gå ner till tunnlarna med Trafik-verktyget och ställ signalerna här",
@@ -596,6 +597,8 @@ const MEGA_SV = {
   "fewer people keep a car, all over town": "har färre folk bil, i hela staden",
 };
 const SV_PATTERNS = [
+  [/^(.+) · (\d+) lines?$/, (_, c, n) => `${c} · ${n} linje${n === "1" ? "" : "r"}`],
+  [/^This replaces (.+) \((\d+) lines\) in free-build slot (\d+)\. Tip: save it to a file first \(menu, Esc\) if you might want it back\.$/, "Det här ersätter $1 ($2 linjer) i plats $3 för fritt bygge. Tips: spara den till en fil först (menyn, Esc) om du kan vilja ha den tillbaka."],
   [/^(.+): (\d+) lots built up\.$/, "$1: $2 tomter utbyggda."],
   [/^(.+): (\d+) lots cleared\.$/, "$1: $2 tomter tömda."],
   [/^Tunnel under its route \((\d+) tiles\)$/, "Tunnel under sträckan ($1 rutor)"],

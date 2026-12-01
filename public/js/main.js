@@ -182,9 +182,25 @@ function startGame(state, fresh, quiet = false) {
 let slot = 1; // career save slot (1-3)
 try { slot = Math.min(3, Math.max(1, Number(localStorage.getItem("lilla.slot")) || 1)); } catch {}
 const slotKey = (n) => (n === 1 ? SAVE_KEY : `${SAVE_KEY}.slot${n}`);
-const keyFor = (mode) => (!mode || mode === "career" ? slotKey(slot) : `${SAVE_KEY}.${mode}`);
+// free build has three slots too (slot 1 is where the one free save always was)
+let freeSlot = 1;
+try { freeSlot = Math.min(3, Math.max(1, Number(localStorage.getItem("lilla.slot.free")) || 1)); } catch {}
+const freeKey = (n) => (n === 1 ? `${SAVE_KEY}.free` : `${SAVE_KEY}.free.slot${n}`);
+const slotKeyFor = (mode, n) => (mode === "free" ? freeKey(n) : slotKey(n));
+const keyFor = (mode) => (!mode || mode === "career" ? slotKey(slot) : mode === "free" ? freeKey(freeSlot) : `${SAVE_KEY}.${mode}`);
 function setSlot(n) { slot = n; try { localStorage.setItem("lilla.slot", String(n)); } catch {} }
-function peekSlot(n) { try { const raw = localStorage.getItem(slotKey(n)); return raw ? G.deserialize(raw) : null; } catch { return null; } }
+function setFreeSlot(n) { freeSlot = n; try { localStorage.setItem("lilla.slot.free", String(n)); } catch {} }
+function peekSlot(n, mode = "career") { try { const raw = localStorage.getItem(slotKeyFor(mode, n)); return raw ? G.deserialize(raw) : null; } catch { return null; } }
+/** When a slot was last saved, and a little picture of its map. */
+function slotMeta(n, mode = "career") { try { return JSON.parse(localStorage.getItem(slotKeyFor(mode, n) + ".meta")) ?? null; } catch { return null; } }
+function thumbOf() {
+  try {
+    const src = $("minimap"), c = document.createElement("canvas");
+    c.width = 96; c.height = 60;
+    c.getContext("2d").drawImage(src, 0, 0, 96, 60);
+    return c.toDataURL("image/jpeg", 0.7);
+  } catch { return null; }
+}
 function loadSave(mode = "career") {
   try {
     const raw = localStorage.getItem(keyFor(mode));
@@ -196,10 +212,19 @@ function loadSave(mode = "career") {
     }
   } catch { return null; }
 }
+let saveFull = false;
 function save() {
   if (!st) return;
   if (st.over || st.backdrop) return; // a finished run, or the city behind the start menu, isn't kept
-  try { localStorage.setItem(keyFor(st.mode), G.serialize(st)); } catch {}
+  const key = keyFor(st.mode);
+  try {
+    localStorage.setItem(key, G.serialize(st));
+    if (st.mode === "career" || st.mode === "free") localStorage.setItem(key + ".meta", JSON.stringify({ at: Date.now(), thumb: thumbOf() }));
+    saveFull = false;
+  } catch {
+    // the browser's storage is full: say so (once), rather than lose the city quietly
+    if (!saveFull) { saveFull = true; toast("alert", tr("Couldn't save"), tr("The browser's storage is full. Save the city to a file (menu, Esc), or start a new city over an old slot."), 12000); }
+  }
   lastSave = performance.now();
 }
 window.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
@@ -209,7 +234,7 @@ window.addEventListener("beforeunload", save);
 const { exportCity, importCity, shareCity, openSharedLink } = createCityFiles({
   get esc() { return esc; }, get flashHint() { return flashHint; }, get homeCard() { return homeCard; },
   get keyFor() { return keyFor; }, get peekSlot() { return peekSlot; }, get save() { return save; },
-  get setSlot() { return setSlot; }, get showCard() { return showCard; }, get slot() { return slot; },
+  get setSlot() { return setSlot; }, get showCard() { return showCard; }, get slot() { return slot; }, get setFreeSlot() { return setFreeSlot; },
   get st() { return st; }, get startGame() { return startGame; }
 });
 // achievements (kept across all your games): see achievements.js
@@ -1675,7 +1700,7 @@ const cardsKit = createCards({
   get flashHint() { return flashHint; }, get importCity() { return importCity; }, get kr() { return kr; },
   get loadSave() { return loadSave; }, get peekSlot() { return peekSlot; }, get scores() { return scores; },
   get setSlot() { return setSlot; }, get setSpeed() { return setSpeed; }, get setTool() { return setTool; },
-  get slot() { return slot; }, get slotKey() { return slotKey; }, get st() { return st; },
+  get slot() { return slot; }, get slotKey() { return slotKey; }, get freeSlot() { return freeSlot; }, get setFreeSlot() { return setFreeSlot; }, get slotKeyFor() { return slotKeyFor; }, get slotMeta() { return slotMeta; }, get st() { return st; },
   get startGame() { return startGame; }, get startTutorial() { return startTutorial; },
   get whatsNew() { return whatsNew; }
 });

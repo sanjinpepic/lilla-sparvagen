@@ -37,6 +37,11 @@ function importCity() {
 function adoptCity(state, from) {
   state.mode ??= "career";
   const go = () => { ctx.startGame(state, false); ctx.save(); play("goal"); ctx.flashHint(`Loaded ${G.CITY.name} from ${from}.`); };
+  if (state.mode === "free") {
+    // free build has three slots too: an empty one if there is one
+    const emptyFree = [1, 2, 3].find((n) => !ctx.peekSlot(n, "free"));
+    if (emptyFree) { ctx.setFreeSlot(emptyFree); return go(); }
+  }
   if (state.mode !== "career") {
     let had = false;
     try { had = !!localStorage.getItem(ctx.keyFor(state.mode)); } catch {}

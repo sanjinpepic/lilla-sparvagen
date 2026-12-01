@@ -815,7 +815,7 @@ body[data-era="3"] #scene { filter: saturate(0.95) contrast(1.02); }
 .switch input:focus-visible + i { outline: 2px solid var(--navy); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .switch i, .switch i::after { transition: none; } }
 .slots { display: flex; flex-direction: column; gap: 5px; width: 100%; }
-.slot { display: grid; grid-template-columns: 52px 1fr auto auto; align-items: center; gap: 8px; background: var(--paper); border: 1px solid var(--line); border-radius: 9px; padding: 5px 8px; font-size: 13px; }
+.slot { display: grid; grid-template-columns: 48px 44px 1fr auto auto; align-items: center; gap: 8px; background: var(--paper); border: 1px solid var(--line); border-radius: 9px; padding: 5px 8px; font-size: 13px; }
 .slot.cur { border-color: var(--brass); }
 .slot b { font: 700 13px var(--font-sign); letter-spacing: 0.06em; text-transform: uppercase; color: var(--navy); }
 .slot span { color: var(--muted); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1362,3 +1362,6 @@ body.underground .catTiles[data-sub="traffic"] .tool:not(.active) { opacity: 0.4
 .segRow .btn.small { background: var(--cream-2, #efe6d2); color: var(--navy, #16324f); box-shadow: none; }
 .segRow .btn.small.on { background: var(--navy, #16324f); color: #fff; }
 .segRow select { flex: 1; min-width: 0; }
+/* a save slot's map in miniature, and when it was last played */
+.slotThumb { width: 48px; height: 30px; border-radius: 5px; object-fit: cover; background: var(--cream-2, #efe6d2); display: block; }
+.slot > span small { display: block; color: var(--muted); font-size: 11px; }
