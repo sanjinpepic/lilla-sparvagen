@@ -199,6 +199,8 @@ Stockholm, Göteborg and Malmö are water cities, so some trips are best by boat
 
 ## Traffic control (Roads ▸ Traffic)
 
+**Tram roundabouts:** a roundabout over tram track is split along the tracks: the trams cross straight through the middle with priority, and a red light at every entry holds the cars while one crosses. It carries a little less car traffic than a plain roundabout.
+
 Junctions and streets can be managed, and the cars on the map follow the rules:
 - **Traffic lights** (2 000 kr, on a junction where three or four streets meet): cars take turns, and a busy junction carries a quarter more traffic. Four signal poles show red, amber and green, zebra crossings go over each arm, and people wait at the corners and cross while the cars on their side are stopped.
 - **Lights with transit priority** (3 500 kr): the lights turn green for your trams and buses, so they never wait there in traffic.

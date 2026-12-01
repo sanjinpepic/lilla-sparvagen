@@ -5,8 +5,9 @@ import { HAS, STREET_CAP, buyVehicle, canPlacePier, closedReason, createLine, dr
 
 // ---------------------------------------------------------------- traffic control: lights, roundabouts and signs
 // Junctions can get traffic lights (cars take turns), lights with transit priority (your trams and
-// buses always get green there) or a roundabout (no lights, more cars get through; not over
-// track). Streets can get signs: a 30 zone (cars slow down and go round, more people cycle) or
+// buses always get green there) or a roundabout (no lights, more cars get through). Over tram
+// track it's a tram roundabout: trams cross straight through the middle with priority, and red
+// lights at every entry hold the cars while one crosses. Streets can get signs: a 30 zone (cars slow down and go round, more people cycle) or
 // "no through traffic" (only cars going there come in).
 export const TRAFFIC_CONTROLS = {
   lights: { name: "Traffic lights", cost: 2000 },
@@ -33,7 +34,6 @@ export function planJunction(st, x, y, kind) {
   if (!isStreetJunction(st, i)) return { ok: false, reason: "Put it where three or four streets meet." };
   if (st.junctionCtl?.[i] === kind) return { ok: true, cost: 0, remove: true, refund: Math.round(c.cost / 2) };
   if (kind === "lights" && st.autoCtl?.[i]) return { ok: false, reason: "The city has lights here already. Upgrade them to transit priority, or put in a roundabout." };
-  if (kind === "roundabout" && st.track[i] & HAS) return { ok: false, reason: "Trams can't go round a roundabout: use lights, with transit priority." };
   if (stationAt(st, x, y)) return { ok: false, reason: "There's a stop here." };
   if (c.cost > st.money) return { ok: false, reason: "Not enough money.", cost: c.cost };
   return { ok: true, cost: c.cost, remove: false };

@@ -8,6 +8,7 @@ export const getLang = () => lang;
 export function setLang(l) { lang = l === "sv" ? "sv" : "en"; if (typeof document !== "undefined") { document.documentElement.lang = lang; if (lang === "sv") startDom(); } }
 
 const SV = {
+  "Roundabout: no lights, more cars get through · over tram track, trams cross straight through with priority": "Rondell: inga ljus, fler bilar kommer fram · över spårvägsspår korsar spårvagnarna rakt igenom med företräde",
   "Bus garage": "Bussgarage",
   "buys out a house": "köper ut ett hus",
   "buses roll out of it onto the street": "bussarna rullar ut på gatan härifrån",

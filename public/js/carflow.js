@@ -3,7 +3,7 @@
 import { CITY, DISTRICTS, H, W, ZONE } from "./map.js";
 import { freightRelief } from "./intercity.js";
 import { megaBoost, megaCarMult } from "./townhall.js";
-import { BIKE_CAP, BIKE_SHARE, CAR_BRIDGE, CAR_CO2, CAR_OWNERSHIP, CONGESTION, DISTRICT_CENTERS, GOODS_PER_JOB, KM_PER_TILE, LORRY_CO2, RAIN_BIKES, RAIN_WALK, SIGN_COST, STREET_CAP, TRAFFIC_EVERY, TRIPS_PER_HOME, TUNNEL, catchmentTiles, coverage, ctlAt, demandAt, districtBuilt, drivable, emit, eraDemand, groupOf, highwayPull, idx, isHead, isHighway, lineById, oilCrisis, oneWayOk, reachOf, roadTypeAt, routesNow, runningLines, stationById, timeOf, traffic, updateAutoLights, updateResidents, walkClose } from "./world.js";
+import { BIKE_CAP, BIKE_SHARE, CAR_BRIDGE, CAR_CO2, CAR_OWNERSHIP, CONGESTION, DISTRICT_CENTERS, GOODS_PER_JOB, KM_PER_TILE, LORRY_CO2, RAIN_BIKES, RAIN_WALK, SIGN_COST, STREET_CAP, TRAFFIC_EVERY, TRIPS_PER_HOME, TUNNEL, catchmentTiles, coverage, ctlAt, demandAt, districtBuilt, drivable, emit, eraDemand, groupOf, highwayPull, idx, isHead, isHighway, lineById, oilCrisis, oneWayOk, reachOf, roadTypeAt, routesNow, runningLines, stationById, timeOf, traffic, updateAutoLights, updateResidents, walkClose, HAS } from "./world.js";
 
 // ---------------------------------------------------------------- private traffic: who drives where, and how full the streets get
 /** Nearest street tile to (x, y), for cars (or bikes) to start and end at. */
@@ -191,5 +191,5 @@ export function congestionAt(st, i) {
 /** Car trips a day this street tile carries before it fills up. */
 function capAt(st, i) {
   const ctl = ctlAt(st, i);
-  return STREET_CAP * roadTypeAt(st, i).cap * (ctl === "roundabout" ? 1.6 : ctl === "lights" ? 1.25 : ctl === "priority" ? 1.15 : 1);
+  return STREET_CAP * roadTypeAt(st, i).cap * (ctl === "roundabout" ? (st.track[i] & HAS ? 1.4 : 1.6) : ctl === "lights" ? 1.25 : ctl === "priority" ? 1.15 : 1);
 }

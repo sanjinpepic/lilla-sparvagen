@@ -2112,7 +2112,7 @@ describe("physics", () => {
 });
 
 describe("traffic control", () => {
-  test("lights and roundabouts go on junctions; trams can't go round a roundabout", () => {
+  test("lights and roundabouts go on junctions, over tram track too", () => {
     const st: any = newGame();
     st.money = 1e6;
     let j = -1;
@@ -2128,9 +2128,9 @@ describe("traffic control", () => {
     expect(st.money).toBeGreaterThan(before);
     // not a junction: refused
     expect(planJunction(st, 0, 0, "roundabout").ok).toBe(false);
-    // over track: no roundabout
+    // over track: a tram roundabout (trams cross straight through, cars wait for them)
     buildTrack(st, lPath(x - 1, y, x + 1, y));
-    expect(planJunction(st, x, y, "roundabout").ok).toBe(false);
+    expect(planJunction(st, x, y, "roundabout").ok).toBe(true);
     expect(setJunction(st, x, y, "priority").ok).toBe(true);
     expect(jamAt(st, j)).toBe(1); // trams and buses always get green
   });
@@ -3265,5 +3265,29 @@ describe("the depot rule (new games)", () => {
     expect(startModeWithDepots("career", { seed: 3 }).depotRule).toBe(true);
     expect(startModeWithDepots("free", { seed: 3 }).depotRule).toBe(true);
     expect(startModeWithDepots("challenge", { id: CHALLENGES[0].id }).depotRule).toBeFalsy();
+  });
+});
+
+describe("tram roundabouts", () => {
+  test("trams run straight through a roundabout on their track, as fast as through a plain junction", () => {
+    const trips = (round: boolean) => {
+      const st: any = newGame();
+      st.money = 1e6;
+      const [a, b] = starter(st, 36, 48);
+      const line = createLine(st, [a.id, b.id]).line;
+      for (let k = 0; k < 3; k++) buyVehicle(st, line.id);
+      // a street junction on the line with a roundabout over the track
+      const j = line.path.map(([x, y]: number[]) => idx(x, y)).find((i: number) => G.isStreetJunction(st, i) && !G.stationAt(st, i % W, Math.floor(i / W)));
+      if (round) {
+        expect(j).toBeDefined();
+        expect(setJunction(st, j! % W, Math.floor(j! / W), "roundabout").ok).toBe(true);
+        expect(st.junctionCtl[j!]).toBe("roundabout");
+      }
+      run(st, 240);
+      return st.vehicles.reduce((n: number, v: any) => n + (v.trips ?? 0), 0);
+    };
+    const plain = trips(false), round = trips(true);
+    expect(round).toBeGreaterThan(0);
+    expect(round).toBeGreaterThanOrEqual(plain * 0.9);
   });
 });

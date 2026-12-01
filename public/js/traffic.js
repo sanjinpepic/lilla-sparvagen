@@ -378,7 +378,7 @@ export function createTraffic(ctx) {
         // with room to get out the other side (the yellow box: never get stuck in a crossing).
         // Lights: only on green. A roundabout: anyone, two at a time.
         const ctl = ctlAt(ctx.st, ahead);
-        const red = (ctl === "lights" || ctl === "priority") && ctx.signNow.get(ahead) !== (mine ? "h" : "v");
+        const red = ((ctl === "lights" || ctl === "priority") && ctx.signNow.get(ahead) !== (mine ? "h" : "v")) || (ctl === "roundabout" && ctx.signNow.get(ahead) === "tram"); // a tram roundabout: wait while a tram crosses
         const free = !red && (ctl === "roundabout" ? !j || j.users.size < 2 : !j || (j.h === mine && !(j.waitSince != null && j.waitH !== mine)));
         const clear = c.room >= look + 0.85;
         if (!clear && (c.wait ?? 0) < 12) { want = 0; c.wait = (c.wait ?? 0) + dt; }

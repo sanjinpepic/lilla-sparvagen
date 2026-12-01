@@ -47,6 +47,22 @@ export function createStreetControl(ctx) {
     for (const [key, kind] of Object.entries(ctl)) {
       const i = Number(key), x = i % W, y = (i / W) | 0;
       const [wx, wz] = toWorld(x, y);
+      if (kind === "roundabout" && ctx.st.track[i] & HAS) {
+        // a tram roundabout: the tracks cross straight through the middle, so the island is four
+        // grassy quarters between them; a dashed give-way ring, and a red light at each entry
+        // that holds the cars while a tram crosses
+        for (const [qx, qz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          p.add(new THREE.CylinderGeometry(0.085, 0.09, 0.035, 12), "#8fc977", { x: wx + qx * 0.16, y: LAND_TOP + 0.017, z: wz + qz * 0.16 });
+          p.add(new THREE.TorusGeometry(0.087, 0.008, 4, 14).rotateX(Math.PI / 2), "#f4f4f0", { x: wx + qx * 0.16, y: LAND_TOP + 0.03, z: wz + qz * 0.16 });
+        }
+        for (let k = 0; k < 16; k += 2) { const a = (k / 16) * Math.PI * 2; p.add(new THREE.BoxGeometry(0.06, 0.004, 0.015), "#f4f4f0", { x: wx + Math.cos(a) * 0.43, y: LAND_TOP + 0.003, z: wz + Math.sin(a) * 0.43, ry: -a + Math.PI / 2 }); }
+        for (const [cx, cz] of [[-0.46, 0.3], [0.46, -0.3], [0.3, 0.46], [-0.3, -0.46]]) {
+          p.add(new THREE.CylinderGeometry(0.01, 0.012, 0.3, 6), "#2b3035", { x: wx + cx, y: LAND_TOP + 0.15, z: wz + cz });
+          p.add(new THREE.BoxGeometry(0.04, 0.07, 0.04), "#15191c", { x: wx + cx, y: LAND_TOP + 0.3, z: wz + cz });
+          signalList.push({ i, axis: null, x: wx + cx, z: wz + cz, tram: true });
+        }
+        continue;
+      }
       if (kind === "roundabout") {
         // a round grassy island with a white kerb, a little tree, and a dashed give-way ring
         p.add(new THREE.CylinderGeometry(0.2, 0.21, 0.035, 20), "#8fc977", { x: wx, y: LAND_TOP + 0.017, z: wz });
@@ -81,8 +97,9 @@ export function createStreetControl(ctx) {
       const m4 = new THREE.Matrix4();
       signalList.forEach((q, k) => {
         // two faces, so drivers from both sides see it
-        m4.makeTranslation(q.x + 0.026, LAND_TOP + 0.38, q.z); signalLamps.setMatrixAt(k * 2, m4);
-        m4.makeTranslation(q.x - 0.026, LAND_TOP + 0.38, q.z); signalLamps.setMatrixAt(k * 2 + 1, m4);
+        const ly = q.tram ? 0.3 : 0.38;
+        m4.makeTranslation(q.x + 0.026, LAND_TOP + ly, q.z); signalLamps.setMatrixAt(k * 2, m4);
+        m4.makeTranslation(q.x - 0.026, LAND_TOP + ly, q.z); signalLamps.setMatrixAt(k * 2 + 1, m4);
       });
       ctlGroup.add(signalLamps);
     }
@@ -195,7 +212,21 @@ export function createStreetControl(ctx) {
     if (!ctx.st) return;
     const ctl = allCtl();
     for (const [key, kind] of Object.entries(ctl)) {
-      if (kind === "roundabout") continue;
+      if (kind === "roundabout") {
+        // a tram roundabout: red for the cars while a tram (or a train) is about to cross
+        const i = Number(key);
+        if (!(ctx.st.track[i] & HAS)) continue;
+        const [jx, jz] = toWorld(i % W, (i / W) | 0);
+        for (const v of ctx.st.vehicles) {
+          const k = (MODEL[v.type] ?? MODEL.tram).kind;
+          if (k === "bus" || k === "ferry" || (v.depot && !v.trip)) continue;
+          const sec = ctx.vehicleMeshes.get(v.id)?.userData.secs[0];
+          if (!sec?.visible || Math.hypot(sec.position.x - jx, sec.position.z - jz) > 1.5) continue;
+          signNow.set(i, "tram");
+          break;
+        }
+        continue;
+      }
       const i = Number(key);
       let ph = signalPhase(ctx.st, i);
       if (kind === "priority") {
@@ -214,7 +245,8 @@ export function createStreetControl(ctx) {
     if (!signalLamps) return;
     signalList.forEach((q, k) => {
       const ph = signNow.get(q.i);
-      sigColor.set(ph === q.axis ? "#3ee06a" : ph == null ? "#ffb02e" : "#ff3b30");
+      if (q.tram) sigColor.set(ph === "tram" ? "#ff3b30" : "#2a2f33"); // dark until a tram comes
+      else sigColor.set(ph === q.axis ? "#3ee06a" : ph == null ? "#ffb02e" : "#ff3b30");
       signalLamps.setColorAt(k * 2, sigColor);
       signalLamps.setColorAt(k * 2 + 1, sigColor);
     });
