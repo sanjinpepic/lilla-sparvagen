@@ -214,6 +214,7 @@ const SV = {
   "Underground depot built: metros on lines joined to it by tunnel roll out of it, and get fixed there every night.": "Depå under jord byggd: tunnelbanetåg på linjer förbundna med den via tunnel rullar ut därifrån, och lagas där varje natt.",
   "Creative mode: money without end.": "Kreativt läge: pengar utan slut.", "creative": "kreativt",
   "Creative mode: the whole city open, every vehicle and feature, money without end, no council. Just build.": "Kreativt läge: hela staden öppen, alla fordon och funktioner, pengar utan slut, inget fullmäktige. Bara bygg.",
+  "tunnel": "tunnel", "tiles": "rutor", "platforms under its stops": "plattformar under hållplatserna", "underground depot": "depå under jord",
   "Underground": "Under jord", "Signals": "Signaler", "Move stop": "Flytta hållplatsen",
   "Pick the stop up and put it a tile or two away from the junction": "Plocka upp hållplatsen och sätt den en ruta eller två från korsningen",
   "Go down to the tunnels with the Traffic tool to set the signals here": "Gå ner till tunnlarna med Trafik-verktyget och ställ signalerna här",

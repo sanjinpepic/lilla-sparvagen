@@ -325,6 +325,7 @@ let moveFrom = null;
 const MOVE_TOOLS = new Set(["station", "busstop", "depot"]);
 const movableAt = (x, y) => { const s = G.stationAt(st, x, y); return s && !s.airport ? s : G.depotAt(st, x, y) ?? null; };
 function setTool(t) {
+  if (reliefDraft) endReliefDraft(false); // picking up a tool puts a drafted metro away
   // underground, track is tunnel
   if (underground && t === "track") { t = "tunnel"; tunnelMode = "new"; }
   tool = t;
@@ -414,7 +415,9 @@ function tabHint(h) {
 function showHint() {
   const h = $("hint");
   if (!st) { h.hidden = true; return; }
-  if (moveFrom) {
+  if (reliefDraft) {
+    reliefHint(h);
+  } else if (moveFrom) {
     const what = G.stationAt(st, moveFrom.x, moveFrom.y)?.name ?? "the depot";
     h.innerHTML = `${tr(`Moving ${what}`)}<br><small>${tr("Click where it should go. It keeps its name, its waiting crowd and its lines. Right-click or Esc to cancel.")}</small>`;
   } else if (tool === "line" && lineDraft.length) {
@@ -436,7 +439,7 @@ function showHint() {
   }
   h.hidden = false;
   clearTimeout(showHint.t);
-  if (tool === "look") showHint.t = setTimeout(() => (h.hidden = true), 6000);
+  if (tool === "look" && !reliefDraft) showHint.t = setTimeout(() => (h.hidden = true), 6000);
 }
 
 /** The Road tool's plan: a road of the kind picked, or for a tram street the street and its track. */
@@ -569,6 +572,7 @@ function drawnTiles(e) {
 }
 
 function previewFor(e, tile) {
+  if (reliefDraft) return; // the drafted metro stays drawn
   if (!tile || !st) { R.setPreview([], true); tipAt(e, null); return; }
   const { x, y } = tile;
   if (tool === "traffic" && SIGN_MODES.has(trafficMode)) {
@@ -709,7 +713,7 @@ canvas.addEventListener("pointermove", (e) => {
   previewFor(e, tile);
 });
 
-canvas.addEventListener("pointerleave", () => { R.setPreview([], true); $("tip").hidden = true; });
+canvas.addEventListener("pointerleave", () => { if (!reliefDraft) R.setPreview([], true); $("tip").hidden = true; });
 
 const liftTouch = (e) => { if (e.pointerType === "touch") touches.delete(e.pointerId); };
 canvas.addEventListener("pointercancel", (e) => { liftTouch(e); drag = null; R.setPreview([], true); });
@@ -1019,6 +1023,7 @@ window.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (R.following && k === "c") { toggleCab("cab"); return; }
   if (R.following && k === "v") { toggleCab("seat"); return; }
+  if (reliefDraft && k === "escape") { endReliefDraft(false); return; }
   if (extrasKit.photo && k === "escape") { photoMode(false); return; }
   if (k === "escape" && catOpen && tool === "look") { openCat(null); return; }
   if (R.following && k === "escape") { if (R.following.cab) toggleCab(R.following.mode ?? "cab"); else stopFollow(); return; }
@@ -1303,7 +1308,7 @@ $("problemList").addEventListener("click", (e) => {
     return;
   }
   const rq = fix?.dataset.relief != null ? problems?.list[Number(fix.dataset.relief)] : null;
-  if (rq?.relief) { reliefCard(rq.line); return; }
+  if (rq?.relief) { startReliefDraft(rq.line); return; }
   const hq = fix?.dataset.hurry != null ? problems?.list[Number(fix.dataset.hurry)] : null;
   if (hq?.hurry) {
     checkpoint("hurry roadworks");
@@ -1351,33 +1356,50 @@ $("problemList").addEventListener("click", (e) => {
 });
 $("problemClose").addEventListener("click", () => toggleProblems(false));
 
-/** A metro under a full line: what it takes, and build it in one go if you say so. */
-function reliefCard(lineId) {
+/** A metro under a full line: drawn on the map in the Underground view first, with its price and a
+ * Build button in the hint bar; built in one go if you say so. */
+let reliefDraft = null; // { lineId, plan, wasUnder }
+function startReliefDraft(lineId) {
   const p = G.planRelief(st, lineId);
-  const l = G.lineById(st, lineId);
   if (!p.ok) { play("error"); flashHint(p.reason); return; }
-  const m = MODEL[p.type];
-  const row = (k, v) => `<div class="lpRow"><span>${esc(tr(k))}</span><b>${kr(v)}</b></div>`;
+  if (reliefDraft) endReliefDraft(false);
+  setTool("look");
+  closeCat();
+  const wasUnder = underground;
+  if (!underground) setUnderground(true); // (before the draft: changing view puts a draft away)
+  reliefDraft = { lineId, plan: p, wasUnder };
+  R.setPreview(p.route, p.cost <= st.money, false, "#ff4fd8"); // bright, to stand out from the network
+  const mid = p.route[Math.floor(p.route.length / 2)];
+  R.flyTo(mid[0], mid[1], Math.max(14, Math.min(40, p.route.length * 0.9)));
+  if (innerWidth <= 700) toggleProblems(false); // on a phone the box would cover it
   play("click");
-  showCard(`<h2>${esc(tr("A metro under line"))} ${l.number}</h2>
-    <p>${esc(tr("Its trams queue nose to tail and no more fit. A metro on its own track underneath takes the long trips: people change on the spot, at a platform right under each stop."))}</p>
-    <div class="lpRows">
-      ${row(`Tunnel under its route (${p.route.length} tiles)`, p.parts.tunnel)}
-      ${row(`${p.stops.length} underground platforms`, p.parts.stations)}
-      ${p.parts.depot ? row("An underground depot on a siding", p.parts.depot) : ""}
-      ${row(`${G.RELIEF_TRAINS} × ${m?.name ?? p.type}`, p.parts.trains)}
-    </div>
-    <p class="center"><b>${esc(tr("Altogether"))} ${kr(p.cost)}</b>${p.cost > st.money ? ` · <span class="bad">${esc(tr("not enough money"))}</span>` : ""}</p>`, [
-    { label: "Build it", cls: "dark", do: () => {
-      checkpoint("metro under a line");
-      const res = G.buildRelief(st, lineId);
-      if (!res.ok) { history.pop(); updateUndoButtons(); play("error"); flashHint(res.reason); return; }
-      play("goal"); R.rebuildTrack(); R.rebuildStations(); markBuildings(true); syncLabels(true); buildMinimapBase(); refreshProblems(true); renderPanel();
-      setTab("lines"); openLinePage(res.line.id);
-      flashHint(`Line ${res.line.number} runs under line ${l.number}: ${kr(res.cost)}.`);
-    } },
-    { label: "Not now", cls: "ghost", do: () => {} },
-  ], () => {});
+  showHint();
+}
+function reliefHint(h) {
+  const { plan: p, lineId } = reliefDraft;
+  const l = G.lineById(st, lineId), m = MODEL[p.type];
+  const short = p.cost > st.money;
+  const parts = [`${tr("tunnel")} ${p.route.length} ${tr("tiles")} ${kr(p.parts.tunnel)}`, `${p.stops.length} ${tr("platforms under its stops")} ${kr(p.parts.stations)}`, p.parts.depot ? `${tr("underground depot")} ${kr(p.parts.depot)}` : "", `${G.RELIEF_TRAINS} × ${esc(m?.name ?? p.type)} ${kr(p.parts.trains)}`].filter(Boolean);
+  h.innerHTML = `${esc(tr("A metro under line"))} ${l?.number ?? ""} · ${kr(p.cost)}${short ? ` · <span class="bad">${esc(tr("not enough money"))}</span>` : ""}<br><small>${parts.join(" · ")}</small><div class="hintBtns"><button type="button" data-hint="build" ${short ? "disabled" : ""}>${esc(tr("Build it"))}</button><button type="button" data-hint="cancel">${esc(tr("Cancel"))}</button></div>`;
+  h.querySelector('[data-hint="build"]').addEventListener("click", () => endReliefDraft(true));
+  h.querySelector('[data-hint="cancel"]').addEventListener("click", () => endReliefDraft(false));
+}
+function endReliefDraft(build) {
+  const d = reliefDraft;
+  if (!d) return;
+  reliefDraft = null;
+  R.setPreview([], true);
+  if (build) {
+    checkpoint("metro under a line");
+    const res = G.buildRelief(st, d.lineId);
+    if (!res.ok) { history.pop(); updateUndoButtons(); play("error"); flashHint(res.reason); return; }
+    play("goal"); R.rebuildTrack(); R.rebuildStations(); markBuildings(true); syncLabels(true); buildMinimapBase(); refreshProblems(true); renderPanel();
+    setTab("lines"); openLinePage(res.line.id);
+    flashHint(`Line ${res.line.number} runs under line ${d.plan.line}: ${kr(res.cost)}.`);
+    return; // stay underground to see it
+  }
+  if (!d.wasUnder) setUnderground(false);
+  showHint();
 }
 
 // ---------------------------------------------------------------- challenge and week progress
@@ -1928,8 +1950,9 @@ function showPerf(ts, workMs) {
 let badgeKey = "";
 function updateOrderBadges() {
   const box = $("orderBadges");
-  const ids = tool === "line" ? lineDraft : tool === "edit" && editing != null ? G.lineById(st, editing)?.stations ?? [] : [];
-  const key = ids.join(",");
+  const ids = reliefDraft ? reliefDraft.plan.stops.map(([x, y]) => G.stationAt(st, x, y)?.id).filter((id) => id != null)
+    : tool === "line" ? lineDraft : tool === "edit" && editing != null ? G.lineById(st, editing)?.stations ?? [] : [];
+  const key = (reliefDraft ? "r" : "") + ids.join(",");
   if (key !== badgeKey) {
     badgeKey = key;
     const at = new Map();
