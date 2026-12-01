@@ -345,6 +345,21 @@ function setUnderground(on) {
   flashHint(on ? "Underground: track goes in tunnels, stations go below the street, and the Traffic tool sets signals where tunnels meet. Press B to come up again." : "Back up in the streets.");
 }
 
+/** The T-bana arrives: down to the tunnels, the Underground button lit for a while, and how to start. */
+function showUnderground() {
+  if (!underground) setUnderground(true);
+  tipsKit.hold(16000); // no tips over this for a while
+  $("toasts").replaceChildren(); // (and none left on screen from the era's arrival)
+  const btn = $("undergroundBtn");
+  btn?.classList.add("tutHi");
+  setTimeout(() => btn?.classList.remove("tutHi"), 9000);
+  const h = $("hint");
+  h.innerHTML = `${tr("Building the T-bana")}<br><small>${tr("Down here, Track draws tunnel (it passes under the city and its streets), stations go below the street, and a depot can go on a tunnel siding. Draw a tunnel, put a station at each end, make a line. Press B to come back up.")}</small>`;
+  h.hidden = false;
+  clearTimeout(showHint.t);
+  showHint.t = setTimeout(() => showHint(), 14000);
+}
+
 /** Something picked to move from its card (or grabbed by dragging): where it stands now. */
 let moveFrom = null;
 const MOVE_TOOLS = new Set(["station", "busstop", "depot"]);
@@ -1687,7 +1702,7 @@ const { finaleCard, cityPortrait, longGoalsHtml, toast, markBuildings, drainEven
   get SAY_HAPPY() { return SAY_HAPPY; }, get buildMinimapBase() { return buildMinimapBase; },
   get buildingsDirty() { return buildingsDirty; }, set buildingsDirty(v) { buildingsDirty = v; },
   get chron() { return chron; }, get chronicleCard() { return chronicleCard; }, get esc() { return esc; },
-  get finishWeek() { return finishWeek; }, get flashHint() { return flashHint; },
+  get finishWeek() { return finishWeek; }, get flashHint() { return flashHint; }, get showUnderground() { return showUnderground; },
   get floatAt() { return floatAt; }, get historyCard() { return historyCard; }, get kr() { return kr; },
   get lastBuildingRebuild() { return lastBuildingRebuild; }, set lastBuildingRebuild(v) { lastBuildingRebuild = v; },
   get news() { return news; }, get nextStopOf() { return nextStopOf; }, get parkName() { return parkName; },

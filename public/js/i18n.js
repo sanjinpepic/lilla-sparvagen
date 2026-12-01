@@ -237,6 +237,8 @@ const SV = {
   "Build a metro under a full tram line (its problem's Metro under it).": "Bygg en tunnelbana under en full spårvagnslinje (dess problems Tunnelbana under den).",
   "Give a line right of way where tunnels meet.": "Ge en linje företräde där tunnlar möts.", "Run a line that calls at the same station twice.": "Kör en linje som stannar vid samma station två gånger.",
   "Run a metro without drivers.": "Kör en tunnelbana utan förare.", "Run 10 lines in a free-build city.": "Kör 10 linjer i en stad i fritt bygge.",
+  "Show me the tunnels": "Visa tunnlarna", "Building the T-bana": "Bygg tunnelbanan",
+  "Down here, Track draws tunnel (it passes under the city and its streets), stations go below the street, and a depot can go on a tunnel siding. Draw a tunnel, put a station at each end, make a line. Press B to come back up.": "Här nere ritar Spår tunnel (den går under staden och gatorna), stationer hamnar under gatan, och en depå kan ligga på ett stickspår i tunneln. Rita en tunnel, sätt en station i varje ände, gör en linje. Tryck B för att komma upp igen.",
   "Underground": "Under jord", "Signals": "Signaler", "Move stop": "Flytta hållplatsen",
   "Pick the stop up and put it a tile or two away from the junction": "Plocka upp hållplatsen och sätt den en ruta eller två från korsningen",
   "Go down to the tunnels with the Traffic tool to set the signals here": "Gå ner till tunnlarna med Trafik-verktyget och ställ signalerna här",

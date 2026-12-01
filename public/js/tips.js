@@ -80,5 +80,7 @@ export function createTips(ctx) {
       return;
     }
   }
-  return { check, TIPS };
+  /** Keep quiet for a while (another message is on screen). */
+  function hold(ms) { last = Math.max(last, performance.now() + ms - GAP); }
+  return { check, hold, TIPS };
 }
