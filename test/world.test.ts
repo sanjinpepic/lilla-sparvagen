@@ -1634,6 +1634,33 @@ describe("old saves", () => {
   });
 });
 
+describe("save formats", () => {
+  test("a save says its format; one from before formats is migrated, one from the future refused", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    const o = JSON.parse(serialize(st));
+    expect(o.format).toBe(G.SAVE_FORMAT);
+    // a format-1 save: no format, roadworks without ids, a broken loans field
+    delete o.format;
+    o.works = [{ tiles: [idx(43, STREET_Y)], x: 43, y: STREET_Y, where: "here", start: 0, end: 999999 }, { tiles: "bad" }];
+    o.loans = { amount: 5 };
+    const back: any = deserialize(JSON.stringify(o));
+    expect(back.format).toBe(G.SAVE_FORMAT);
+    expect(back.works.length).toBe(1);
+    expect(back.works[0].id).toBeGreaterThan(0);
+    expect(Array.isArray(back.loans)).toBe(true);
+    run(back, 5);
+    // and it saves and loads again unchanged in format
+    expect(deserialize(serialize(back)).format).toBe(G.SAVE_FORMAT);
+    const future = JSON.parse(serialize(st));
+    future.format = G.SAVE_FORMAT + 1;
+    expect(() => deserialize(JSON.stringify(future))).toThrow();
+  });
+  test("every migration step exists, from format 1 up", () => {
+    for (let f = 1; f < G.SAVE_FORMAT; f++) expect(() => G.migrate({ format: f, works: [] })).not.toThrow();
+  });
+});
+
 describe("the fleet", () => {
   test("every vehicle arrives in some era, and the Swedish stock is there", () => {
     for (const m of MODELS) expect(ERA_OF[m.id]).toBeGreaterThanOrEqual(1);

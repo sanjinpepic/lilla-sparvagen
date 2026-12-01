@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install
+      - name: Unit tests
+        run: bun test
+      - name: The game bundles
+        run: bun build public/js/main.js --external three --external "three/*" --outdir /tmp/build
+
+  smoke:
+    name: Browser smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bun install
+      - name: Playwright and Chromium
+        run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Every city loads, every menu and panel opens
+        run: node test/smoke.mjs
+
+  regression:
+    name: Long-run regression (every city)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install
+      - name: The bot plays four weeks in each city
+        run: bun test/regression.ts 4
