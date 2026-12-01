@@ -1,4 +1,7 @@
-// A bot that plays Grow Stockholm the way a sensible player might, to check pacing and balance.
+// A bot that plays Grow Stockholm the way a good player might, to check pacing and balance: it
+// builds out, tends its fleet, presses the problem list's fixes, puts a metro under a line that
+// queues on the street, gives jammed junctions transit priority, timetables its lines and puts a
+// big bank balance into megaprojects. Add "naive" for the older, simpler bot.
 // Run: bun test/playtest.ts [weeks] [city]   (not part of `bun test`)
 import { startMode } from "../public/js/modes.js";
 import * as G from "../public/js/world.js";
@@ -170,6 +173,69 @@ function streets() {
   }
 }
 
+// a good player's habits: what a bot stuck at grade D wasn't doing
+let reliefs = 0, prios = 0, timetabled = 0, megas = 0;
+const relieved = new Set<number>();
+let lastRelief = -1;
+function relief() {
+  // a line queueing nose to tail on its street track: a metro underneath between its ends, with
+  // stations every few tiles (where they meet the street stops, people change)
+  if ((st.era ?? 1) < 2 || st.money < 300000) return;
+  const day = Math.floor(st.t / G.DAY);
+  if (day === lastRelief) return;
+  lastRelief = day;
+  const busy = st.lines.filter((l: any) => !l.ferry && !l.bus && !l.freight && !relieved.has(l.id) && (l.path?.length ?? 0) >= 10)
+    .map((l: any) => { const vs = st.vehicles.filter((v: any) => v.line === l.id); const q = vs.reduce((a: number, v: any) => a + (v.qSm ?? 0), 0) / Math.max(1, vs.length); return { l, q }; })
+    .filter((x: any) => x.q > 0.3).sort((a: any, b: any) => b.q - a.q)[0];
+  if (!busy) return;
+  relieved.add(busy.l.id);
+  const a = G.stationById(st, busy.l.stations[0]), b = G.stationById(st, busy.l.stations[busy.l.stations.length - 1]);
+  if (!a || !b) return;
+  const path = G.lPath(a.x, a.y, b.x, b.y);
+  const plan = G.planTrack(st, path, "tunnel");
+  if (!plan.ok || plan.cost > st.money - 150000) { log(`  week ${week + 1}: no metro under line ${busy.l.number}: ${plan.reason ?? "too dear " + plan.cost}`); return; }
+  G.buildTrack(st, path, "tunnel");
+  const ids: number[] = [];
+  for (let k = 0; k < path.length; k += 5) { const [x, y] = path[k]; const r = G.placeStation(st, x, y, G.UNDER); if (r.ok) ids.push(r.station.id); }
+  const [lx, ly] = path[path.length - 1];
+  const end = G.placeStation(st, lx, ly, G.UNDER);
+  if (end.ok) ids.push(end.station.id);
+  const r = ids.length >= 2 ? G.createLine(st, ids) : { ok: false, reason: "no stations" };
+  if (!r.ok) { log(`  week ${week + 1}: metro under line ${busy.l.number} failed: ${r.reason}`); return; }
+  for (let k = 0; k < 3; k++) G.buyVehicle(st, r.line.id, bestFast());
+  reliefs++;
+  log(`  week ${week + 1}: metro line ${r.line.number} under line ${busy.l.number} (${ids.length} stations, ${plan.cost} kr of tunnel)`);
+}
+function smarts() {
+  const rep = G.problemReport(st);
+  // lines squeezing through one track junction: the busiest gets priority (the ⭐ on its page),
+  // unless one of them already has it
+  for (const q of rep.list.filter((x: any) => x.kind === "junction" && x.lines?.length > 1)) {
+    const ls = q.lines.map((n: number) => st.lines.find((l: any) => l.number === n)).filter(Boolean);
+    if (ls.some((l: any) => l.priority)) continue;
+    const busiest = ls.sort((a: any, b: any) => st.vehicles.filter((v: any) => v.line === b.id).length - st.vehicles.filter((v: any) => v.line === a.id).length)[0];
+    if (busiest) { busiest.priority = true; prios++; }
+  }
+  // established lines get a timetable (even gaps, no bunching), and run more often in the rush
+  for (const l of st.lines) {
+    if (l.headway || l.ferry || l.freight) continue;
+    const n = st.vehicles.filter((v: any) => v.line === l.id).length;
+    const nat = G.natural(st, l);
+    if (n < 5 || !nat) continue;
+    const every = Math.max(5, Math.round(nat / 5) * 5);
+    G.setHeadway(st, l.id, every);
+    const rush = [...G.RUSH_HEADWAYS].reverse().find((h: number) => h <= every * 0.7);
+    if (rush) G.setRushHeadway(st, l.id, rush);
+    timetabled++;
+  }
+  // a big bank balance goes into the city
+  for (const p of G.megaList(st)) {
+    if (st.megaprojects?.[p.id] || (st.era ?? 1) < p.era || st.money < p.cost * 2 + 200000) continue;
+    if (G.startMegaproject(st, p.id).ok) { megas++; log(`  week ${week + 1}: megaproject ${p.name}`); }
+    break;
+  }
+}
+
 // ---------------------------------------------------------------- play
 let week = 0;
 const seen = { requestsDone: 0, requestsFailed: 0, eras: [] as string[], history: [] as string[], switched: 0 };
@@ -179,7 +245,7 @@ while (week < WEEKS) {
   let nextHabit = st.t;
   while (st.t < end) {
     G.step(st, 0.05);
-    if (st.t >= nextHabit) { nextHabit = st.t + HOUR * 3; tend(); fixes(); expand(); streets(); }
+    if (st.t >= nextHabit) { nextHabit = st.t + HOUR * 3; tend(); fixes(); expand(); streets(); if (!process.argv.includes("naive")) { relief(); smarts(); } }
     if (DIAG && st.t >= nextDiag) {
       nextDiag = st.t + HOUR * 6;
       const c = G.timeOf(st);
@@ -214,7 +280,7 @@ while (week < WEEKS) {
     st.events.length = 0;
   }
   const r = st.weeks[st.weeks.length - 1];
-  log(`week ${String(r.week).padStart(2)} ${G.MONTHS[(G.monthOf(st) + 11) % 12].slice(0, 3)} ${G.yearOf(st)} | grade ${r.grade} happy ${Math.round(r.happy * 100)}% | riders ${r.riders} lost ${r.lost} | fares ${Math.round(r.fares)} run ${r.running} built ${r.built} upkeep ${r.upkeep} grant ${r.grant} | money ${r.money} | open ${st.open.length} lines ${st.lines.length} veh ${st.vehicles.length} depots ${st.depots.length} | breakdowns ${r.breakdowns} trust ${st.trust} ${r.verdict.map((v: any) => v.kind).join(",")} | carFree ${Math.round((st.tripStats?.carFree ?? 0) * 100)}% bike ${Math.round((st.tripStats?.bike ?? 0) * 100)}% people ${(st.residents ?? []).filter((q: any) => ["walk", "ride", "bike"].includes(q.mode)).length}/${(st.residents ?? []).length} | atCap ${atCap()}/${st.lines.length} fixes ${fixesUsed} swaps ${swaps} upgrades ${upgrades} couples ${couples} | why ${JSON.stringify(st.lostWhy ?? {})} waiting ${st.stations.reduce((a: number, q: any) => a + q.waiting.length, 0)}`);
+  log(`week ${String(r.week).padStart(2)} ${G.MONTHS[(G.monthOf(st) + 11) % 12].slice(0, 3)} ${G.yearOf(st)} | grade ${r.grade} happy ${Math.round(r.happy * 100)}% | riders ${r.riders} lost ${r.lost} | fares ${Math.round(r.fares)} run ${r.running} built ${r.built} upkeep ${r.upkeep} grant ${r.grant} | money ${r.money} | open ${st.open.length} lines ${st.lines.length} veh ${st.vehicles.length} depots ${st.depots.length} | breakdowns ${r.breakdowns} trust ${st.trust} ${r.verdict.map((v: any) => v.kind).join(",")} | carFree ${Math.round((st.tripStats?.carFree ?? 0) * 100)}% bike ${Math.round((st.tripStats?.bike ?? 0) * 100)}% people ${(st.residents ?? []).filter((q: any) => ["walk", "ride", "bike"].includes(q.mode)).length}/${(st.residents ?? []).length} | atCap ${atCap()}/${st.lines.length} fixes ${fixesUsed} swaps ${swaps} upgrades ${upgrades} couples ${couples} metros ${reliefs} prio ${prios} tt ${timetabled} mega ${megas} legacy ${G.legacy(st).total} | why ${JSON.stringify(st.lostWhy ?? {})} waiting ${st.stations.reduce((a: number, q: any) => a + q.waiting.length, 0)}`);
   st.lostWhy = {};
   week++;
 }
