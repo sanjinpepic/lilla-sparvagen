@@ -21,6 +21,7 @@ import { createNetMap } from "./netmap.js";
 import { createExtras } from "./extras.js";
 import { createBuildMenus } from "./buildMenus.js";
 import { createInterface, keyRemap } from "./interface.js";
+import { createTips } from "./tips.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1173,6 +1174,7 @@ function refreshProblems(force = false) {
       toast("boat", `Water between ${DISTRICTS[wet.from].name} and ${DISTRICTS[wet.to].name}?`, "A ferry needs no bridge: put a pier on each shore (Transport ▸ Ferry), then link them with the Line tool.");
     }
   }
+  tipsKit.check(problems); // the first time a deeper system could help, say where it is
   const serious = problems.list.filter((q) => q.sev >= 1.5).length;
   const badge = $("problemCount");
   badge.textContent = serious;
@@ -1886,6 +1888,8 @@ const { openCat, closeCat, showSub, homeOf, syncToolButtons, revealTutTarget, ma
   get streetMode() { return streetMode; }, get tool() { return tool; }, get trafficMode() { return trafficMode; }
 });
 
+// first-time tips for the deeper systems: see tips.js
+const tipsKit = createTips({ get st() { return st; }, toast: (...a) => toast(...a), news: (t) => news(t) });
 // the right-click menu, the search box and your own keys: see interface.js
 const uiKit = createInterface({
   get st() { return st; }, get R() { return R; }, esc, play,

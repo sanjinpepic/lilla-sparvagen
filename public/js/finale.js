@@ -84,7 +84,7 @@ function longGoalsHtml() {
   return `<div class="growCard"><div class="chartTitle">${pic("🏁", 16)} Long goals <span>after the finale</span></div>${goals.map(([t, f]) => `<div class="growRow"><div class="growHead"><b>${t}</b><span>${f >= 1 ? "Done!" : Math.round(Math.min(1, f) * 100) + "%"}</span></div><div class="evBar"><i style="width:${Math.min(100, f * 100)}%"></i></div></div>`).join("")}</div>`;
 }
 
-function toast(picture, title, sub) {
+function toast(picture, title, sub, ms = 3400) {
   const icon = pic(picture, 28); // from the icon set, whatever it was called with
   const box = ctx.$("toasts");
   const t = document.createElement("div");
@@ -92,7 +92,7 @@ function toast(picture, title, sub) {
   t.innerHTML = `<div class="big">${icon}</div><div><h3>${ctx.esc(title)}</h3><p>${ctx.esc(sub ?? "")}</p></div>`;
   box.appendChild(t);
   while (box.children.length > 3) box.firstChild.remove();
-  setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 320); }, 3400);
+  setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 320); }, ms);
 }
 
 function markBuildings(now = false) {

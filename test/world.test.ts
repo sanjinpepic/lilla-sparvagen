@@ -2908,3 +2908,26 @@ describe("interchanges and the Grand Central", () => {
     expect(r.reason).toMatch(/trains/);
   });
 });
+
+describe("first-time tips", () => {
+  test("each tip shows once, one at a time, and never in a challenge", async () => {
+    const { createTips } = await import("../public/js/tips.js");
+    const st: any = newGame();
+    st.money = 1e6;
+    for (const dy of [0, 4, 8]) { const [a, b] = starter(st, 40, 46, STREET_Y + dy); expect(createLine(st, [a.id, b.id]).ok).toBe(true); }
+    const shown: string[] = [];
+    const kit = createTips({ get st() { return st; }, toast: (_i: string, title: string) => shown.push(title), news: () => {} });
+    const empty = { list: [] };
+    for (const t of kit.TIPS) expect(() => t.when(st, empty)).not.toThrow();
+    kit.check(empty);
+    expect(shown.length).toBe(1); // three lines: "find anything"
+    kit.check(empty);
+    expect(shown.length).toBe(1); // not again within half a minute
+    expect(Object.keys(st.tips).length).toBe(1);
+    const ch: any = newGame();
+    ch.mode = "challenge";
+    const none: string[] = [];
+    createTips({ get st() { return ch; }, toast: (_i: string, t: string) => none.push(t), news: () => {} }).check(empty);
+    expect(none.length).toBe(0);
+  });
+});
