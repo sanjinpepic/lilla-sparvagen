@@ -338,7 +338,7 @@ Each game week is a month. Grow Stockholm starts in May 1904; City of the day an
 | Spring | Blossom in the parks, fresh green grass with flowers, petals drifting by | |
 | Summer | White nights (in June the sky never gets darker than a deep blue, with a pink glow where the sun hides), long light evenings, deep green grass, golden dust in the sun, fireflies over the parks at night | A few fewer commuters |
 | Autumn | Orange trees, yellowing grass, falling leaves | |
-| Winter | Snow on the ground and roofs (the grass under it), short days, northern lights low in the north on some clear nights | A few more riders (nobody cycles in the snow), more wear on vehicles, snowstorms |
+| Winter | Snow on the ground and roofs (the grass under it), short days | A few more riders (nobody cycles in the snow), more wear on vehicles, snowstorms |
 
 **Grass and air:** low-poly grass grows in every park, courtyard and lawn and sways in the wind, and the trees sway too, each on its own beat (a little windier in autumn, blustery in a snowstorm), shadows and all. Overhead is a sky dome, deeper blue above and paler at the horizon, with a glow round the sun: pink and orange at sunrise and sunset, deep blue at night. You see it when you tilt the camera, from the cab, and in photo mode. The distance fades into the horizon's colour, mist lies on the water around sunrise, and the **Nature** setting (full, light or off) turns it down on slower computers.
 
@@ -581,7 +581,7 @@ Open `http://localhost:3458/?sandbox` to play in a separate save slot without to
 - `public/js/render.js`: the three.js diorama's core: scene, camera, lights, water, day and night, and the update loop. Each part of the city is its own module, built once by the renderer with a small `ctx` object that reads the renderer's live state:
   - `ground.js` (street surfaces, land, lamps), `cityscape.js` (buildings, seasons, grass, sky and air), `landmarks.js`, `tracks.js`, `tunnels.js` (road bridges and tunnel insides), `stations.js` (stations, bus stops, piers, the airport)
   - `traffic.js` (cars, bikes, people, vehicles, city sound), `streetControl.js` (signals, roundabouts, signs, zebra crossings), `follow.js` (following and the cab view), `passengers.js`, `events.js` (city events, snow, rain, ice), `growth.js`, `overlays.js` (junction boxes, tutorial glow, smoke, the problems view), `ambient.js` (gulls)
-  - `furniture.js` (street furniture, lit signs, the squares), `waterlife.js` (sailboats, quay ferries, bollards), `seasonal.js` (the year's lights and customs), `townlife.js` (buskers, dog walkers, school children, joggers), `aurora.js` (northern lights)
+  - `furniture.js` (street furniture, lit signs, the squares), `waterlife.js` (sailboats, quay ferries, bollards), `seasonal.js` (the year's lights and customs), `townlife.js` (buskers, dog walkers, school children, joggers)
 - `public/js/netmap.js`: the network map (SVG), and `airlines.js` (the aircraft and train cards)
   - `vehicleGeo.js` (tram, bus, train and boat bodies) and `geo.js` (shared constants and geometry helpers)
 - `public/js/main.js`: tools, pointer and keyboard input, the HUD and the game loop. Its interface pieces live beside it: `panels.js`, `cards.js`, `buildMenus.js`, `shop.js`, `minimap.js`, `finale.js`, `achievements.js`, `cityFiles.js` (files and share links) and `extras.js` (photo mode, what's new, the unit card) and `interface.js` (the right-click menu, the search box, key rebinding). The boot lines sit at the very end of `main.js`, once every piece above exists.
