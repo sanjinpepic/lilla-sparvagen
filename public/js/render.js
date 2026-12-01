@@ -858,6 +858,8 @@ export function createRenderer(canvas) {
     setUnderground, get underground() { return underOn; },
     /** Every line's route in its colour over the map, while drawing or editing lines. */
     setLineView: (on) => trackViewKit.setLineView(on),
+    /** Arrows along the line being edited (null: none). */
+    setLineFocus: (id) => trackViewKit.setLineFocus(id),
     get landUseOn() { return landKit.landUseOn; },
     get works() { return { sites: worksKit.siteCount, dozers: worksKit.dozerCount, walkers: lifeKit.walkerCount, vans: lifeKit.vanCount, cafes: lifeKit.cafeCount, repairs: lifeKit.repairCount }; },
     scene, controls, trafficHum, soundscape, pickUnit, selectUnit, setNature, rebuildTrafficControls: () => buildTrafficControls(), get pickedUnit() { return trafficKit.picked; }, setTrafficView, showTrip, setStreetLife: (v) => { setStreetLife(v); seasonalKit.setLife(v); lifeKit.setLevel(v); townKit.setLevel(v); }, setGraphics, setWires, setGuide, addPlace, setOverlay, openDistrict, popStation, pickVehicle, followVehicle, setCab, cabLook, get following() { return followKit.follow ? { id: followKit.follow.id, cab: followKit.follow.cab, mode: followKit.follow.mode ?? null, deep: followKit.follow.deep ?? 0 } : null; },

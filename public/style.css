@@ -1351,3 +1351,6 @@ body.underground .catTiles[data-sub="traffic"] .tool:not(.active) { opacity: 0.4
 .probItem:has(.probBuy + .probBuy) { flex-wrap: wrap; }
 .probItem:has(.probBuy + .probBuy) .probRow { flex-basis: 100%; }
 .probItem:has(.probBuy + .probBuy) .probBuy { flex: 1; min-height: 34px; }
+/* the order of a line's stops while drawing or editing it */
+#orderBadges { position: fixed; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; }
+.orderBadge { position: absolute; left: 0; top: 0; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--brass, #e3b04b); color: var(--navy-deep, #0f2236); font: 800 12px/22px var(--font-sign, sans-serif); text-align: center; box-shadow: 0 2px 6px rgb(0 0 0 / 0.35); border: 2px solid #fff; }

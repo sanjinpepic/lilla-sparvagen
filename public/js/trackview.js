@@ -112,7 +112,8 @@ export function createTrackView(ctx) {
   // transit map; lines sharing a stretch run side by side
   let lineMesh = null, lineOn = false, lineKey = "";
   const lineMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.92, depthTest: false, depthWrite: false });
-  const linesKeyOf = (st) => st.lines.map((l) => `${l.id}:${l.color}:${l.path?.length ?? 0}:${l.stations.join(",")}`).join("|");
+  let focusId = null; // the line being edited: arrows along it, the way its stops come
+  const linesKeyOf = (st) => `${focusId}|` + st.lines.map((l) => `${l.id}:${l.color}:${l.loop ? 1 : 0}:${l.path?.length ?? 0}:${l.stations.join(",")}`).join("|");
   function buildLines() {
     if (lineMesh) { ctx.scene.remove(lineMesh); lineMesh.geometry.dispose(); lineMesh = null; }
     const st = ctx.st;
@@ -149,6 +150,20 @@ export function createTrackView(ctx) {
         for (const [jx, jz] of [[ax, az], [bx, bz]]) {
           p.add(new THREE.CylinderGeometry((W2 + 0.05) / 2, (W2 + 0.05) / 2, 0.02, 12), CASE, { x: jx + nx * off, y: Y - 0.012, z: jz + nz * off });
           p.add(new THREE.CylinderGeometry(W2 / 2, W2 / 2, 0.03, 12), l.color, { x: jx + nx * off, y: Y, z: jz + nz * off });
+        }
+      }
+      // the line being edited: white arrows along it, every other tile, the way it goes from its first stop
+      if (l.id === focusId) {
+        for (let k = 1; k < path.length; k += 2) {
+          const a = path[k - 1], b = path[k];
+          const [ax, az] = toWorld(a[0], a[1]), [bx, bz] = toWorld(b[0], b[1]);
+          if (Math.hypot(bx - ax, bz - az) < 1e-6) continue;
+          const list = users.get(segKey(a, b)) ?? [l.id];
+          const slot = list.indexOf(l.id) - (list.length - 1) / 2, len = Math.hypot(bx - ax, bz - az);
+          const nx = -(bz - az) / len, nz = (bx - ax) / len, off = slot * (W2 + 0.05);
+          // a flat triangle pointing from a to b
+          const tri = new THREE.CylinderGeometry(0.1, 0.1, 0.02, 3).rotateY(Math.PI / 2);
+          p.add(tri, "#ffffff", { x: (ax + bx) / 2 + nx * off, y: Y + 0.03, z: (az + bz) / 2 + nz * off, ry: Math.atan2(-(bz - az), bx - ax) });
         }
       }
       // its stops: a white dot ringed in the line's colour
@@ -205,5 +220,7 @@ export function createTrackView(ctx) {
     if (k !== lineKey) { lineKey = k; buildLines(); }
   }
 
-  return { setTrackView, updateTrackView, setLineView, updateLineView, get trackViewOn() { return on; } };
+  /** Arrows along one line (the one being edited), or none. */
+  function setLineFocus(id) { if (focusId === id) return; focusId = id; if (lineOn) { lineKey = linesKeyOf(ctx.st); buildLines(); } }
+  return { setTrackView, updateTrackView, setLineView, updateLineView, setLineFocus, get trackViewOn() { return on; } };
 }

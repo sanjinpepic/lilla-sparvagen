@@ -338,6 +338,7 @@ function setTool(t) {
   // with a building tool in hand, show the whole network (tunnels too) so you can see where to join on
   R.setTrackView(underground || ["track", "tunnel", "station", "depot"].includes(t));
   R.setLineView(t === "line" || t === "edit"); // and with the Line tool, every line's route in its colour
+  if (t !== "edit") R.setLineFocus(null);
   const look = t === "look";
   R.controls.mouseButtons.LEFT = look ? 2 /* PAN */ : null;
   R.controls.touches.ONE = look ? 1 /* PAN */ : null;
@@ -948,6 +949,7 @@ function startEdit(lineId) {
   editAppend = false;
   setTool("edit");
   editing = lineId;
+  R.setLineFocus(lineId); // arrows along it, the way it goes
   showHint();
   renderPanel();
 }
@@ -1921,8 +1923,30 @@ function showPerf(ts, workMs) {
   m.el.hidden = false;
   m.frames = 0; m.work = 0; m.worst = 0; m.since = ts;
 }
+// ---- the order of the stops while drawing or editing a line: a numbered badge on each (a station
+// the line comes round to twice gets both numbers)
+let badgeKey = "";
+function updateOrderBadges() {
+  const box = $("orderBadges");
+  const ids = tool === "line" ? lineDraft : tool === "edit" && editing != null ? G.lineById(st, editing)?.stations ?? [] : [];
+  const key = ids.join(",");
+  if (key !== badgeKey) {
+    badgeKey = key;
+    const at = new Map();
+    ids.forEach((id, k) => { if (!at.has(id)) at.set(id, []); at.get(id).push(k + 1); });
+    box.innerHTML = [...at].map(([id, ns]) => `<span class="orderBadge" data-id="${id}">${ns.join("·")}</span>`).join("");
+  }
+  for (const el of box.children) {
+    const s = G.stationById(st, Number(el.dataset.id));
+    const p = s && R.project(s.x, s.y, 0.75);
+    el.style.display = p?.visible ? "" : "none";
+    if (p?.visible) el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`;
+  }
+}
+
 function frame(ts) {
   const t0 = performance.now();
+  if (st) updateOrderBadges();
   const dt = Math.min(0.1, (ts - (lastTs || ts)) / 1000);
   lastTs = ts;
   if (st && ts - achievementsKit.achAt > 3000) { achievementsKit.achAt = ts; checkAchievements(); }
