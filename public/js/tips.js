@@ -2,6 +2,7 @@
 // to find it. Each shows once per city (kept in st.tips), at most one every half minute, never in
 // a challenge, a backdrop city or during the tutorial.
 import * as G from "./world.js";
+import { tr } from "./i18n.js";
 
 const GAP = 30000; // ms between two tips
 const TIPS = [
@@ -53,7 +54,7 @@ export function createTips(ctx) {
       st.tips = { ...(st.tips ?? {}), [t.id]: true };
       last = now;
       ctx.toast(t.icon, t.title, t.text, 9000); // long enough to read
-      ctx.news(`${t.title} ${t.text}`);
+      ctx.news(`${tr(t.title)} ${tr(t.text)}`); // each half translated on its own
       return;
     }
   }
