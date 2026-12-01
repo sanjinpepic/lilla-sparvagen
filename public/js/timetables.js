@@ -1,0 +1,155 @@
+// Timetables (a vehicle every N minutes, fleet sizing, rush-hour intervals) and depots. Split out
+// of world.js; world.js re-exports all of it.
+import { CITY, H, W } from "./map.js";
+import { vehicleLock } from "./council.js";
+import { buyVehicle, nextNodes, sellVehicle } from "./lines.js";
+import { DAY, MINUTE, E, HAS, N, PRICES, S, VEHICLES, WEST, closedReason, emit, headOf, idx, inBounds, isOpenTile, isTunnel, isWater, lineById, stationAt, stationLevel, timeOf } from "./world.js";
+
+// ---------------------------------------------------------------- timetables
+// A line can run "a vehicle every N minutes": vehicles wait at the ends of the line so they
+// leave at even gaps instead of bunching up. Fleet sizing tells you how many vehicles that takes.
+export const HEADWAYS = [20, 30, 45, 60, 90, 120]; // game minutes: a game day lasts 4 real minutes
+export const RUSH_HEADWAYS = [10, 15, 20, 30, 45, 60]; // a line can run more often in the rush hours
+/** Weekday rush hours, 07–09 and 16–18:30. */
+export const inRush = (st) => { const c = timeOf(st); return !c.weekend && ((c.hour >= 7 && c.hour < 9) || (c.hour >= 16 && c.hour < 18.5)); };
+/** The gap between departures right now: the rush timetable in the rush, else the everyday one. */
+export const headwayNow = (st, line) => (line.rushHeadway && inRush(st) ? line.rushHeadway : line.headway);
+
+/** At the ends of a timetabled line, wait for the next departure slot. */
+export function holdForTimetable(st, v, line, k) {
+  if (!headwayNow(st, line)) { v.held = false; return; }
+  const last = line.stops.length - 1;
+  const end = line.loop ? k === last : k === 0 || k === last;
+  if (!end) return;
+  const key = line.loop ? "loop" : k === 0 ? "a" : "b";
+  line.departs ??= {};
+  const gap = headwayNow(st, line) * MINUTE;
+  const earliest = (line.departs[key] ?? -Infinity) + gap;
+  const leave = Math.max(st.t + v.dwell, earliest);
+  v.held = leave - st.t > v.dwell + 0.05;
+  v.dwell = leave - st.t;
+  line.departs[key] = leave;
+}
+
+/** Rough time (real seconds) for one vehicle of this type to go round the whole line and back. */
+export function roundTrip(st, line, type = null) {
+  if (!line?.path) return 0;
+  const t = type ?? mainType(st, line);
+  const spec = VEHICLES[t] ?? VEHICLES.tram;
+  const dist = line.loop ? line.length : line.length * 2;
+  const stops = line.loop ? line.stations.length : Math.max(1, line.stations.length * 2 - 2);
+  const dwell = line.stations.reduce((a, id) => a + stationLevel(headOf(st, id)).dwell, 0) / Math.max(1, line.stations.length);
+  return dist / (spec.speed * 0.72) + stops * (dwell + 0.6);
+}
+/** The vehicle type a line mostly runs (or the best one you can buy for it). */
+export function mainType(st, line) {
+  const count = {};
+  for (const v of st.vehicles) if (v.line === line.id) count[v.type] = (count[v.type] ?? 0) + 1;
+  const top = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
+  if (top) return top[0];
+  // nothing running yet: the city's own everyday vehicle for this kind of line
+  const picks = line.ferry
+    ? (CITY.id === "goteborg" ? ["ferry_alvsnabben", "ferry_waxholm", "ferry_steam"] : ["ferry_waxholm", "ferry_steam"])
+    : line.bus
+    ? { stockholm: ["bus_volvo", "bus_vabis"], goteborg: ["bus_gbg_gs", "bus_vabis"], malmo: ["bus_mlm_ml", "bus_vabis"] }[CITY.id] ?? ["bus_volvo", "bus_vabis"]
+    : { goteborg: ["gbg_m33", "gbg_m31", "gbg_m29", "gbg_m25", "gbg_m21", "lis_28"], malmo: ["mlm_mustang", "sthlm_classic", "lis_28"] }[CITY.id] ?? ["tram", "sthlm_classic", "lis_28"];
+  return picks.find((t) => !vehicleLock(st, t)) ?? picks[picks.length - 1];
+}
+/** How many vehicles the timetable needs. */
+export function fleetNeeded(st, line) {
+  if (!line?.headway || !line.path) return null;
+  // enough for the busier of the two timetables (the extra vehicles rest at the ends outside the rush)
+  const h = Math.min(line.headway, line.rushHeadway ?? Infinity);
+  return Math.max(1, Math.ceil(roundTrip(st, line) / (h * MINUTE)));
+}
+/** Minutes between vehicles with the fleet you have now (no timetable). */
+export function natural(st, line) {
+  const n = st.vehicles.filter((v) => v.line === line.id).length;
+  if (!n || !line.path) return null;
+  return roundTrip(st, line) / n / MINUTE;
+}
+export function setHeadway(st, lineId, minutes) {
+  const l = lineById(st, lineId);
+  if (!l) return { ok: false };
+  l.headway = minutes || null;
+  if (!l.headway || (l.rushHeadway && l.rushHeadway >= l.headway)) l.rushHeadway = null; // a rush timetable only ever runs more often
+  l.departs = {};
+  return { ok: true, needed: fleetNeeded(st, l) };
+}
+/** Run line `lineId` more often in the rush hours: every `minutes` (0 for the same as all day). */
+export function setRushHeadway(st, lineId, minutes) {
+  const l = lineById(st, lineId);
+  if (!l) return { ok: false };
+  if (minutes && !l.headway) return { ok: false, reason: "Set the everyday timetable first." };
+  if (minutes && minutes >= l.headway) return { ok: false, reason: "The rush timetable has to run more often than the everyday one." };
+  l.rushHeadway = minutes || null;
+  l.departs = {};
+  return { ok: true, needed: fleetNeeded(st, l) };
+}
+/** Buy or sell vehicles so the line has exactly what its timetable needs. */
+export function matchFleet(st, lineId) {
+  const l = lineById(st, lineId);
+  const need = fleetNeeded(st, l);
+  if (need == null) return { ok: false, reason: "Set a timetable first." };
+  const type = mainType(st, l);
+  let bought = 0, sold = 0, reason = null;
+  while (st.vehicles.filter((v) => v.line === l.id).length < need) {
+    const r = buyVehicle(st, l.id, type);
+    if (!r.ok) { reason = r.reason; break; }
+    bought++;
+  }
+  while (st.vehicles.filter((v) => v.line === l.id).length > need) {
+    const vs = st.vehicles.filter((v) => v.line === l.id);
+    sellVehicle(st, (vs.find((v) => v.depot) ?? vs[vs.length - 1]).id);
+    sold++;
+  }
+  return { ok: !reason, bought, sold, reason, need };
+}
+
+// ---------------------------------------------------------------- depots
+export const DEPOT_CAP = 8; // vehicles one depot can service in a night
+export const depotAt = (st, x, y) => st.depots?.find((d) => d.x === x && d.y === y) ?? null;
+
+export function canPlaceDepot(st, x, y) {
+  if (!inBounds(x, y)) return { ok: false, reason: "That's off the map." };
+  const i = idx(x, y);
+  if (!(st.track[i] & HAS)) return { ok: false, reason: "Depots go on track: build a spur or a siding first." };
+  if (isTunnel(st, i) || isWater(st, i)) return { ok: false, reason: "Depots need solid ground above the surface." };
+  if (stationAt(st, x, y)) return { ok: false, reason: "There's a station here." };
+  if (depotAt(st, x, y)) return { ok: false, reason: "There's already a depot here." };
+  if (!isOpenTile(st, i)) return { ok: false, reason: closedReason(st, i) };
+  const m = st.track[i] & 15;
+  const conns = [N, E, S, WEST].filter((b) => m & b).length;
+  const straight = m === (N | S) || m === (E | WEST);
+  if (conns > 2 || (conns === 2 && !straight)) return { ok: false, reason: "Depots need straight track or the end of a siding." };
+  if (PRICES.depot > st.money) return { ok: false, reason: "Not enough money." };
+  return { ok: true, cost: PRICES.depot, dir: m & (N | S) ? "v" : "h" };
+}
+export function placeDepot(st, x, y) {
+  const c = canPlaceDepot(st, x, y);
+  if (!c.ok) return c;
+  st.depots ??= [];
+  const d = { id: st.nextId++, x, y };
+  st.depots.push(d);
+  st.money -= c.cost;
+  st.spent += c.cost;
+  emit(st, { type: "depot", x, y });
+  return { ok: true, depot: d };
+}
+/** Depots a line can reach along the track. */
+export function depotsFor(st, line) {
+  if (!st.depots?.length || !line?.path) return [];
+  const onLine = new Set(line.path.map(([x, y]) => idx(x, y)));
+  return st.depots.filter((d) => {
+    // flood along connected track from the depot until we touch the line
+    const seen = new Uint8Array(3 * W * H);
+    const q = [idx(d.x, d.y)];
+    seen[q[0]] = 1;
+    for (let h = 0; h < q.length; h++) {
+      const c = q[h];
+      if (onLine.has(c % (W * H))) return true;
+      for (const n of nextNodes(st, c)) if (!seen[n]) { seen[n] = 1; q.push(n); }
+    }
+    return false;
+  });
+}
