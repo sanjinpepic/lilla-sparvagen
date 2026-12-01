@@ -282,7 +282,7 @@ export function buyVehicle(st, lineId, type = "tram") {
   let route = null;
   if (depotRuleOn(st, l)) {
     route = depotRoute(st, l);
-    if (!route) return { ok: false, reason: l.bus ? `Line ${l.number} needs a bus garage it can reach: put one on a lot beside a street its buses can drive to (Depot tool).` : `Line ${l.number} needs a depot it can reach: build one on track joined to the line (Depot tool).` };
+    if (!route) return { ok: false, reason: l.bus ? `Line ${l.number} needs a depot its buses can drive to: a bus garage on a lot beside a street, or a tram depot by a street they use (Depot tool).` : `Line ${l.number} needs a depot it can reach: build one on track joined to the line (Depot tool).` };
   }
   if (spec.cost > st.money) return { ok: false, reason: "Not enough money." };
   const n = st.vehicles.filter((v) => v.line === lineId).length;

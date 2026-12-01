@@ -164,8 +164,8 @@ export function problemReport(st) {
     // with the depot rule (new games) a line without one can't get vehicles at all; buses need a garage
     const rule = !!st.depotRule && !l.intercity && !l.freight;
     if (first && !l.broken && !l.ferry && (!l.bus || rule) && (rule || st.vehicles.some((v) => v.line === l.id)) && !depotsFor(st, l).length)
-      out.list.push({ kind: "depot", sev: rule ? 2 : 1.5, x: first.x, y: first.y, line: l.id, text: l.bus ? `Bus line ${l.number} has no garage` : `Line ${l.number} has no depot`,
-        fix: l.bus ? "Put a bus garage on a lot beside a street its buses can reach (Depot tool): buses roll out of it" : rule ? "Build one on track joined to the line (Depot tool): its vehicles roll out of it, and get fixed there every night" : "Build one on its track (Depot tool), or its vehicles never get serviced" });
+      out.list.push({ kind: "depot", sev: rule ? 2 : 1.5, x: first.x, y: first.y, line: l.id, text: l.bus ? `Bus line ${l.number} has no depot it can reach` : `Line ${l.number} has no depot`,
+        fix: l.bus ? "Put a bus garage on a lot beside a street its buses can reach, or use a tram depot by a street (Depot tool): buses roll out of it" : rule ? "Build one on track joined to the line (Depot tool): its vehicles roll out of it, and get fixed there every night" : "Build one on its track (Depot tool), or its vehicles never get serviced" });
   }
   for (const v of st.vehicles) {
     const l = lineById(st, v.line);

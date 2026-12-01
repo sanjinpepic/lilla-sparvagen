@@ -3231,6 +3231,22 @@ describe("the depot rule (new games)", () => {
     expect(r.vehicle.trips ?? 0).toBeGreaterThanOrEqual(0);
     expect(G.vehiclePosition(st, r.vehicle).x).toBeGreaterThanOrEqual(39.5);
   });
+  test("a bus line can use a tram depot on a street its buses drive along", () => {
+    const st: any = newGame();
+    st.depotRule = true; st.money = 1e6;
+    // tram track with a depot on it, in the street the buses use
+    expect(buildTrack(st, lPath(24, STREET_Y, 27, STREET_Y)).ok).toBe(true);
+    expect(placeDepot(st, 26, STREET_Y).ok).toBe(true);
+    const b1 = G.placeBusStop(st, 30, STREET_Y).station, b2 = G.placeBusStop(st, 35, STREET_Y).station;
+    const bus = createLine(st, [b1.id, b2.id]).line;
+    expect(G.depotsFor(st, bus).length).toBe(1);
+    const r = buyVehicle(st, bus.id, "bus_vabis");
+    expect(r.reason ?? "ok").toBe("ok");
+    expect(r.vehicle.trip.path[0]).toEqual([26, STREET_Y]);
+    run(st, 40);
+    expect(r.vehicle.trip).toBeFalsy();
+    expect(Number.isFinite(r.vehicle.pos)).toBe(true);
+  });
   test("from a depot at the far end, a vehicle joins the line at that end's stop", () => {
     const st: any = newGame();
     st.depotRule = true; st.money = 1e6;
@@ -3257,6 +3273,7 @@ describe("the depot rule (new games)", () => {
     // a bus line: a garage on a lot beside a street
     const b1 = G.placeBusStop(st, 30, STREET_Y).station, b2 = G.placeBusStop(st, 35, STREET_Y).station;
     const bus = createLine(st, [b1.id, b2.id]).line;
+    st.depots = []; // (the tram depot on this street would do for buses too: see below)
     expect(buyVehicle(st, bus.id, "bus_vabis").reason).toMatch(/bus garage/);
     let placed: any = null;
     for (let y = STREET_Y - 3; y <= STREET_Y + 3 && !placed; y++) for (let x = 29; x <= 36 && !placed; x++) {

@@ -161,7 +161,8 @@ export function placeDepot(st, x, y) {
 /** Depots a line can reach along the track. */
 export function depotsFor(st, line) {
   if (!st.depots?.length || !line?.path) return [];
-  if (line.bus) return st.depots.filter((d) => d.bus && garageRoute(st, d, line));
+  // buses use any depot they can drive to: a bus garage, or a tram depot by (or on) a street
+  if (line.bus) return st.depots.filter((d) => garageRoute(st, d, line));
   const onLine = new Set(line.path.map(([x, y]) => idx(x, y)));
   return st.depots.filter((d) => {
     if (d.bus) return false; // a bus garage has no track
@@ -180,7 +181,7 @@ export function depotsFor(st, line) {
 
 // ---------------------------------------------------------------- the depot rule
 // In a new game (career, free build, city of the day) every line except ferries needs a depot it
-// can reach: trams, metros and trains one on its track, buses a garage by a street. New vehicles
+// can reach: trams, metros and trains one on its track, buses a garage or a tram depot they can drive to. New vehicles
 // roll out of it and drive to the nearest stop of their line before they go into service.
 // Older saves and the challenges keep the old way: vehicles appear at a stop.
 export const depotRuleOn = (st, line) => !!st.depotRule && !line.ferry && !line.intercity && !line.freight;
@@ -241,7 +242,7 @@ function garageRoute(st, d, line) {
 export function depotRoute(st, line) {
   let best = null;
   for (const d of st.depots ?? []) {
-    if (!!d.bus !== !!line.bus) continue;
+    if (d.bus && !line.bus) continue; // a bus garage has no track; buses can use a tram depot by a street
     const r = line.bus ? garageRoute(st, d, line) : depotRailRoute(st, d, line);
     if (r && (!best || r.path.length < best.path.length)) best = { ...r, depot: d.id };
   }
