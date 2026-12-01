@@ -202,6 +202,13 @@ const SV = {
   "New Slussen": "Nya Slussen",
   "By line": "Per linje", "Elsewhere": "Övrigt", "Sort the problems under the line they're about": "Sortera problemen under linjen de gäller", "Find": "Sök", "Find…": "Sök…", "Find a station, line, district or sight": "Sök en station, linje, stadsdel eller sevärdhet", "Nothing by that name.": "Inget med det namnet.", "District": "Stadsdel", "Sight": "Sevärdhet", "Follow": "Följ", "Ride in the cab": "Åk i förarhytten", "New line from here": "Ny linje härifrån", "Street info": "Om gatan", "Bus stop here": "Busshållplats här", "Stop here": "Hållplats här", "Centre here": "Centrera här", "Bulldoze…": "Riv…", "Keys": "Tangenter", "Pan forward": "Panorera framåt", "Pan back": "Panorera bakåt", "Pan left": "Panorera vänster", "Pan right": "Panorera höger", "Turn left": "Vrid vänster", "Turn right": "Vrid höger", "Zoom in": "Zooma in", "Zoom out": "Zooma ut", "Pause / play": "Paus / spela", "Traffic view": "Trafikvy", "Land use": "Markanvändning", "Click a key, then press the new one. Esc keeps it as it was.": "Klicka på en tangent och tryck sedan den nya. Esc behåller den som den var.", "Reset keys": "Återställ tangenter", "Press a key…": "Tryck en tangent…", "Hint text": "Tipstext", "The tips at the bottom of the screen and over buttons.": "Tipsen längst ner på skärmen och över knappar.", "Larger": "Större", "Calmer motion": "Lugnare rörelser", "Fewer bounces and wobbles in the interface.": "Färre studsar och gungningar i gränssnittet.", "Postcard": "Vykort", "Golden hour": "Gyllene timmen", "A postcard view of the city's sights, one after another": "Vykortsvyer av stadens sevärdheter, en i taget", "The warm light just before sunset": "Det varma ljuset strax före solnedgången",
   // ---- toolbox, tabs, top bar
+  "Underground": "Under jord", "Signals": "Signaler", "Back up in the streets.": "Uppe på gatorna igen.",
+  "Underground: track goes in tunnels, stations go below the street, and the Traffic tool sets signals where tunnels meet. Press B to come up again.": "Under jord: spår blir tunnel, stationer hamnar under gatan, och Trafik-verktyget sätter signaler där tunnlar möts. Tryck B för att komma upp igen.",
+  "Underground: build down in the tunnels, the city above put away · Track draws tunnel, stations go below, Traffic sets signals where tunnels meet": "Under jord: bygg nere i tunnlarna, staden ovanför undanplockad · Spår ritar tunnel, stationer hamnar under, Trafik sätter signaler där tunnlar möts",
+  "Underground: click where tunnels meet. Each click gives the next line through it right of way (the others wait for it, never for long), then nobody.": "Under jord: klicka där tunnlar möts. Varje klick ger nästa linje genom korsningen företräde (de andra väntar på den, aldrig länge), sedan ingen.",
+  "Signals go where tunnels meet: three or four ways.": "Signaler sätts där tunnlar möts: tre eller fyra håll.",
+  "No lines run through here yet.": "Inga linjer går här än.",
+  "Nobody has right of way here now: the lines take turns.": "Ingen har företräde här nu: linjerna turas om.",
   "Look": "Titta", "Track": "Spår", "Tunnel": "Tunnel", "Station": "Station", "Line": "Linje", "Road": "Väg", "Streets": "Gator", "Bus stop": "Busshållplats", "Depot": "Depå", "Bulldoze": "Riv",
   "Goals": "Mål", "Lines": "Linjer", "Stats": "Statistik", "City": "Stad",
   "Bank": "Bank", "Riders": "Resenärer", "Mood": "Humör",
@@ -559,6 +566,9 @@ const MEGA_SV = {
   "fewer people keep a car, all over town": "har färre folk bil, i hela staden",
 };
 const SV_PATTERNS = [
+  [/^(?:Line (\d+) has right of way here · )?(?:Give line (\d+) right of way|Take the signals' favour away)( · .+)?$/, (_, now, next, cost) => `${now ? `Linje ${now} har företräde här · ` : ""}${next ? `Ge linje ${next} företräde` : "Ta bort signalernas företräde"}${cost ?? ""}`],
+  [/^Line (\d+) has right of way here: the other lines wait for it \(never for long\)\.$/, "Linje $1 har företräde här: de andra linjerna väntar på den (aldrig länge)."],
+  [/^Only line (\d+) runs through here: nobody to give way to it\.$/, "Bara linje $1 går här: ingen som behöver lämna företräde åt den."],
   [/^Line (\d+) needs a depot it can reach: build one on track joined to the line \(Depot tool\)\.$/, "Linje $1 behöver en depå den kan nå: bygg en på spår som är förbundet med linjen (verktyget Depå)."],
   [/^Line (\d+) needs a bus garage it can reach: put one on a lot beside a street its buses can drive to \(Depot tool\)\.$/, "Linje $1 behöver ett bussgarage den kan nå: bygg ett på en tomt vid en gata dess bussar kan köra till (verktyget Depå)."],
   [/^Bus line (\d+) has no garage$/, "Busslinje $1 har inget garage"],

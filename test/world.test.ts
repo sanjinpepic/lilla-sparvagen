@@ -3291,3 +3291,50 @@ describe("tram roundabouts", () => {
     expect(round).toBeGreaterThanOrEqual(plain * 0.9);
   });
 });
+
+describe("signals at metro junctions", () => {
+  const metroT = () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    expect(buildTrack(st, lPath(24, STREET_Y, 48, STREET_Y), "tunnel").ok).toBe(true);
+    expect(buildTrack(st, lPath(36, STREET_Y, 36, 48), "tunnel").ok).toBe(true);
+    const w = placeStation(st, 24, STREET_Y, G.UNDER).station, e = placeStation(st, 48, STREET_Y, G.UNDER).station;
+    const south = placeStation(st, 36, 48, G.UNDER).station;
+    const a = createLine(st, [w.id, e.id]).line, b = createLine(st, [south.id, w.id]).line;
+    return { st, a, b };
+  };
+  test("clicking a tunnel junction gives each line through it right of way in turn, then nobody", () => {
+    const { st, a, b } = metroT();
+    expect(G.isTunnelJunction(st, 36, STREET_Y)).toBe(true);
+    expect(G.isTunnelJunction(st, 30, STREET_Y)).toBe(false);
+    expect(G.planJunctionPrio(st, 30, STREET_Y).ok).toBe(false);
+    expect(G.linesThroughJunction(st, 36, STREET_Y).map((l: any) => l.id)).toEqual([a.id, b.id]);
+    const money = st.money;
+    const first = G.setJunctionPrio(st, 36, STREET_Y);
+    expect(first.ok && first.line.id).toBe(a.id);
+    expect(st.money).toBe(money - G.SIGNAL_COST);
+    expect(G.setJunctionPrio(st, 36, STREET_Y).line.id).toBe(b.id);
+    expect(G.setJunctionPrio(st, 36, STREET_Y).line).toBe(null);
+    expect(G.junctionPrioAt(st, 36, STREET_Y)).toBe(null);
+    expect(st.money).toBe(money - G.SIGNAL_COST); // changing your mind is free
+    G.setJunctionPrio(st, 36, STREET_Y);
+    expect((deserialize(serialize(st)) as any).junctionPrio[idx(36, STREET_Y)]).toBe(a.id);
+  });
+  test("the favoured line waits less at the junction, and the other still runs", () => {
+    const waits = (signal: boolean) => {
+      const { st, a, b } = metroT();
+      for (let k = 0; k < 4; k++) { buyVehicle(st, a.id); buyVehicle(st, b.id); }
+      if (signal) G.setJunctionPrio(st, 36, STREET_Y);
+      const wait: Record<number, number> = {};
+      for (let i = 0; i < 20 * 240; i++) {
+        step(st, 0.05);
+        for (const v of st.vehicles) if (v.waitJ != null) wait[v.line] = (wait[v.line] ?? 0) + 0.05;
+      }
+      return { a: wait[a.id] ?? 0, b: wait[b.id] ?? 0, delivered: st.delivered };
+    };
+    const plain = waits(false), sig = waits(true);
+    expect(sig.delivered).toBeGreaterThan(100);
+    expect(sig.a).toBeLessThan(plain.a + 0.01);
+    expect(sig.b).toBeGreaterThan(sig.a);
+  });
+});

@@ -367,5 +367,6 @@ export function createGround(ctx) {
   return {
     buildLand,
     buildLamps,
+    get lampGroup() { return lampGroup; },
   };
 }

@@ -1428,6 +1428,7 @@ export function createTraffic(ctx) {
   }
 
   return {
+    carGroup,
     setStreetLife,
     crossing,
     updateCars,

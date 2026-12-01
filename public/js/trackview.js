@@ -16,6 +16,7 @@ export function createTrackView(ctx) {
 
   const keyOf = (st) => {
     let h = st.stations.length * 7919;
+    for (const [i, id] of Object.entries(st.junctionPrio ?? {})) h = (h * 31 + Number(i) * 7 + id * 13 + (st.lines?.find((l) => l.id === id)?.color ?? "").length) >>> 0;
     for (let i = 0; i < W * H; i++) if (st.track[i]) h = (h * 31 + st.track[i] * (i + 1)) >>> 0;
     return String(h);
   };
@@ -66,6 +67,15 @@ export function createTrackView(ctx) {
       const [wx, wz] = toWorld(s.x, s.y);
       p.add(new THREE.CylinderGeometry(0.2, 0.2, 0.026, 18), "#1d2329", { x: wx, y: LAND_TOP + 0.05, z: wz });
       p.add(new THREE.CylinderGeometry(0.15, 0.15, 0.03, 18), s.under ? UNDER : STOP, { x: wx, y: LAND_TOP + 0.052, z: wz });
+      any = true;
+    }
+    // signals at tunnel junctions: a ring in the colour of the line that has right of way
+    for (const [k, id] of Object.entries(st.junctionPrio ?? {})) {
+      const l = st.lines.find((q) => q.id === id), i = Number(k);
+      if (!l || !(bitsAt(st, i, 1) & HAS)) continue;
+      const [wx, wz] = toWorld(i % W, (i / W) | 0);
+      p.add(new THREE.TorusGeometry(0.24, 0.045, 6, 20).rotateX(Math.PI / 2), "#1d2329", { x: wx, y: LAND_TOP + 0.06, z: wz });
+      p.add(new THREE.TorusGeometry(0.24, 0.03, 6, 20).rotateX(Math.PI / 2), l.color, { x: wx, y: LAND_TOP + 0.064, z: wz });
       any = true;
     }
     if (!any) return;

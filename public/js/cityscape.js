@@ -725,6 +725,7 @@ transformed.z += cos(windT * 0.9 + tph * 0.8) * tk * 0.5;`;
   }
 
   return {
+    get bldGroup() { return bldGroup; },
     squares,
     facadeAt,
     roofSignsAt,

@@ -380,5 +380,5 @@ export function createSeasonal(ctx) {
   }
   /** How dark it is: 0 by day, 1 at night. */
   function setGlow(g) { glowMat.opacity = Math.min(1, g * 1.2); bigGlow.opacity = g; flameMat.opacity = 0.35 + g * 0.65; candleMat.opacity = 0.5 + g * 0.5; gownMat.emissiveIntensity = g * 0.45; litMat.emissiveIntensity = 0.25 + g * 0.9; }
-  return { build, update, setGlow, setLife, get month() { return month; } };
+  return { build, update, setGlow, setLife, get month() { return month; }, get group() { return group; } };
 }

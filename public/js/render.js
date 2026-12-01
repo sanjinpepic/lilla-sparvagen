@@ -233,11 +233,12 @@ export function createRenderer(canvas) {
   }
 
   // street surfaces through the eras: see ground.js
-  const { buildLand, buildLamps } = createGround({
+  const groundKit = createGround({
     get buildGrass() { return buildGrass; }, get lampGlowMat() { return lampGlowMat; },
     get plainMat() { return plainMat; }, get ramps() { return ramps; }, get rampsUp() { return rampsUp; }, get st() { return st; },
     get vcMat() { return vcMat; }, get world() { return world; }
   });
+  const { buildLand, buildLamps } = groundKit;
   // buildings: see cityscape.js
   const cityscapeKit = createCityscape({
     get camera() { return camera; }, get controls() { return controls; },
@@ -704,6 +705,14 @@ export function createRenderer(canvas) {
 
   function pop(i, now) { pops.set(i, now); }
 
+  // the Underground view: the houses, street furniture and everyone in the streets put away, so
+  // the tunnels (drawn by the track view) are what you see
+  let underOn = false;
+  const aboveGround = () => [cityscapeKit.bldGroup, furnitureKit.group, landmarksKit.group, townKit.group, lifeKit.group, trafficKit.carGroup, groundKit.lampGroup, seasonalKit.group];
+  function setUnderground(on) {
+    underOn = on;
+    if (!on) for (const g of aboveGround()) if (g) g.visible = true;
+  }
   function update(dt, now) {
     const t = now / 1000;
     waveTime.value = t; // the waves move on the graphics card
@@ -747,6 +756,7 @@ export function createRenderer(canvas) {
     auroraKit.update(t, lastTime?.night ?? 0, dt);
     furnitureKit.setDetail(camera.position.distanceTo(controls.target));
     if (st) { worksKit.updateWorks(t, now); lifeKit.updateStreetLife(); townKit.update(t, !st.backdrop && camera.position.distanceTo(controls.target) < 40); landKit.updateLandUse(); trackViewKit.updateTrackView(t); trackViewKit.updateLineView(); updateVehicles(t); updateBooms(now / 1000, boomDt(now)); updateWindowPeople(); updatePeople(t); updatePickMarker(t); updateFests(t); updateSnow(t); updateRain(t); animateStationPops(now); updateClouds(t, now); updateRises(now); updateOverlay(t); updateSmoke(t); updateSignals(); updateGuide(t); updatePlanes(t); updateCars(); updateBikesAndPeople(); updateTrafficView(t); }
+    if (underOn) for (const g of aboveGround()) if (g) g.visible = false;
     stepFly(now);
     if (followKit.follow) updateFollow(dt);
     if (!followKit.follow?.cab) {
@@ -811,6 +821,8 @@ export function createRenderer(canvas) {
     setLandUse: (on) => landKit.setLandUse(on), playGrowth: (fn) => landKit.playGrowth(fn), get growthReplaying() { return landKit.replaying; },
     /** The whole track network drawn over the map (tunnels too), while building. */
     setTrackView: (on) => trackViewKit.setTrackView(on),
+    /** The Underground view: the city above put away, the tunnels in view. */
+    setUnderground, get underground() { return underOn; },
     /** Every line's route in its colour over the map, while drawing or editing lines. */
     setLineView: (on) => trackViewKit.setLineView(on),
     get landUseOn() { return landKit.landUseOn; },

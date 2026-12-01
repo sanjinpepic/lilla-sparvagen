@@ -677,6 +677,7 @@ export function createLandmarks(ctx) {
   function setGlow(v) { lightMat.opacity = v * 0.75; }
 
   return {
+    get group() { return landmarkGroup; },
     buildLandmarks,
     setGlow,
     keyOf,

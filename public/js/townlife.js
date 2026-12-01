@@ -91,5 +91,5 @@ export function createTownLife(ctx) {
     }
     for (const m of Object.values(meshes)) m.instanceMatrix.needsUpdate = true;
   }
-  return { build, update, setLevel(v) { level = v; } };
+  return { build, update, setLevel(v) { level = v; }, get group() { return group; } };
 }

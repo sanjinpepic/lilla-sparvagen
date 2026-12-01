@@ -434,5 +434,5 @@ export function createFurniture(ctx) {
     const p = new THREE.Vector3().setFromMatrixPosition(m);
     return [p.x, p.z];
   }
-  return { build, counts, where, setGlow, setDetail };
+  return { build, counts, where, setGlow, setDetail, get group() { return group; } };
 }

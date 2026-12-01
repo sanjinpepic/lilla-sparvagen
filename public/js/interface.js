@@ -11,7 +11,7 @@ import { icon } from "./icons.js";
 export const KEY_ACTIONS = [
   ["w", "Pan forward"], ["s", "Pan back"], ["a", "Pan left"], ["d", "Pan right"],
   ["q", "Turn left"], ["e", "Turn right"], ["z", "Zoom in"], ["x", "Zoom out"],
-  [" ", "Pause / play"], ["p", "Problems"], ["t", "Traffic view"], ["u", "Land use"],
+  [" ", "Pause / play"], ["p", "Problems"], ["t", "Traffic view"], ["u", "Land use"], ["b", "Underground"],
   ["k", "Photo mode"], ["m", "Mute"], ["/", "Find"], ["h", "Controls"],
 ];
 export const keyLabel = (k) => (k === " " ? "Space" : k.length === 1 ? k.toUpperCase() : k[0].toUpperCase() + k.slice(1));

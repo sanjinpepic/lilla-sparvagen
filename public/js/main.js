@@ -278,8 +278,9 @@ const TOOLS = ["look", "track", "tunnel", "station", "line", "bulldoze", "depot"
 let streetMode = "lane"; // what the Streets tool paints: lane, carfree or normal
 let stopMode = "bus"; // what the Bus stop tool places: a bus stop, or a ferry pier
 let tunnelMode = "new"; // the Tunnel tool: dig a new tunnel, or sink existing street track
+let underground = false; // the Underground view: build tools work down in the tunnels
 let stationLevel = "street"; // the Station tool, where a tile has track on several levels: which one first
-const stationPref = () => (stationLevel === "under" ? G.UNDER : stationLevel === "high" ? G.ABOVE : G.SURFACE);
+const stationPref = () => (underground || stationLevel === "under" ? G.UNDER : stationLevel === "high" ? G.ABOVE : G.SURFACE);
 let trackLevel = "street"; // the Track tool: street track (where everyone starts), railway (ground), high-speed (fast), or up on a viaduct (high)
 let roadMode = "street"; // the Road tool: street, oneway, boulevard, highway, or tram (a street with track)
 const ROAD_KINDS = [["street", "Street"], ["oneway", "One-way"], ["boulevard", "Boulevard"], ["promenade", "Promenade"], ["highway", "Highway"], ["tram", "Tram street"]];
@@ -307,11 +308,25 @@ const TOOL_HINTS = {
   depot: "Click straight track (or the end of a siding) for a depot. Lines connected to it get night service: up to 8 vehicles a night. Drag a depot to move it.",
 };
 
+/** The Underground view on or off: the city above is put away and the tunnels are what you see;
+ * Track draws tunnel, Station builds underground, and Traffic sets the signals where tunnels meet. */
+function setUnderground(on) {
+  underground = on;
+  document.body.classList.toggle("underground", on);
+  $("undergroundBtn")?.classList.toggle("active", on);
+  $("undergroundBtn")?.setAttribute("aria-pressed", String(on));
+  R.setUnderground(on);
+  setTool(on && tool === "track" ? "tunnel" : !on && tool === "tunnel" && tunnelMode === "new" ? "track" : tool);
+  flashHint(on ? "Underground: track goes in tunnels, stations go below the street, and the Traffic tool sets signals where tunnels meet. Press B to come up again." : "Back up in the streets.");
+}
+
 /** Something picked to move from its card (or grabbed by dragging): where it stands now. */
 let moveFrom = null;
 const MOVE_TOOLS = new Set(["station", "busstop", "depot"]);
 const movableAt = (x, y) => { const s = G.stationAt(st, x, y); return s && !s.airport ? s : G.depotAt(st, x, y) ?? null; };
 function setTool(t) {
+  // underground, track is tunnel
+  if (underground && t === "track") { t = "tunnel"; tunnelMode = "new"; }
   tool = t;
   moveFrom = null;
   if (t !== "look" && R.following) stopFollow();
@@ -321,7 +336,7 @@ function setTool(t) {
   if (!homeOf(t)) closeCat(); // Look, Line or Bulldoze: put the build menu away
   syncToolButtons();
   // with a building tool in hand, show the whole network (tunnels too) so you can see where to join on
-  R.setTrackView(["track", "tunnel", "station", "depot"].includes(t));
+  R.setTrackView(underground || ["track", "tunnel", "station", "depot"].includes(t));
   R.setLineView(t === "line" || t === "edit"); // and with the Line tool, every line's route in its colour
   const look = t === "look";
   R.controls.mouseButtons.LEFT = look ? 2 /* PAN */ : null;
@@ -354,6 +369,7 @@ function tileHelp(t, mode) {
   if (t === "road" && mode === "highway") return "No stops, cyclists or track: trams and trains cross over or under it. Draw it like track.";
   if (t === "road") return mode === "tram" ? "Draw it like track; on a lot it buys out the house." : "Draw it like track. Over a street of another kind it rebuilds it; on a lot it buys out the house.";
   if (t === "streets") return "Drag along streets. Shift for a straight line.";
+  if (t === "traffic" && underground) return "Underground: click where tunnels meet. Each click gives the next line through it right of way (the others wait for it, never for long), then nobody.";
   if (t === "traffic") return SIGN_MODES.has(trafficMode) ? "Drag along streets. Shift for a straight line." : "Click a junction where three or four streets meet. Click it again to take it away.";
   return "";
 }
@@ -409,6 +425,8 @@ function showHint() {
     const l = G.lineById(st, editing);
     h.innerHTML = `Editing line ${l?.number ?? ""}<br><small>${tr(`${TOOL_HINTS.edit} <kbd>Enter</kbd> when done.`)}</small><div class="hintBtns"><button type="button" data-hint="done">Done</button></div>`;
     h.querySelector('[data-hint="done"]').addEventListener("click", () => setTool("look"));
+  } else if (underground && tool === "traffic") {
+    h.innerHTML = `${tr("Signals")}<br><small>${tr(tileHelp("traffic"))}</small>`;
   } else if (BUILD_TOOLS.has(tool) && tabHint(h)) {
     // a build tool: the hint mirrors the menu tab it's in (see tabHint)
   } else {
@@ -481,6 +499,7 @@ function pickTile(b) {
   if (g) lastPick[g.dataset.cat] = b;
   setTool(b.dataset.tool);
 }
+$("undergroundBtn")?.addEventListener("click", () => { unlock(); play("click"); setUnderground(!underground); });
 document.querySelectorAll(".tool[data-tool]").forEach((b) => b.addEventListener("click", () => {
   unlock(); play("click");
   pickTile(b);
@@ -556,6 +575,11 @@ function previewFor(e, tile) {
     const plan = G.planSign(st, tiles, trafficMode);
     R.setPreview(tiles, plan.ok, false, TRAFFIC_COLORS[trafficMode]);
     tipAt(e, plan.ok ? `${G.TRAFFIC_CONTROLS[trafficMode].name} · ${plan.n} tile${plan.n > 1 ? "s" : ""} · ${kr(plan.cost)}` : plan.reason, !plan.ok);
+  } else if (tool === "traffic" && underground) {
+    // down in the tunnels: signals where tunnels meet, giving one line right of way
+    const plan = G.planJunctionPrio(st, x, y), now = G.junctionPrioAt(st, x, y);
+    R.setPreview([[x, y]], plan.ok, false, "#8a63d2");
+    tipAt(e, plan.ok ? `${now ? `Line ${now.number} has right of way here · ` : ""}${plan.line ? `Give line ${plan.line.number} right of way` : "Take the signals' favour away"}${plan.cost ? ` · ${kr(plan.cost)}` : ""}` : plan.reason, !plan.ok);
   } else if (tool === "traffic") {
     const plan = G.planJunction(st, x, y, trafficMode);
     R.setPreview([[x, y]], plan.ok, true);
@@ -709,6 +733,12 @@ canvas.addEventListener("pointerup", (e) => {
     if (G.planSign(st, tiles, trafficMode).ok) checkpoint(G.TRAFFIC_CONTROLS[trafficMode].name.toLowerCase());
     const res = G.setSign(st, tiles, trafficMode);
     if (res.ok) { play("build"); R.rebuildTrack(); renderPanel(); }
+    else { play("error"); flashHint(res.reason); }
+  } else if (tool === "traffic" && underground && !d.moved) {
+    const plan = G.planJunctionPrio(st, tile.x, tile.y);
+    if (plan.ok) checkpoint("signals");
+    const res = G.setJunctionPrio(st, tile.x, tile.y);
+    if (res.ok) { play("build"); renderPanel(); flashHint(res.line ? `Line ${res.line.number} has right of way here: the other lines wait for it (never for long).` : "Nobody has right of way here now: the lines take turns."); }
     else { play("error"); flashHint(res.reason); }
   } else if (tool === "traffic" && !d.moved) {
     const plan = G.planJunction(st, tile.x, tile.y, trafficMode);
@@ -985,6 +1015,7 @@ window.addEventListener("keydown", (e) => {
   else if (k === "p") toggleProblems();
   else if (k === "t") toggleTrafficView();
   else if (k === "u") toggleLandUse();
+  else if (k === "b") setUnderground(!underground);
   else if (k === "k") photoMode(!extrasKit.photo);
   else if (k === "f3") { e.preventDefault(); settings.perf = !settings.perf; try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {} }
   else if (k === "/") { e.preventDefault(); uiKit.openSearch(); }

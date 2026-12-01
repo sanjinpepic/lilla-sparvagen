@@ -1,7 +1,7 @@
 // Traffic control at street junctions: traffic lights (with tram priority), roundabouts and signs,
 // and the lights the city puts up by itself. Split out of world.js; world.js re-exports all of it.
 import { DISTRICTS, H, W } from "./map.js";
-import { HAS, STREET_CAP, buyVehicle, canPlacePier, closedReason, createLine, drivable, emit, idx, inBounds, isOpenTile, placePier, stationAt, waterBfs } from "./world.js";
+import { HAS, STREET_CAP, UNDER, bitsAt, buyVehicle, canPlacePier, closedReason, createLine, drivable, emit, idx, inBounds, lineById, isOpenTile, placePier, stationAt, waterBfs } from "./world.js";
 
 // ---------------------------------------------------------------- traffic control: lights, roundabouts and signs
 // Junctions can get traffic lights (cars take turns), lights with transit priority (your trams and
@@ -152,4 +152,46 @@ export function updateAutoLights(st, flow) {
   cands.sort((a, b) => b[1] - a[1]);
   for (const [i] of cands.slice(0, room)) st.autoCtl[i] = "lights";
   return cands.length > 0 && room > 0;
+}
+
+// ---------------------------------------------------------------- signals at metro junctions
+// Down in the tunnels there are no cars and no lights, only signals. Where tunnels meet (three or
+// four ways) you can give one line right of way: the others wait for it, as they give way to a
+// priority line anywhere (never for long, so nobody is starved). Set from the Underground view.
+export const SIGNAL_COST = 1500;
+const bitCount = (m) => (m & 1) + ((m >> 1) & 1) + ((m >> 2) & 1) + ((m >> 3) & 1);
+/** Is (x, y) a tunnel junction: tunnels meeting three or four ways? */
+export function isTunnelJunction(st, x, y) {
+  return inBounds(x, y) && bitCount(bitsAt(st, idx(x, y), UNDER) & 15) >= 3 && !!(bitsAt(st, idx(x, y), UNDER) & HAS);
+}
+/** The lines that run through tunnel junction (x, y), in line order. */
+export function linesThroughJunction(st, x, y) {
+  return st.lines.filter((l) => !l.freight && l.path?.some(([px, py, pl = 0]) => px === x && py === y && pl === -1)).sort((a, b) => a.number - b.number);
+}
+/** The line with right of way at tunnel junction (x, y), if any. */
+export function junctionPrioAt(st, x, y) {
+  const id = st.junctionPrio?.[idx(x, y)];
+  return id != null ? lineById(st, id) ?? null : null;
+}
+/** What clicking the junction would do: give the next line through it right of way (or nobody). */
+export function planJunctionPrio(st, x, y) {
+  if (!isTunnelJunction(st, x, y)) return { ok: false, reason: "Signals go where tunnels meet: three or four ways." };
+  const lines = linesThroughJunction(st, x, y);
+  if (lines.length < 2) return { ok: false, reason: lines.length ? `Only line ${lines[0].number} runs through here: nobody to give way to it.` : "No lines run through here yet." };
+  const now = junctionPrioAt(st, x, y);
+  const k = now ? lines.findIndex((l) => l.id === now.id) : -1;
+  const next = k + 1 < lines.length ? lines[k + 1] : null;
+  const cost = now || !next ? 0 : SIGNAL_COST;
+  if (cost > st.money) return { ok: false, reason: "Not enough money.", cost };
+  return { ok: true, cost, line: next, was: now };
+}
+/** Give the next line through tunnel junction (x, y) right of way; after the last, nobody. */
+export function setJunctionPrio(st, x, y) {
+  const plan = planJunctionPrio(st, x, y);
+  if (!plan.ok) return plan;
+  st.junctionPrio ??= {};
+  if (plan.line) st.junctionPrio[idx(x, y)] = plan.line.id;
+  else delete st.junctionPrio[idx(x, y)];
+  if (plan.cost) { st.money -= plan.cost; st.spent += plan.cost; emit(st, { type: "build", cost: plan.cost, tiles: 1, mode: "signal" }); }
+  return plan;
 }

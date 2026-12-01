@@ -125,7 +125,8 @@ The hotbar's **Transport** and **Roads** menus open tabs of tiles, all laid out 
   - **Tram street** (150 kr): a street and its track in one drag.
   - Draw a type over a street of another kind to rebuild it as that. Click a street in Look mode for its kind, its traffic and what it does to its neighbours.
   - The council can ask for an avenue (4 tiles of promenade or boulevard); achievements Avenyn, Motorvägen and Rivningen (tear a highway back down).
-- **Overhead wires:** street track gets a contact wire on span wires, hung from the facades where houses stand at the pavement and from poles where they don't; railway gets catenary on steel portals. Off in Settings ▸ Picture if you like.
+- **Overhead wires:** street track gets a contact wire on span wires, hung from the facades where houses stand at the pavement and from poles where they don't; railway gets catenary on steel portals. Where another street crosses, the poles stand back on the corners of the pavement (or the wire goes to the corner of a house) and the span comes in on the diagonal, so nothing stands in the road. Off in Settings ▸ Picture if you like.
+- **Underground** (the hotbar's tunnel button, or `B`): the city above is put away (houses, street furniture, lamps, everyone in the streets) and the whole network shows, tunnels glowing purple. Track draws tunnel, the Station tool builds below the street, and the Traffic tool sets **signals** where tunnels meet: each click gives the next line through the junction right of way (1 500 kr the first time, changing it is free), then nobody. A ring in that line's colour marks the junction. `B` again comes back up.
 
 ## The network map
 
@@ -330,6 +331,7 @@ Each line can run "a vehicle every N minutes" (20 to 120 game minutes; a game da
 
 - **Yellow box:** junctions get a painted yellow box and a signal. A vehicle won't drive into a junction it can't get out of, so crossing traffic never gets stuck behind it. The signal turns red while someone waits.
 - **Priority:** give a line ⭐ priority on its card, and other lines give way to it at junctions.
+- **Signals at metro junctions:** in the Underground view, the Traffic tool gives one line right of way at a single tunnel junction. The others give way to it there, as they do to a priority line: never for longer than a couple of seconds, so nobody is starved.
 - **Busy junctions:** if vehicles keep queueing at one, it shows up in the problems view (P).
 
 ## Street life and the year's lights
@@ -556,7 +558,7 @@ Press `?` in the game for the full sheet.
 | Camera | Drag or middle-drag to move, right-drag to turn and tilt, scroll to zoom toward the cursor. Also `WASD`/arrows, `Q`/`E` to turn, `Z`/`X` to zoom, `Home` to reset, double-click to fly there, click the minimap to jump. |
 | Building | Keys `1`–`9` and `0` pick tools (`8` again switches bus stop and ferry pier, `0` again cycles street types). `Shift`+drag draws straight track. Right-click cancels. `Ctrl+Z`/`Ctrl+Y` undo and redo. `Enter` (or *Finish line*) finishes a line. |
 | Touch screens | One finger moves the map (or draws, with a building tool), two fingers pinch to zoom and turn the map (or pan, while building). Buttons grow bigger for fingers, and *Finish line* and *Done* buttons replace the keyboard. |
-| Game | `Space` pauses, `,`/`.` change speed, `Tab` switches panels, `F` flies to the selected station, `P` shows problems, `T` the traffic view, `K` photo mode, `M` mutes (the speaker button has a volume slider), `/` finds a station, line, district or sight, right-click (in Look) opens a menu of what you can do there, `Esc` opens the menu (with the way back to the start screen). |
+| Game | `Space` pauses, `,`/`.` change speed, `Tab` switches panels, `F` flies to the selected station, `P` shows problems, `T` the traffic view, `B` the Underground view, `K` photo mode, `M` mutes (the speaker button has a volume slider), `/` finds a station, line, district or sight, right-click (in Look) opens a menu of what you can do there, `Esc` opens the menu (with the way back to the start screen). |
 | Riding along | Click a vehicle to follow it, `C` for the cab view, drag to look around, `Esc` to stop. |
 
 ## Vehicles

@@ -519,5 +519,5 @@ export function createStreetLife(ctx) {
     lastT = null;
   }
 
-  return { setSound(fn) { sound = fn; }, setLevel(v) { level = v; }, updateStreetLife, resetStreetLife, sendRepair, repairDone, get repairCount() { return repairs.size; }, get walkerCount() { return walkers.length; }, get vanCount() { return vans.length; }, get cafeCount() { return cafes.count; } };
+  return { get group() { return group; }, setSound(fn) { sound = fn; }, setLevel(v) { level = v; }, updateStreetLife, resetStreetLife, sendRepair, repairDone, get repairCount() { return repairs.size; }, get walkerCount() { return walkers.length; }, get vanCount() { return vans.length; }, get cafeCount() { return cafes.count; } };
 }

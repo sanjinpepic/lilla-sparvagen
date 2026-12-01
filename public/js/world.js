@@ -1711,6 +1711,9 @@ export function junctionHold(st, v, line) {
   const ahead = junctionsAhead(st, v, line);
   if (!ahead.length) return null;
   const { k, jx, jy, jl, entry } = ahead[0];
+  // right of way: a priority line everywhere, or the line the signals favour at this tunnel junction
+  const sig = jl === -1 ? st.junctionPrio?.[idx(jx, jy)] : undefined;
+  const first = (l) => !!l?.priority || (sig != null && l?.id === sig);
   const [px, py] = line.path[k - v.dir] ?? line.path[k];
   const inDx = (jx - px), inDy = (jy - py);
   const ex = line.path[k + v.dir];
@@ -1733,7 +1736,7 @@ export function junctionHold(st, v, line) {
   }
   // take turns: crossing traffic that has been waiting longer for this junction goes first,
   // so a busy line can never starve another one
-  if (!blocked && !line.priority && !inside(st, v, jx, jy)) {
+  if (!blocked && !first(line) && !inside(st, v, jx, jy)) {
     const mine = v.waitJ === idx(jx, jy) ? v.waitSince ?? st.t : st.t;
     for (const o of st.vehicles) {
       if (o === v || o.depot || o.stalled || o.waitJ !== idx(jx, jy) || o.waitSince == null) continue;
@@ -1749,11 +1752,11 @@ export function junctionHold(st, v, line) {
   // one standing still (queued, held by its timetable, or waiting on us: that would lock both
   // for good), and never for longer than PRIORITY_WAIT, so priority can't starve a line
   const waited = v.waitJ === idx(jx, jy) && v.waitSince != null ? st.t - v.waitSince : 0;
-  if (!blocked && !line.priority && waited < PRIORITY_WAIT) {
+  if (!blocked && !first(line) && waited < PRIORITY_WAIT) {
     for (const o of st.vehicles) {
       if (o === v || o.depot || o.stalled || o.line === v.line) continue;
       const ol = lineById(st, o.line);
-      if (!ol?.priority || !ol.path || o.dwell > 0 || o.resting || (o.speed ?? 0) < 0.15 || o.waitJ != null) continue;
+      if (!first(ol) || !ol.path || o.dwell > 0 || o.resting || (o.speed ?? 0) < 0.15 || o.waitJ != null) continue;
       if (junctionsAhead(st, o, ol).some((q) => q.jx === jx && q.jy === jy && q.jl === jl && q.entry < 1.6)) { blocked = o.id; why = "priority"; break; }
     }
   }
