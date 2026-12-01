@@ -8,7 +8,7 @@ import { WORKS_SLOW, runStrikes, runWorks, strikeStops, worksAt } from "./disrup
 import { congestionAt, rushFactor, trafficKey, updateTraffic } from "./carflow.js";
 import { advanceEra, eraDemand, runRequests } from "./council.js";
 import { oilCrisis, runHistory } from "./people.js";
-import { BREAK_BELOW, CAREER_FARE, DAY, FOLLOW_GAP, GAME_HOUR, ICE_SLOW, NEEDS_RAIL, OVERFLOW_LOSS, RAIN_PATIENCE, SEASONS, TRAFFIC_EVERY, VEHICLES, WEAR, WEEK, attachRandom, catchmentTiles, checkGoals, closeWeek, demandAt, emit, fareBase, groupOf, growCity, hasSurfaceTrack, headOf, holdForTimetable, iceOn, idx, isHead, isOpenDistrict, junctionHold, landValue, lineById, lineResting, lostWhy, lotAppeal, monthOf, museumStops, newDay, nightService, priceEffect, reachOf, roofFits, runHappenings, runningLines, seasonOf, shopShare, stationAt, stationById, stationFlows, stationLevel, tileJobs, tileRes, timeOf, trackKind, traffic, updateCatchment, updateModes, useOf, wageOf, weatherOf, reachMult, logGrowth } from "./world.js";
+import { BREAK_BELOW, CAREER_FARE, DAY, FOLLOW_GAP, GAME_HOUR, ICE_SLOW, NEEDS_RAIL, OVERFLOW_LOSS, RAIN_PATIENCE, SEASONS, TRAFFIC_EVERY, VEHICLES, WEAR, WEEK, attachRandom, catchmentTiles, checkGoals, closeWeek, demandAt, emit, fareBase, groupOf, growCity, hasSurfaceTrack, headOf, holdForTimetable, iceOn, idx, isHead, isOpenDistrict, junctionHold, landValue, lineById, lineResting, lostWhy, lotAppeal, monthOf, museumStops, newDay, nightService, priceEffect, reachOf, roofFits, runHappenings, runningLines, seasonOf, shopShare, stationAt, stationById, stationFlows, stationLevel, tileJobs, tileRes, timeOf, trackKind, traffic, updateCatchment, updateModes, useOf, wageOf, weatherOf, reachMult, logGrowth, topUp } from "./world.js";
 
 // ---------------------------------------------------------------- simulation
 function stopStation(line, k) {
@@ -426,6 +426,7 @@ export function routesNow(st) {
 
 export function step(st, dt) {
   if (!st.rand) attachRandom(st);
+  topUp(st); // creative mode: money without end
   st.t += dt;
   const r = st.rand;
 

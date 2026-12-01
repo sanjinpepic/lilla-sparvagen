@@ -19,7 +19,7 @@ The start screen offers four modes, from a ten-minute puzzle to a long campaign:
 | 🏙️ **Grow Stockholm** | Hours | The career, in three save slots. Pick Stockholm, Göteborg or Malmö, start in 1904 with three districts and vintage trams, and grow through the eras. Later, connect other cities by train and plane. A guided tutorial is offered on your first career. |
 | 🎯 **Challenges** | 4–12 minutes each | 23 puzzles in three cities, each with three stars to earn: Morning rush, Bottleneck at Slussen, Midsummer at Skansen, Snowstorm Monday, Kista on a budget, Spread the map, Bunched up (timetables), Worn out (depots), Bridge to Lidingö, Island hopper, Derby day, Nobel night, Night owls, and five about traffic and history: Dagen H, Car-free Gamla stan, Oil crisis 1973, Fewer cars into Kista and Bike city. In Göteborg: A wet day (rain all day), Over the älv (a ferry to Lindholmen) and Way Out West. In Malmö: Malmöfestivalen and Out to Turning Torso. The picker groups them by city. The game starts paused, so build first, then start the clock. |
 | 📅 **City of the day** | One game week (about 28 minutes at 1×) | A different starting city every day, the same for everyone. Play one week and beat your best score: happy riders count most, profit helps. |
-| 🧪 **Free build** | As long as you like | All of Stockholm, five million kronor, no council. |
+| 🧪 **Free build** | As long as you like | Creative mode: the whole city open (any of the three), every vehicle and feature, money without end, no council. |
 
 ## Seeing your network
 

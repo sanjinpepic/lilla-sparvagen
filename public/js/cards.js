@@ -129,7 +129,7 @@ function homeCard() {
     else if (act === "import") ctx.importCity();
     else if (act === "news") ctx.whatsNew(true, () => homeCard());
     else if (act === "achievements") ctx.achievementsCard(() => homeCard());
-    else if (act === "free-new") cityCard((city) => { ctx.startGame(Modes.startMode("free", { city }), true); ctx.flashHint(`Free build: all of ${G.CITY.name} and five million kronor. Have fun!`); });
+    else if (act === "free-new") cityCard((city) => { ctx.startGame(Modes.startMode("free", { city }), true); ctx.flashHint(`Free build: all of ${G.CITY.name}, every vehicle, and money without end. Have fun!`); });
   }));
 }
 const welcomeCard = homeCard;

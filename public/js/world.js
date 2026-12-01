@@ -1452,6 +1452,7 @@ export function deserialize(json) {
   o.streetRule = o.streetRule ? Uint8Array.from(o.streetRule) : new Uint8Array(W * H);
   o.streetSign = o.streetSign ? Uint8Array.from(o.streetSign) : new Uint8Array(W * H);
   o.grownLv = o.grownLv ? Uint8Array.from(o.grownLv) : new Uint8Array(W * H); // older saves: what grew before stays for good
+  if (o.mode === "free") { o.creative = true; topUp(o); } // free build is creative mode (older free saves too)
   o.junctionCtl ??= {};
   o.works ??= [];
   o.autoCtl ??= {};
@@ -1488,6 +1489,9 @@ export function deserialize(json) {
 
 // ---------------------------------------------------------------- weeks, the council, and money trouble
 export const WEEK = DAY * 7;
+// Free build is creative mode: the bank never runs dry (kept topped up to this, far beyond any build)
+export const CREATIVE_MONEY = 1e9;
+export function topUp(st) { if (st.creative && st.money < CREATIVE_MONEY) st.money = CREATIVE_MONEY; }
 export const GRANT = 4000; // the council's weekly grant at full happiness
 // Wages and everything else rise with the decades: running a vehicle costs more in each era, so a
 // network that carries more people in later years doesn't simply print money.

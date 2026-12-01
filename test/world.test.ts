@@ -854,10 +854,17 @@ describe("ways to play", () => {
     expect(weekScore({ riders: 1000, happy: 0.9, profit: 4000 })).toBe(Math.round(1000 * 0.81 + 100));
   });
 
-  test("free build opens everything with deep pockets and no council", () => {
+  test("free build is creative mode: everything open, money without end, no council", () => {
     const st: any = startMode("free");
     expect(st.open.length).toBe(15);
-    expect(st.money).toBe(5000000);
+    expect(st.creative).toBe(true);
+    expect(st.money).toBe(G.CREATIVE_MONEY);
+    expect(G.vehicleLock(st, "train")).toBe(null);
+    st.money -= 1e8; step(st, 0.05);
+    expect(st.money).toBe(G.CREATIVE_MONEY); // topped up as it's spent
+    // an older free save becomes creative too
+    const o = JSON.parse(serialize(st)); delete o.creative; o.money = 1234;
+    expect((deserialize(JSON.stringify(o)) as any).money).toBe(G.CREATIVE_MONEY);
     const [a, b] = starter(st, 24, 46);
     const line = createLine(st, [a.id, b.id]).line;
     buyVehicle(st, line.id);
@@ -3434,7 +3441,8 @@ describe("editing lines", () => {
     expect(updateLine(st, l.id, [a.id, b.id, c.id, b.id], true).ok).toBe(true);
     expect(l.stations).toEqual([a.id, b.id, c.id, b.id]);
     expect(l.loop).toBe(true);
-    expect(l.stops.length).toBe(4); // B is called at both ways round
+    // B is called at both ways round (a loop's route also comes back to A at the end)
+    expect(l.stops.filter((k: number) => l.path[k][0] === 30).length).toBe(2);
     expect(l.broken).toBe(false);
   });
 });

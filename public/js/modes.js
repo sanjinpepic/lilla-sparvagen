@@ -4,14 +4,14 @@ import { DISTRICTS, CITY } from "./map.js";
 import {
   newGame, buildTrack, lPath, placeStation, createLine, buyVehicle, timeAt, GAME_HOUR, DAY, WEEK,
   coverage, rating, lineById, stationById, VEHICLES, EVENT_TYPES, placeDepot, useCity,
-  updateTraffic, carsInto, carFreeInto, carFreeIn, oldFerryRoute,
+  updateTraffic, carsInto, carFreeInto, carFreeIn, oldFerryRoute, CREATIVE_MONEY,
 } from "./world.js";
 
 export const MODES = {
   career: { title: "Grow a city", emoji: "🏙️", text: "The long game. Pick Stockholm, Göteborg or Malmö, start with three districts in 1904 and grow the network across the whole city. The council judges you every week." },
   challenge: { title: "Challenges", emoji: "🎯", text: "Short puzzles of 4–12 minutes. Earn up to three stars." },
   week: { title: "City of the day", emoji: "📅", text: "One week on a city that changes every day. Same city for everyone: beat your best score." },
-  free: { title: "Free build", emoji: "🧪", text: "A whole city, five million kronor, no council. Just build." },
+  free: { title: "Free build", emoji: "🧪", text: "Creative mode: the whole city open, every vehicle and feature, money without end, no council. Just build." },
 };
 
 // ---------------------------------------------------------------- helpers to lay out a ready-made network
@@ -497,7 +497,8 @@ export function startMode(mode, opts = {}) {
     st.depotRule = true; // every line needs a depot it can reach; vehicles roll out of it
     st.startMonth = new Date().getMonth();
     st.open = Object.keys(DISTRICTS);
-    st.money = 5000000;
+    st.creative = true; // money without end (topped up as it's spent: see step)
+    st.money = CREATIVE_MONEY;
     st.unlocked.train = true;
     st.weekStart = { ...st.weekStart, money: st.money };
     return st;

@@ -1522,7 +1522,10 @@ let lastMoney = null, shownSeason = null;
 function updateHud(force = false) {
   if (!st) return;
   const m = Math.round(st.money);
-  if (force || m !== lastMoney) {
+  if (st.creative) {
+    // creative mode: money without end
+    if (force || lastMoney !== "creative") { $("money").textContent = "∞"; $("moneyStat").title = tr("Creative mode: money without end."); $("moneyStat").classList.remove("debt"); $("trend").textContent = tr("creative"); $("trend").className = "up"; lastMoney = "creative"; }
+  } else if (force || m !== lastMoney) {
     $("money").textContent = krShort(m);
     $("moneyStat").title = `Bank balance: ${kr(m)}. Below it, the change over the last game hour.`;
     $("moneyStat").classList.toggle("debt", m < 0);
@@ -1534,13 +1537,15 @@ function updateHud(force = false) {
     lastMoney = m;
   }
   // trend: change over the last game hour
-  moneyTrail.push([st.t, st.money]);
   markAfford();
+  if (!st.creative) {
+  moneyTrail.push([st.t, st.money]);
   while (moneyTrail.length > 2 && moneyTrail[0][0] < st.t - GAME_HOUR) moneyTrail.shift();
   const delta = moneyTrail.length > 1 ? st.money - moneyTrail[0][1] : 0;
   const trendEl = $("trend");
   trendEl.textContent = moneyTrail.length > 1 ? (Math.abs(delta) >= 1e5 ? `${delta >= 0 ? "+" : ""}${krShort(delta)}/h` : `${signedKr(delta)}/h`) : "";
   trendEl.className = delta >= 0 ? "up" : "down";
+  }
 
   const c = G.clock(st);
   const mon = G.MONTHS[G.monthOf(st)].slice(0, 3);
