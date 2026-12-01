@@ -3552,3 +3552,22 @@ describe("driverless metros", () => {
     expect(G.canDriverless(k, { ...line, driverless: false }).reason).toMatch(/2002/);
   });
 });
+
+describe("express metros", () => {
+  test("an express metro stops at both ends and every other stop between", () => {
+    const st: any = startModeWithDepots("free", { seed: 3, city: "stockholm" });
+    expect(buildTrack(st, lPath(24, STREET_Y, 48, STREET_Y)).ok).toBe(true);
+    const ss = [24, 28, 32, 36, 40, 44, 48].map((x) => placeStation(st, x, STREET_Y).station);
+    const tram = createLine(st, ss.map((s: any) => s.id)).line;
+    const all: any = G.planRelief(st, tram.id), fast: any = G.planRelief(st, tram.id, { express: true });
+    expect(all.stops.length).toBe(7);
+    expect(fast.stops.length).toBe(4); // 24, 32, 40, 48
+    expect(fast.stops[0]).toEqual([24, STREET_Y]);
+    expect(fast.stops[fast.stops.length - 1]).toEqual([48, STREET_Y]);
+    expect(fast.cost).toBeLessThan(all.cost);
+    const r: any = G.buildRelief(st, tram.id, { express: true });
+    expect(r.ok).toBe(true);
+    expect(r.line.stations.length).toBe(4);
+    expect(r.line.name).toMatch(/Express/);
+  });
+});

@@ -21,7 +21,7 @@ export function reliefPossible(st, l) {
  * The draft: { ok, cost, parts: { tunnel, stations, depot, trains }, route, stops, depot, type } or
  * { ok: false, reason }. The route follows the line from its first stop until it comes back on itself.
  */
-export function planRelief(st, lineId) {
+export function planRelief(st, lineId, opts = {}) {
   const l = lineById(st, lineId);
   if (!l?.path || l.bus || l.ferry || l.freight || l.intercity) return { ok: false, reason: "Only a tram or train line on the street can get a metro under it." };
   if (l.path.some(([, , h = 0]) => h)) return { ok: false, reason: "Part of this line already runs in a tunnel or up on a viaduct." };
@@ -41,6 +41,12 @@ export function planRelief(st, lineId) {
     if (k >= route.length) continue;
     const [x, y] = route[k];
     if (!stops.some(([sx, sy]) => sx === x && sy === y)) stops.push([x, y]);
+  }
+  // express: both ends and every other stop between (faster, for the long trips)
+  if (opts.express && stops.length > 3) {
+    const keep = stops.filter((_, k) => k === 0 || k === stops.length - 1 || k % 2 === 0);
+    stops.length = 0;
+    stops.push(...keep);
   }
   // a siding for the depot: two more tiles straight on past one end
   const free = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !isWater(st, idx(x, y)) && !seen.has(idx(x, y));
@@ -69,11 +75,11 @@ export function planRelief(st, lineId) {
   // platforms long enough for the trains
   stationCost += ok.length * (platformNeed(train.type) - 1) * (PRICES.platform ?? 0);
   const cost = tunnel.cost + stationCost + depot + trains;
-  return { ok: true, cost, parts: { tunnel: tunnel.cost, stations: stationCost, depot, trains }, route: tiles, stops: ok, depot: siding?.at ?? null, type: train.type, line: l.number };
+  return { ok: true, cost, parts: { tunnel: tunnel.cost, stations: stationCost, depot, trains }, route: tiles, stops: ok, depot: siding?.at ?? null, type: train.type, line: l.number, express: !!opts.express && stops.length < l.stops.length };
 }
 /** Build the draft: tunnel, platforms, depot, line and trains. Returns { ok, line, cost } or { ok: false, reason }. */
-export function buildRelief(st, lineId) {
-  const p = planRelief(st, lineId);
+export function buildRelief(st, lineId, opts = {}) {
+  const p = planRelief(st, lineId, opts);
   if (!p.ok) return p;
   if (p.cost > st.money) return { ok: false, reason: "Not enough money.", cost: p.cost };
   const before = st.money;
@@ -91,7 +97,8 @@ export function buildRelief(st, lineId) {
   const types = [p.type, ...Object.keys(VEHICLES).filter((t) => VEHICLES[t].kind === "metro" && !t.includes("+") && !vehicleLock(st, t)).sort((a, b) => platformNeed(a) - platformNeed(b))];
   const type = types.find((t) => platformNeed(t) <= 1 || lengthenFor(st, made.line.id, t).ok || /already fit/.test(lengthenFor(st, made.line.id, t).reason ?? ""));
   if (type) for (let k = 0; k < RELIEF_TRAINS; k++) buyVehicle(st, made.line.id, type);
-  emit(st, { type: "news", text: `Line ${made.line.number} opens: a metro under line ${p.line}, with ${ids.length} stations. People change between them on the spot.` });
+  if (p.express) made.line.name = `Express ${made.line.number}`;
+  emit(st, { type: "news", text: `Line ${made.line.number} opens: a${p.express ? "n express" : ""} metro under line ${p.line}, with ${ids.length} stations. People change between them on the spot.` });
   return { ok: true, line: made.line, cost: before - st.money };
 }
 

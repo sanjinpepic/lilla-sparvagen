@@ -1384,15 +1384,15 @@ $("problemClose").addEventListener("click", () => toggleProblems(false));
 /** A metro under a full line: drawn on the map in the Underground view first, with its price and a
  * Build button in the hint bar; built in one go if you say so. */
 let reliefDraft = null; // { lineId, plan, wasUnder }
-function startReliefDraft(lineId) {
-  const p = G.planRelief(st, lineId);
+function startReliefDraft(lineId, express = false) {
+  const p = G.planRelief(st, lineId, { express });
   if (!p.ok) { play("error"); flashHint(p.reason); return; }
   if (reliefDraft) endReliefDraft(false);
   setTool("look");
   closeCat();
   const wasUnder = underground;
   if (!underground) setUnderground(true); // (before the draft: changing view puts a draft away)
-  reliefDraft = { lineId, plan: p, wasUnder };
+  reliefDraft = { lineId, plan: p, wasUnder, express };
   R.setPreview(p.route, p.cost <= st.money, false, "#ff4fd8"); // bright, to stand out from the network
   const mid = p.route[Math.floor(p.route.length / 2)];
   R.flyTo(mid[0], mid[1], Math.max(14, Math.min(40, p.route.length * 0.9)));
@@ -1405,8 +1405,17 @@ function reliefHint(h) {
   const l = G.lineById(st, lineId), m = MODEL[p.type];
   const short = p.cost > st.money;
   const parts = [`${tr("tunnel")} ${p.route.length} ${tr("tiles")} ${kr(p.parts.tunnel)}`, `${p.stops.length} ${tr("platforms under its stops")} ${kr(p.parts.stations)}`, p.parts.depot ? `${tr("underground depot")} ${kr(p.parts.depot)}` : "", `${G.RELIEF_TRAINS} × ${esc(m?.name ?? p.type)} ${kr(p.parts.trains)}`].filter(Boolean);
-  h.innerHTML = `${esc(tr("A metro under line"))} ${l?.number ?? ""} · ${kr(p.cost)}${short ? ` · <span class="bad">${esc(tr("not enough money"))}</span>` : ""}<br><small>${parts.join(" · ")}</small><div class="hintBtns"><button type="button" data-hint="build" ${short ? "disabled" : ""}>${esc(tr("Build it"))}</button><button type="button" data-hint="cancel">${esc(tr("Cancel"))}</button></div>`;
+  h.innerHTML = `${esc(tr(reliefDraft.express ? "An express metro under line" : "A metro under line"))} ${l?.number ?? ""} · ${kr(p.cost)}${short ? ` · <span class="bad">${esc(tr("not enough money"))}</span>` : ""}<br><small>${parts.join(" · ")}</small><div class="hintBtns"><button type="button" data-hint="build" ${short ? "disabled" : ""}>${esc(tr("Build it"))}</button><button type="button" data-hint="express" aria-pressed="${!!reliefDraft.express}" title="${esc(tr("Express: both ends and every other stop between, faster for the long trips"))}">${esc(tr(reliefDraft.express ? "All stops" : "Express"))}</button><button type="button" data-hint="cancel">${esc(tr("Cancel"))}</button></div>`;
   h.querySelector('[data-hint="build"]').addEventListener("click", () => endReliefDraft(true));
+  h.querySelector('[data-hint="express"]').addEventListener("click", () => {
+    // the same draft, stopping everywhere or only at every other stop
+    const express = !reliefDraft.express, p2 = G.planRelief(st, lineId, { express });
+    if (!p2.ok) { play("error"); flashHint(p2.reason); return; }
+    reliefDraft = { ...reliefDraft, plan: p2, express };
+    R.setPreview(p2.route, p2.cost <= st.money, false, "#ff4fd8");
+    play("click");
+    showHint();
+  });
   h.querySelector('[data-hint="cancel"]').addEventListener("click", () => endReliefDraft(false));
 }
 function endReliefDraft(build) {
@@ -1416,7 +1425,7 @@ function endReliefDraft(build) {
   R.setPreview([], true);
   if (build) {
     checkpoint("metro under a line");
-    const res = G.buildRelief(st, d.lineId);
+    const res = G.buildRelief(st, d.lineId, { express: d.express });
     if (!res.ok) { history.pop(); updateUndoButtons(); play("error"); flashHint(res.reason); return; }
     play("goal"); R.rebuildTrack(); R.rebuildStations(); markBuildings(true); syncLabels(true); buildMinimapBase(); refreshProblems(true); renderPanel();
     setTab("lines"); openLinePage(res.line.id);
