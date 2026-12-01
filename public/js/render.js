@@ -475,7 +475,9 @@ export function createRenderer(canvas) {
       tilt.h.uniforms.r.value = tilt.v.uniforms.r.value = tilt.focus;
       tilt.composer.render();
     } else renderer.render(scene, camera);
+    perf.calls = renderer.info.render.calls; perf.tris = renderer.info.render.triangles;
   }
+  const perf = { calls: 0, tris: 0 }; // what the last frame drew (for the performance readout)
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     renderer.setSize(w, h, false);
@@ -789,7 +791,7 @@ export function createRenderer(canvas) {
   return {
     waterInfo: () => ({ sailing: waterKit.sailing, ferries: waterKit.ferryCount, ferry: waterKit.where(0), sail: waterKit.sailAt(0) }),
     furnitureCounts: () => furnitureKit.counts(), furnitureAt: (kind, n) => furnitureKit.where(kind, n),
-    renderer, scene, camera, controls, setState, rebuildTrack, rebuildStations: buildStations, rebuildBuildings: buildBuildings, rebuildLandmarks: () => { if (landmarksKit.landmarkKey !== landmarksKit.keyOf()) buildLandmarks(); },
+    renderer, scene, camera, controls, setState, rebuildTrack, rebuildStations: buildStations, get perf() { return { ...perf, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, pixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled }; }, rebuildBuildings: buildBuildings, rebuildLandmarks: () => { if (landmarksKit.landmarkKey !== landmarksKit.keyOf()) buildLandmarks(); },
     update, pick: pickTile, project, setPreview, resize, focus, pop,
     setTime, setSeason, panBy, rotateBy, zoomBy, flyTo, postcard, daylightNow: () => daylightNow(), get auroraAmount() { return auroraKit.amount; }, footprint, heading, setInterp, get time() { return lastTime; },
     /** The current view as a PNG data URL (for the city portrait). */

@@ -8,6 +8,8 @@ export const getLang = () => lang;
 export function setLang(l) { lang = l === "sv" ? "sv" : "en"; if (typeof document !== "undefined") { document.documentElement.lang = lang; if (lang === "sv") startDom(); } }
 
 const SV = {
+  "Performance readout": "Prestandamätare",
+  "Frames a second and what's drawn, in a corner (also F3). Handy to report how the game runs on your computer.": "Bilder per sekund och vad som ritas, i ett hörn (även F3). Bra för att berätta hur spelet går på din dator.",
   "The new tunnelbana": "Nya tunnelbanan",
   "The blue line out to Nacka and up to Barkarby: new stations far out in the suburbs.": "Blå linjen ut till Nacka och upp till Barkarby: nya stationer långt ut i förorterna.",
   "Norra Djurgårdsstaden": "Norra Djurgårdsstaden",

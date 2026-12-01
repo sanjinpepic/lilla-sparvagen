@@ -980,6 +980,7 @@ window.addEventListener("keydown", (e) => {
   else if (k === "t") toggleTrafficView();
   else if (k === "u") toggleLandUse();
   else if (k === "k") photoMode(!extrasKit.photo);
+  else if (k === "f3") { e.preventDefault(); settings.perf = !settings.perf; try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {} }
   else if (k === "/") { e.preventDefault(); uiKit.openSearch(); }
   else if (k === "f" && selected) { const s = G.stationById(st, selected); if (s) R.flyTo(s.x, s.y, 9); }
   else if (k === "tab") { e.preventDefault(); const tabs = ["goals", "lines", "info", "stats", "city"]; setTab(tabs[(tabs.indexOf(tab) + (e.shiftKey ? 4 : 1)) % 5]); }
@@ -1586,6 +1587,7 @@ function settingsCard() {
       row("Interface size", "Bigger or smaller buttons and text.", sel("ui", [[0.9, "Small"], [1, "Normal"], [1.12, "Large"]])),
       row("Hint text", "The tips at the bottom of the screen and over buttons.", sel("hintSize", [[1, "Normal"], [1.2, "Large"], [1.45, "Larger"]])),
       row("Calmer motion", "Fewer bounces and wobbles in the interface.", chk("calm")),
+      row("Performance readout", "Frames a second and what's drawn, in a corner (also F3). Handy to report how the game runs on your computer.", chk("perf")),
     ])}
     ${group("Sound", [
       row("Traffic", "The engine rumble (or hooves) of busy streets.", sel("trafficSound", [[1, "Normal"], [0.4, "Quiet"], [0, "Off"]])),
@@ -1800,7 +1802,20 @@ function pickMusic(t) {
 
 // ---------------------------------------------------------------- loop
 let humAt = 0, scapeAt = 0;
+// the performance readout (F3, or Settings): frames a second, how long a frame takes, and what's drawn
+const perfMeter = { frames: 0, since: 0, work: 0, worst: 0, el: null };
+function showPerf(ts, workMs) {
+  const m = perfMeter;
+  m.frames++; m.work += workMs; m.worst = Math.max(m.worst, workMs);
+  if (ts - m.since < 1000) return;
+  if (!m.el) { m.el = document.createElement("div"); m.el.id = "perf"; m.el.className = "perfBox"; document.body.appendChild(m.el); }
+  const p = R.perf, fps = (m.frames * 1000) / (ts - m.since);
+  m.el.innerHTML = `<b>${fps.toFixed(0)} fps</b> · ${(m.work / m.frames).toFixed(1)} ms a frame (worst ${m.worst.toFixed(0)})<br>${p.calls} draw calls · ${(p.tris / 1000).toFixed(0)}k triangles<br>${p.geometries} geometries · ${p.textures} textures · ×${p.pixelRatio.toFixed(2)} pixels · shadows ${p.shadows ? "on" : "off"}`;
+  m.el.hidden = false;
+  m.frames = 0; m.work = 0; m.worst = 0; m.since = ts;
+}
 function frame(ts) {
+  const t0 = performance.now();
   const dt = Math.min(0.1, (ts - (lastTs || ts)) / 1000);
   lastTs = ts;
   if (st && ts - achievementsKit.achAt > 3000) { achievementsKit.achAt = ts; checkAchievements(); }
@@ -1860,6 +1875,8 @@ function frame(ts) {
   }
   R.update(dt, ts);
   syncFloaters();
+  if (settings.perf) showPerf(ts, performance.now() - t0);
+  else if (perfMeter.el && !perfMeter.el.hidden) perfMeter.el.hidden = true;
   requestAnimationFrame(frame);
 }
 
