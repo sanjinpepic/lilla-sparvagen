@@ -1488,7 +1488,7 @@ export const WEEK = DAY * 7;
 export const GRANT = 4000; // the council's weekly grant at full happiness
 // Wages and everything else rise with the decades: running a vehicle costs more in each era, so a
 // network that carries more people in later years doesn't simply print money.
-export const WAGES = [1, 1.2, 1.45, 1.7];
+export const WAGES = [1, 1.3, 1.8, 2.4];
 /** The wage level now: it climbs to the new era's over the era's first week, not overnight. */
 export function wageOf(st) {
   if (st.mode !== "career") return 1;

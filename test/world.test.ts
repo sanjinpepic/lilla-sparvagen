@@ -2989,7 +2989,7 @@ describe("the economy over the eras", () => {
     st.era = 2; st.eraAt = st.t;
     expect(G.wageOf(st)).toBe(1); // the day it starts
     st.t += G.WEEK / 2;
-    expect(G.wageOf(st)).toBeCloseTo(1.1, 5);
+    expect(G.wageOf(st)).toBeCloseTo((1 + G.WAGES[1]) / 2, 5);
     st.t += G.WEEK;
     expect(G.wageOf(st)).toBe(G.WAGES[1]);
     st.mode = "free";
