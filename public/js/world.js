@@ -27,6 +27,7 @@ import { runDecline } from "./urban.js";
 export * from "./urban.js";
 export * from "./townhall.js";
 export * from "./relief.js";
+export * from "./creative.js";
 
 export const N = 1, E = 2, S = 4, WEST = 8, HAS = 16, TUNNEL = 32;
 export const DIRS = [
@@ -1243,7 +1244,7 @@ export function runHappenings(st, now) {
   st.happenings ??= [];
   // the morning paper may book a new one
   const hourNow = Math.floor(now.hour);
-  const booking = !st.mode || st.mode === "career" || st.mode === "free"; // challenges and the daily city have their own
+  const booking = (!st.mode || st.mode === "career" || st.mode === "free") && !st.noEvents; // challenges and the daily city have their own
   if (booking && hourNow === 9 && st._lastBookingDay !== now.day) { st._lastBookingDay = now.day; scheduleHappening(st); }
   const live = [];
   for (const e of st.happenings) {
@@ -2202,7 +2203,7 @@ export function travellerFor(st, kind, x, y, seed, extra = {}) {
   // a rider coming home from work lives at the far end
   const homeD = purpose === "home" ? b : a, awayD = purpose === "home" ? a : b;
   const home = lotIn(st, homeD, r) ?? [Math.round(x), Math.round(y)], dest = lotIn(st, awayD, r, kindB === "park") ?? [Math.round(x), Math.round(y)];
-  const era = st.mode === "career" ? st.era ?? 1 : 4;
+  const era = st.mode === "career" ? st.era ?? 1 : st.look ?? 4;
   if (kind === "goods") {
     const what = era === 1 ? "A delivery wagon" : era === 2 ? "A delivery van" : era === 3 ? "A lorry" : "A delivery van";
     return { kind, name: null, title: `${what} from ${DISTRICTS[a].name}`, a, b, hx: home[0], hy: home[1], dx: dest[0], dy: dest[1], text: `Carrying goods from ${DISTRICTS[a].name} to ${DISTRICTS[b].name}. Deliveries always go by road: there's no avoiding them, but the fewer cars around them the quicker they get through.` };

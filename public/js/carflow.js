@@ -48,7 +48,7 @@ export function tripMatrix(st) {
   const pull = (d) => DISTRICTS[d].jobs * bJobs(d) + (DISTRICTS[d].kind === "park" ? 2 : 0) + 0.5;
   const allPull = ds.reduce((a, d) => a + pull(d), 0) || 1;
   const reach = (c) => Math.min(1, (c ?? 0) / 0.35);
-  const era = st.mode === "career" ? st.era ?? 1 : 4;
+  const era = st.mode === "career" ? st.era ?? 1 : st.look ?? 4;
   // bike lanes in a district make cycling there more popular
   const lanes = {}, calm = {};
   if (st.streetRule) for (let i = 0; i < W * H; i++) if (st.streetRule[i] === 3 || st.streetRule[i] === 4) lanes[st.grid[i]] = (lanes[st.grid[i]] ?? 0) + (st.streetRule[i] === 4 ? 3 : 1); // a cycle highway counts three times
@@ -90,7 +90,7 @@ export function updateTraffic(st) {
   routeFlows(st, pairs, (p) => p.bike, bikeFlow, true);
   const sum = (k) => pairs.reduce((a, p) => a + p[k], 0);
   const total = sum("trips") || 1;
-  const era = st.mode === "career" ? st.era ?? 1 : 4;
+  const era = st.mode === "career" ? st.era ?? 1 : st.look ?? 4;
   st.tripStats = {
     trips: Math.round(total), walk: sum("walk") / total, bike: sum("bike") / total, transit: sum("transit") / total, car: sum("car") / total, stranded: sum("stranded") / total,
     carFree: (sum("walk") + sum("bike") + sum("transit")) / total,

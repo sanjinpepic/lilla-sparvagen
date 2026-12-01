@@ -138,7 +138,7 @@ const URBAN = new Set(["city", "old", "modern"]);
 export function ctlAt(st, i) { return st.junctionCtl?.[i] ?? st.autoCtl?.[i]; }
 /** Put up the city's lights where junctions are busy. True if any went up. */
 export function updateAutoLights(st, flow) {
-  const era = st.mode === "career" ? st.era ?? 1 : 4;
+  const era = st.mode === "career" ? st.era ?? 1 : st.look ?? 4;
   st.autoCtl ??= {};
   for (const k of Object.keys(st.autoCtl)) if (!isStreetJunction(st, Number(k)) || st.junctionCtl?.[k]) delete st.autoCtl[k];
   const room = (AUTO_LIGHTS[era] ?? 24) - Object.keys(st.autoCtl).length;

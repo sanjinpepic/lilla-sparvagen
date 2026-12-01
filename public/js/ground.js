@@ -43,7 +43,7 @@ export function createGround(ctx) {
     return t;
   }
   const SURFACES = Object.fromEntries(["cobble", "gravel", "asphalt", "paving"].map((k) => [k, new THREE.MeshStandardMaterial({ map: surfaceTex(k), roughness: 0.95 })]));
-  const eraNow = () => (ctx.st?.mode === "career" ? ctx.st.era ?? 1 : 4);
+  const eraNow = () => (ctx.st?.mode === "career" ? ctx.st.era ?? 1 : ctx.st?.look ?? 4);
   /** What a street in this kind of district is paved with in this era, and its tint. */
   function streetSurface(kind, era) {
     if (kind === "old") return ["cobble", "#c9c0b0"];

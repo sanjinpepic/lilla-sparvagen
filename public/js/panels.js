@@ -83,7 +83,7 @@ function goalsHtml() {
       <ol class="starReq big">${s.challenge.stars.map((t, k) => `<li class="${k < s.stars ? "got" : ""}">${"★".repeat(k + 1)} ${ctx.esc(t)}</li>`).join("")}</ol>
       <div class="evBar"><i style="width:${s.progress * 100}%"></i><span>${ctx.esc(s.label)}</span></div></div>`;
   }
-  if (ctx.st.mode === "free") return `<div class="growCard"><div class="chartTitle">${icon("track", 16)} Free build <span>no goals, no council</span></div><p class="tip-note">All of ${ctx.esc(G.CITY.name)} is open. Build whatever you like. The Stats tab and the problems view (P) still help you tune it.</p></div>`;
+  if (ctx.st.mode === "free") return `<div class="growCard"><div class="chartTitle">${icon("track", 16)} Free build <span>no goals, no council</span></div><p class="tip-note">All of ${ctx.esc(G.CITY.name)} is open. Build whatever you like. The Stats tab and the problems view (P) still help you tune it.</p></div>${ctx.st.creative ? creativeHtml() : ""}`;
   if (ctx.st.mode === "week") return growthHtml() + `<div class="tip-note">City of the day: no goals, just the score at the end of Sunday. Happy riders count most.</div>`;
   let nextShown = false;
   return ctx.longGoalsHtml() + eraHtml() + requestsHtml() + growthHtml() + G.GOALS.map((g) => {
@@ -104,6 +104,21 @@ function lineStats(l) {
   const every = (run / vs.length) * (60 / ctx.GAME_HOUR); // game minutes between vehicles
   const load = vs.reduce((a, v) => a + v.load.length, 0) / vs.reduce((a, v) => a + G.VEHICLES[v.type].cap, 0);
   return { every, load };
+}
+
+/** Free build's tools: the era the city looks like, how fast it grows, a district at a stroke, events. */
+let shapeD = null; // the district picked for fill / clear
+function creativeHtml() {
+  const st = ctx.st, look = G.lookOf(st), growth = G.growthSpeed(st);
+  const ds = Object.entries(DISTRICTS).filter(([, d]) => d.kind !== "park");
+  shapeD = ds.some(([k]) => k === shapeD) ? shapeD : ds[0]?.[0] ?? null;
+  const seg = (act, list, now) => `<div class="segRow">${list.map(([v, label]) => `<button class="btn small${v === now ? " on" : ""}" data-act="${act}" data-v="${v}" type="button" aria-pressed="${v === now}">${ctx.esc(label)}</button>`).join("")}</div>`;
+  return `<div class="growCard creative"><div class="chartTitle">${icon("city", 16)} Creative tools</div>
+    <div class="crRow"><small>The city looks like</small>${seg("look", G.LOOKS, look)}</div>
+    <div class="crRow"><small>Growth round your stops</small>${seg("growth", G.GROWTH_SPEEDS, growth)}</div>
+    <div class="crRow"><small>A district at a stroke</small><div class="segRow"><select data-shape aria-label="District">${ds.map(([k, d]) => `<option value="${k}"${k === shapeD ? " selected" : ""}>${ctx.esc(d.name)}</option>`).join("")}</select><button class="btn small" data-act="fillDistrict" type="button">Build up</button><button class="btn small" data-act="clearDistrict" type="button">Clear</button></div></div>
+    <label class="toggle"><input type="checkbox" data-events ${st.noEvents ? "" : "checked"}><span>City events <small>festivals, matches and the like</small></span></label>
+  </div>`;
 }
 
 // ---- the Lines tab: an overview of every line, and a page for each with its vehicles
@@ -543,7 +558,7 @@ function tripsHtml() {
   const why = (q) => q.changes == null ? (!served(q.a) ? `no stop in ${ctx.esc(q.from)}` : !served(q.b) ? `no stop in ${ctx.esc(q.to)}` : "not connected")
     : q.changes > 0 ? `${q.changes} change${q.changes > 1 ? "s" : ""}, few stops nearby` : "too few stops nearby";
   const list = G.carTrips(ctx.st, 5);
-  const era = ctx.st.mode === "career" ? ctx.st.era ?? 1 : 4;
+  const era = ctx.st.mode === "career" ? ctx.st.era ?? 1 : ctx.st.look ?? 4;
   const drive = era === 1 ? "go by horse and cart" : "drive";
   return `<div class="tripsBox">
       <div class="chartTitle">Getting around <span>${t.trips.toLocaleString("sv-SE")} trips a day</span></div>
@@ -563,7 +578,7 @@ function peopleHtml() {
   const list = ctx.st.residents ?? [];
   if (!list.length) return "";
   const order = { stuck: 0, car: 1, bike: 2, ride: 3, walk: 4 };
-  const era = ctx.st.mode === "career" ? ctx.st.era ?? 1 : 4;
+  const era = ctx.st.mode === "career" ? ctx.st.era ?? 1 : ctx.st.look ?? 4;
   const free = list.filter((p) => ["walk", "ride", "bike"].includes(p.mode)).length;
   const helpable = (p) => (p.mode === "car" || p.mode === "stuck" ? 2 - (p.near ?? 0) : 3);
   const rows = [...list].sort((a, b) => helpable(a) - helpable(b) || (order[a.mode] ?? 5) - (order[b.mode] ?? 5) || (b.switched ?? 0) - (a.switched ?? 0)).slice(0, peopleOpen ? list.length : 6).map((p) => {
@@ -651,6 +666,8 @@ ctx.$("tabBody").addEventListener("input", (e) => {
   if (t) t.textContent = `typical ride now ${ctx.kr(Math.round(36 * fc.now.fareMult))}`;
 });
 ctx.$("tabBody").addEventListener("change", (e) => {
+  if (e.target.matches("[data-shape]")) { shapeD = e.target.value; return; }
+  if (e.target.matches("[data-events]")) { G.setEvents(ctx.st, e.target.checked); play("click"); return; }
   if (e.target.closest("[data-price]")) { play("click"); ctx.save(); }
   const col = e.target.closest("[data-colour]");
   if (col) {
@@ -837,6 +854,15 @@ ctx.$("tabBody").addEventListener("click", (e) => {
       const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
       ctx.R.flyTo((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, Math.max(10, span * 1.4));
     }
+  } else if (act === "look") {
+    if (G.setLook(ctx.st, Number(b.dataset.v)).ok) { play("click"); ctx.R.setState(ctx.st); ctx.markBuildings(true); ctx.syncLabels(true); }
+  } else if (act === "growth") {
+    if (G.setGrowth(ctx.st, Number(b.dataset.v)).ok) play("click");
+  } else if (act === "fillDistrict" || act === "clearDistrict") {
+    ctx.checkpoint(act === "fillDistrict" ? "build up a district" : "clear a district");
+    const r = G.shapeDistrict(ctx.st, shapeD, act === "fillDistrict");
+    if (r.ok) { play(act === "fillDistrict" ? "build" : "bulldoze"); ctx.markBuildings(true); ctx.flashHint(`${DISTRICTS[shapeD]?.name ?? ""}: ${r.n} lots ${act === "fillDistrict" ? "built up" : "cleared"}.`); }
+    else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
   } else if (act === "central") {
     ctx.checkpoint("centralen");
     const r = G.setCentral(ctx.st, Number(b.dataset.station));

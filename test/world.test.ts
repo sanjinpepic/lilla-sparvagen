@@ -3522,3 +3522,27 @@ describe("a metro under a full line", () => {
     expect(G.planRelief(st, r.line.id).ok).toBe(false); // already underground
   });
 });
+
+describe("creative tools (free build)", () => {
+  test("the look, growth speed, a district at a stroke, and events on or off", () => {
+    const st: any = startMode("free", { seed: 3, city: "stockholm" });
+    expect(G.lookOf(st)).toBe(4);
+    expect(G.setLook(st, 1).ok).toBe(true);
+    expect(G.lookOf(st)).toBe(1);
+    expect(G.setGrowth(st, 0).ok).toBe(true);
+    expect(G.growthSpeed(st)).toBe(0);
+    const dd = st.grid[idx(30, 45)];
+    const up: any = G.shapeDistrict(st, dd, true);
+    expect(up.ok && up.n).toBeGreaterThan(0);
+    const lots = []; for (let i = 0; i < st.level.length; i++) if (st.grid[i] === dd && st.zone[i] === ZONE.LOT && st.landmark[i] < 0) lots.push(i);
+    expect(lots.some((i) => st.level[i] >= G.FULL_LEVEL)).toBe(true);
+    expect(G.shapeDistrict(st, dd, false).ok).toBe(true);
+    expect(lots.filter((i) => st.level[i] > 0).length).toBeLessThan(lots.length / 4);
+    expect(G.setEvents(st, false).ok).toBe(true);
+    expect(st.noEvents).toBe(true);
+    // not in a career
+    const c: any = startMode("career", { seed: 3 });
+    expect(G.setLook(c, 2).ok).toBe(false);
+    expect(G.shapeDistrict(c, dd, true).ok).toBe(false);
+  });
+});

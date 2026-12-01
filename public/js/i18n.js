@@ -225,6 +225,9 @@ const SV = {
   "A bus line needs a depot its buses can drive to: a bus garage on a lot by a street, or a tram depot on (or beside) a street they use.": "En busslinje behöver en depå dess bussar kan köra till: ett bussgarage på en tomt vid en gata, eller en spårvagnsdepå på (eller vid) en gata de använder.",
   "Lines that come round again": "Linjer som kommer tillbaka",
   "Editing a line, Add stops at the end (or Shift+click) adds stations in order, like drawing it: a line can call at a stop twice, A → B → C → B → A, and the numbers on the map show the order.": "När du redigerar en linje lägger Lägg till hållplatser sist (eller Shift+klick) till stationer i ordning, som när du ritar den: en linje kan stanna vid en hållplats två gånger, A → B → C → B → A, och siffrorna på kartan visar ordningen.",
+  "Creative tools": "Kreativa verktyg", "The city looks like": "Staden ser ut som", "Growth round your stops": "Tillväxt kring hållplatserna",
+  "A district at a stroke": "En stadsdel i ett svep", "Build up": "Bygg ut", "Clear": "Töm", "City events": "Evenemang i staden", "festivals, matches and the like": "festivaler, matcher och sådant",
+  "Very fast": "Mycket snabb",
   "Underground": "Under jord", "Signals": "Signaler", "Move stop": "Flytta hållplatsen",
   "Pick the stop up and put it a tile or two away from the junction": "Plocka upp hållplatsen och sätt den en ruta eller två från korsningen",
   "Go down to the tunnels with the Traffic tool to set the signals here": "Gå ner till tunnlarna med Trafik-verktyget och ställ signalerna här",
@@ -593,6 +596,8 @@ const MEGA_SV = {
   "fewer people keep a car, all over town": "har färre folk bil, i hela staden",
 };
 const SV_PATTERNS = [
+  [/^(.+): (\d+) lots built up\.$/, "$1: $2 tomter utbyggda."],
+  [/^(.+): (\d+) lots cleared\.$/, "$1: $2 tomter tömda."],
   [/^Tunnel under its route \((\d+) tiles\)$/, "Tunnel under sträckan ($1 rutor)"],
   [/^(\d+) underground platforms$/, "$1 plattformar under jord"],
   [/^Line (\d+) runs under line (\d+): (.+)\.$/, "Linje $1 går under linje $2: $3."],

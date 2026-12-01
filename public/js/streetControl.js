@@ -155,7 +155,7 @@ export function createStreetControl(ctx) {
   function buildZebras(p) {
     zebraAt.clear();
     zebraJunctions = [];
-    const era = ctx.st.mode === "career" ? ctx.st.era ?? 1 : 4;
+    const era = ctx.st.mode === "career" ? ctx.st.era ?? 1 : ctx.st.look ?? 4;
     if (era < 2) return;
     const street = (x, y) => x >= 0 && y >= 0 && x < W && y < H && drivable(ctx.st, idx(x, y));
     const ctl = allCtl();

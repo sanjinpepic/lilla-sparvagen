@@ -36,7 +36,7 @@ export function createStations(ctx) {
   })();
   // the plain stop's shelter in the style of its day: a timber canopy with a gable in 1904, a
   // concrete slab on stout posts in the fifties and sixties, steel and glass from the nineties on
-  const eraOf = () => (ctx.st?.mode === "career" ? ctx.st.era ?? 1 : 4);
+  const eraOf = () => (ctx.st?.mode === "career" ? ctx.st.era ?? 1 : ctx.st?.look ?? 4);
   const SHELTER = [null, "wood", "concrete", "concrete", "glass"];
   const platformGeos = {};
   const platformGeoFor = (style) => platformGeos[style] ??= (() => {

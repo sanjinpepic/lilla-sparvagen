@@ -195,7 +195,7 @@ export function createCityscape(ctx) {
     // the city changing with the eras: Norrmalm's Klara and Nordstaden torn down for modernist blocks
     // and the five Hötorget towers in the 1960s, the Million Programme's long slabs out in the suburbs,
     // and by 2002 new eco quarters (Hammarby Sjöstad, Eriksberg) in wood and glass with green roofs
-    const era = ctx.st.mode === "career" ? ctx.st.era ?? 1 : 4;
+    const era = ctx.st.mode === "career" ? ctx.st.era ?? 1 : ctx.st.look ?? 4;
     if (d.era3 === "modern" && era >= 3 && r(90) < 0.55) {
       const tower = lv >= 2 && r(91) < 0.18;
       const floors = tower ? 7 + Math.floor(r(92) * 3) : 3 + lv;

@@ -8,7 +8,7 @@ import { WORKS_SLOW, runStrikes, runWorks, strikeStops, worksAt } from "./disrup
 import { congestionAt, rushFactor, trafficKey, updateTraffic } from "./carflow.js";
 import { advanceEra, eraDemand, runRequests } from "./council.js";
 import { oilCrisis, runHistory } from "./people.js";
-import { BREAK_BELOW, CAREER_FARE, DAY, FOLLOW_GAP, GAME_HOUR, ICE_SLOW, NEEDS_RAIL, OVERFLOW_LOSS, RAIN_PATIENCE, SEASONS, TRAFFIC_EVERY, VEHICLES, WEAR, WEEK, attachRandom, catchmentTiles, checkGoals, closeWeek, demandAt, emit, fareBase, groupOf, growCity, hasSurfaceTrack, headOf, holdForTimetable, iceOn, idx, isHead, isOpenDistrict, junctionHold, landValue, lineById, lineResting, lostWhy, lotAppeal, monthOf, museumStops, newDay, nightService, priceEffect, reachOf, roofFits, runHappenings, runningLines, seasonOf, shopShare, stationAt, stationById, stationFlows, stationLevel, tileJobs, tileRes, timeOf, trackKind, traffic, updateCatchment, updateModes, useOf, wageOf, weatherOf, reachMult, logGrowth, topUp } from "./world.js";
+import { BREAK_BELOW, CAREER_FARE, DAY, FOLLOW_GAP, GAME_HOUR, ICE_SLOW, NEEDS_RAIL, OVERFLOW_LOSS, RAIN_PATIENCE, SEASONS, TRAFFIC_EVERY, VEHICLES, WEAR, WEEK, attachRandom, catchmentTiles, checkGoals, closeWeek, demandAt, emit, fareBase, groupOf, growCity, hasSurfaceTrack, headOf, holdForTimetable, iceOn, idx, isHead, isOpenDistrict, junctionHold, landValue, lineById, lineResting, lostWhy, lotAppeal, monthOf, museumStops, newDay, nightService, priceEffect, reachOf, roofFits, runHappenings, runningLines, seasonOf, shopShare, stationAt, stationById, stationFlows, stationLevel, tileJobs, tileRes, timeOf, trackKind, traffic, updateCatchment, updateModes, useOf, wageOf, weatherOf, reachMult, logGrowth, topUp, growthSpeed } from "./world.js";
 
 // ---------------------------------------------------------------- simulation
 function stopStation(line, k) {
@@ -90,7 +90,8 @@ export function pickWeighted(r, items, weight) {
 function grow(st, s, n) {
   const r = st.rand;
   const tiles = catchmentTiles(s.x, s.y, reachOf(s));
-  const mult = reachMult(st, s); // a station that reaches many jobs grows faster, a dead end slower
+  const mult = reachMult(st, s) * growthSpeed(st); // a station that reaches many jobs grows faster, a dead end slower (and free build has its own speed)
+  if (!mult) return;
   for (let k = 0; k < n; k++) {
     const i = tiles[Math.floor(r() * tiles.length)];
     if (r() > 0.07 * lotAppeal(st, i) * mult) continue; // a boulevard draws new building, a highway's noise keeps it away

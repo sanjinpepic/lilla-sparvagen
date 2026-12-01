@@ -85,7 +85,7 @@ window.addEventListener("resize", () => R.resize());
 
 /** Early eras look like old photos. */
 function setEraLook() {
-  const e = st?.mode === "career" ? st.era ?? 1 : 4;
+  const e = st?.mode === "career" ? st.era ?? 1 : st?.look ?? 4;
   document.body.dataset.era = e;
   setMusicEra(e);
 }
@@ -1973,13 +1973,13 @@ function frame(ts) {
   const dt = Math.min(0.1, (ts - (lastTs || ts)) / 1000);
   lastTs = ts;
   if (st && ts - achievementsKit.achAt > 3000) { achievementsKit.achAt = ts; checkAchievements(); }
-  if (st && ts - humAt > 300) { humAt = ts; setTraffic($("overlay").hidden && speed > 0 ? R.trafficHum() : 0, st.mode === "career" ? st.era ?? 1 : 4); }
+  if (st && ts - humAt > 300) { humAt = ts; setTraffic($("overlay").hidden && speed > 0 ? R.trafficHum() : 0, st.mode === "career" ? st.era ?? 1 : st.look ?? 4); }
   if (st && ts - scapeAt > 150) {
     // the city around the view: motors, doors and curves while it runs; water and birds even paused
     scapeAt = ts;
     const sc = R.soundscape();
     if (!(speed > 0)) { sc.whine = sc.diesel = sc.squeal = 0; sc.doors = []; }
-    setSoundscape($("overlay").hidden ? sc : null, st.mode === "career" ? st.era ?? 1 : 4);
+    setSoundscape($("overlay").hidden ? sc : null, st.mode === "career" ? st.era ?? 1 : st.look ?? 4);
   }
   if (st && $("overlay").hidden && speed > 0 && !st.over) {
     acc += dt * speed;

@@ -163,7 +163,7 @@ function growResidents(st) {
 }
 /** How a resident gets there today, with a line of story. */
 export function residentTrip(st, p, routes, groups, lines) {
-  const era = st.mode === "career" ? st.era ?? 1 : 4;
+  const era = st.mode === "career" ? st.era ?? 1 : st.look ?? 4;
   const dist = Math.abs(p.hx - p.dx) + Math.abs(p.hy - p.dy);
   const to = p.purpose === "work" || p.purpose === "school" ? `${PURPOSES[p.purpose]} in ${DISTRICTS[p.b].name}` : `${PURPOSES[p.purpose]} in ${DISTRICTS[p.b].name}`;
   if (dist <= 5) return { mode: "walk", minutes: Math.max(3, dist * 3), text: `walks to ${to}` };

@@ -161,7 +161,7 @@ export function createTraffic(ctx) {
   }
   /** Spread vehicles over the streets in proportion to the traffic on them. */
   function placeCars() {
-    const era = ctx.st.mode === "career" ? ctx.st.era ?? 1 : 4;
+    const era = ctx.st.mode === "career" ? ctx.st.era ?? 1 : ctx.st.look ?? 4;
     const tl = trafficLevels(ctx.st);
     // placed once per traffic update, for the busiest hour; the rush fades them in and out
     const key = `${tl.at}|${era}|${ctx.st.worksVer ?? 0}`;
@@ -431,7 +431,7 @@ export function createTraffic(ctx) {
     placeCars();
     for (const c of carMeshes) c.mesh.count = 0;
     const gt = ctx.st.t;
-    const era = ctx.st.mode === "career" ? ctx.st.era ?? 1 : 4;
+    const era = ctx.st.mode === "career" ? ctx.st.era ?? 1 : ctx.st.look ?? 4;
     const puffs = era === 1 ? 0 : era === 3 ? 2 : 1;
     const side = drivesRight(ctx.st) ? 1 : -1;
     let k = 0, near = 0;
