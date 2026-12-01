@@ -194,6 +194,28 @@ function fixes() {
     for (let k = 0; k < q.buy.n; k++) if (G.buyVehicle(st, q.buy.line, q.buy.type).ok) fixesUsed++;
   }
 }
+// spending the surplus: a good player with money in the bank doesn't leave lines overflowing.
+// Lines that are packed, or whose stops have crowds waiting, get another vehicle (of the kind they
+// run), up to a generous cap; never past queueing nose to tail (more wouldn't help then)
+let bought = 0;
+function spend() {
+  if (process.argv.includes("nospend") || st.money < 120000) return;
+  let budget = (st.money - 100000) / 2;
+  const scored = st.lines.filter((l: any) => !l.ferry && !l.freight && !l.intercity && !l.broken && l.path).map((l: any) => {
+    const vs = st.vehicles.filter((v: any) => v.line === l.id && !v.depot);
+    const cap = vs.reduce((a: number, v: any) => a + G.VEHICLES[v.type].cap, 0) || 1;
+    const load = vs.reduce((a: number, v: any) => a + v.load.length, 0) / cap;
+    const waiting = l.stations.reduce((a: number, id: number) => a + (G.stationById(st, id)?.waiting.length ?? 0), 0) / Math.max(1, l.stations.length);
+    const queued = vs.reduce((a: number, v: any) => a + (v.qSm ?? 0), 0) / Math.max(1, vs.length);
+    return { l, vs, need: load + waiting / 40, queued };
+  }).filter((x: any) => x.vs.length && x.need > 0.8 && x.queued < G.QUEUE_FULL).sort((a: any, b: any) => b.need - a.need);
+  for (const { l, vs } of scored) {
+    if (vs.length >= Math.max(6, Math.floor(l.path.length / 1.8))) continue;
+    const type = vs[vs.length - 1].type, cost = G.VEHICLES[type].cost;
+    if (cost > budget) continue;
+    if (G.buyVehicle(st, l.id, type).ok) { bought++; budget -= cost; }
+  }
+}
 const atCap = () => st.lines.filter((l: any) => st.vehicles.filter((v: any) => v.line === l.id).length >= Math.max(4, Math.floor((l.path?.length ?? 12) / 2.5))).length;
 
 // newer habits: streets for people, and keeping the council's easy promises
@@ -311,7 +333,7 @@ while (week < WEEKS) {
   let nextHabit = st.t;
   while (st.t < end) {
     G.step(st, 0.05);
-    if (st.t >= nextHabit) { nextHabit = st.t + HOUR * 3; tend(); fixes(); expand(); streets(); if (!process.argv.includes("naive")) { relief(); smarts(); } }
+    if (st.t >= nextHabit) { nextHabit = st.t + HOUR * 3; tend(); fixes(); spend(); expand(); streets(); if (!process.argv.includes("naive")) { relief(); smarts(); } }
     if (DIAG && st.t >= nextDiag) {
       nextDiag = st.t + HOUR * 6;
       const c = G.timeOf(st);
@@ -346,7 +368,7 @@ while (week < WEEKS) {
     st.events.length = 0;
   }
   const r = st.weeks[st.weeks.length - 1];
-  log(`week ${String(r.week).padStart(2)} ${G.MONTHS[(G.monthOf(st) + 11) % 12].slice(0, 3)} ${G.yearOf(st)} | grade ${r.grade} happy ${Math.round(r.happy * 100)}% | riders ${r.riders} lost ${r.lost} | fares ${Math.round(r.fares)} run ${r.running} built ${r.built} upkeep ${r.upkeep} grant ${r.grant} | money ${r.money} | open ${st.open.length} lines ${st.lines.length} veh ${st.vehicles.length} depots ${st.depots.length} | breakdowns ${r.breakdowns} trust ${st.trust} ${r.verdict.map((v: any) => v.kind).join(",")} | carFree ${Math.round((st.tripStats?.carFree ?? 0) * 100)}% bike ${Math.round((st.tripStats?.bike ?? 0) * 100)}% people ${(st.residents ?? []).filter((q: any) => ["walk", "ride", "bike"].includes(q.mode)).length}/${(st.residents ?? []).length} | atCap ${atCap()}/${st.lines.length} fixes ${fixesUsed} swaps ${swaps} upgrades ${upgrades} couples ${couples} metros ${reliefs} prio ${prios} tt ${timetabled} mega ${megas} legacy ${G.legacy(st).total} | grown ${G.growthTotals(st).built} lost ${G.growthTotals(st).lost} hub ${hubShare()}% | why ${JSON.stringify(st.lostWhy ?? {})} waiting ${st.stations.reduce((a: number, q: any) => a + q.waiting.length, 0)}`);
+  log(`week ${String(r.week).padStart(2)} ${G.MONTHS[(G.monthOf(st) + 11) % 12].slice(0, 3)} ${G.yearOf(st)} | grade ${r.grade} happy ${Math.round(r.happy * 100)}% | riders ${r.riders} lost ${r.lost} | fares ${Math.round(r.fares)} run ${r.running} built ${r.built} upkeep ${r.upkeep} grant ${r.grant} | money ${r.money} | open ${st.open.length} lines ${st.lines.length} veh ${st.vehicles.length} depots ${st.depots.length} | breakdowns ${r.breakdowns} trust ${st.trust} ${r.verdict.map((v: any) => v.kind).join(",")} | carFree ${Math.round((st.tripStats?.carFree ?? 0) * 100)}% bike ${Math.round((st.tripStats?.bike ?? 0) * 100)}% people ${(st.residents ?? []).filter((q: any) => ["walk", "ride", "bike"].includes(q.mode)).length}/${(st.residents ?? []).length} | atCap ${atCap()}/${st.lines.length} bought ${bought} fixes ${fixesUsed} swaps ${swaps} upgrades ${upgrades} couples ${couples} metros ${reliefs} prio ${prios} tt ${timetabled} mega ${megas} legacy ${G.legacy(st).total} | grown ${G.growthTotals(st).built} lost ${G.growthTotals(st).lost} hub ${hubShare()}% | why ${JSON.stringify(st.lostWhy ?? {})} waiting ${st.stations.reduce((a: number, q: any) => a + q.waiting.length, 0)}`);
   st.lostWhy = {};
   week++;
 }
