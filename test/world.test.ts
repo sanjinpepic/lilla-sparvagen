@@ -3374,3 +3374,32 @@ describe("robustness", () => {
     expect(G.vehiclePosition(st, v).x).toBe(31);
   });
 });
+
+describe("old saves", () => {
+  test("a save from before depots, signals, growth logs and decline loads and plays", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    const [a, b] = starter(st, 30, 46);
+    const line = createLine(st, [a.id, b.id]).line;
+    for (let k = 0; k < 3; k++) expect(buyVehicle(st, line.id, "tram").ok).toBe(true);
+    run(st, 30);
+    const o = JSON.parse(serialize(st));
+    // everything newer than the first save format
+    for (const k of ["junctionPrio", "depotRule", "shopClosed", "growLog", "grownLv", "declined", "goodWeeks", "megas", "ambitions", "lostWhy", "jam"]) delete o[k];
+    for (const v of o.vehicles) { delete v.trip; delete v.waitJ; delete v.waitSince; delete v.waitWhy; }
+    for (const l of o.lines) { delete l.priority; delete l.rushHeadway; }
+    o.format = 1;
+    const back: any = deserialize(JSON.stringify(o));
+    expect(back.format).toBe(G.SAVE_FORMAT);
+    expect(back.depotRule).toBeFalsy(); // the old way: no depot needed
+    const r = buyVehicle(back, line.id, back.vehicles[0].type);
+    expect(r.reason ?? "ok").toBe("ok");
+    run(back, G.DAY + 5); // a day and a bit: a new day's growth and decline
+    expect(() => problemReport(back)).not.toThrow();
+    expect(() => G.accessMap(back)).not.toThrow();
+    expect(G.growthTotals(back).built).toBeGreaterThanOrEqual(0);
+    expect(G.junctionPrioAt(back, 30, STREET_Y)).toBe(null);
+    for (const v of back.vehicles) expect(G.vehiclePosition(back, v)).not.toBe(null);
+    expect(() => deserialize(serialize(back))).not.toThrow();
+  });
+});
