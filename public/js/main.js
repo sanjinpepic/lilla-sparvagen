@@ -300,7 +300,7 @@ const TOOL_HINTS = {
   tunnel: "Draw a tunnel. The city above stays put, street track too: the tunnel passes under it. Start or end on street track to join it (leave one straight tile before the mouth for the ramp).",
   station: "Click track, a bend, a bridge or a tunnel. Right beside an existing station, across the track, it becomes another platform. Drag a station to move it.",
   line: "Click stations in the order trams should visit them, then <kbd>Enter</kbd>.",
-  edit: "Click stations to add them (they slot in where they fit best) or to remove them.",
+  edit: "Click stations to add them (they slot in where they fit best) or to remove them. <kbd>Shift</kbd>+click adds one at the end.",
   bulldoze: "Click or drag over track and stations to remove them. You get half your money back.",
   road: "Draw a road: it follows your mouse like track. On a lot it buys out the house, over water it becomes a road bridge. Buses use roads and bridges.",
   streets: "Drag along streets.",
@@ -633,7 +633,11 @@ function previewFor(e, tile) {
     let text = "Click a station";
     const pl = s && G.platformsOf(st, G.groupOf(st, s.id)).length > 1 ? ` (platform ${s.platform})` : "";
     if (s && tool === "line") text = lineDraft[0] === s.id && lineDraft.length >= 3 ? `Close the loop at ${s.name}` : `Add ${s.name}${pl}`;
-    if (s && tool === "edit") text = G.lineById(st, editing)?.stations.includes(s.id) ? `Remove ${s.name}${pl} from the line` : `Add ${s.name}${pl} to the line`;
+    if (s && tool === "edit") {
+      const l = G.lineById(st, editing);
+      text = editAppend || e.shiftKey ? (l && !l.loop && l.stations.length >= 3 && l.stations[0] === s.id ? `Close the loop at ${s.name}` : `Add ${s.name}${pl} at the end`)
+        : l?.stations.includes(s.id) ? `Remove ${s.name}${pl} from the line` : `Add ${s.name}${pl} to the line`;
+    }
     tipAt(e, text, !s);
   } else if (tool === "busstop") {
     const pier = stopMode === "pier";
@@ -815,7 +819,7 @@ canvas.addEventListener("pointerup", (e) => {
     renderPanel();
   } else if (tool === "edit") {
     const s = G.stationAt(st, tile.x, tile.y);
-    if (s) toggleInLine(s.id);
+    if (s) { if (editAppend || e.shiftKey) appendToLine(s.id); else toggleInLine(s.id); }
   } else if (tool === "look" && !d.moved) {
     if (R.following?.cab) return;
     const vid = R.pickVehicle(e.clientX, e.clientY);
@@ -941,6 +945,7 @@ function finishLine(loop = false) {
 
 // ---------------------------------------------------------------- editing lines
 function startEdit(lineId) {
+  editAppend = false;
   setTool("edit");
   editing = lineId;
   showHint();
@@ -959,6 +964,23 @@ function applyEdit(stations, loop, label = "line edit") {
   return true;
 }
 
+/** Adding at the end, in order (like drawing the line): stations can come round again, and the
+ * first one again closes the loop. Shift+click, or the "Add stops at the end" button. */
+let editAppend = false;
+function appendToLine(sid) {
+  const l = G.lineById(st, editing);
+  if (!l) return;
+  if (!l.loop && l.stations.length >= 3 && sid === l.stations[0]) { applyEdit(l.stations, true, "loop change"); return; }
+  if (l.stations[l.stations.length - 1] === sid) return;
+  applyEdit([...l.stations, sid], l.loop);
+}
+/** Take one visit off the line (the k-th stop), leaving any other visit to that station. */
+function dropStopAt(k) {
+  const l = G.lineById(st, editing);
+  if (!l) return;
+  if (l.stations.length <= 2) { play("error"); flashHint("A line needs at least two stations. Delete the line instead?"); return; }
+  applyEdit(l.stations.filter((_, j) => j !== k), l.loop);
+}
 function toggleInLine(sid) {
   const l = G.lineById(st, editing);
   if (!l) return;
@@ -966,7 +988,8 @@ function toggleInLine(sid) {
   if (twin && !l.stations.includes(sid)) sid = twin.id;
   if (l.stations.includes(sid)) {
     if (l.stations.length <= 2) { play("error"); flashHint("A line needs at least two stations. Delete the line instead?"); return; }
-    applyEdit(l.stations.filter((x) => x !== sid), l.loop);
+    const k = l.stations.lastIndexOf(sid); // a station the line comes round to twice: just its last visit
+    applyEdit(l.stations.filter((_, j) => j !== k), l.loop);
   } else {
     const at = G.bestInsertIndex(st, l, sid);
     const next = [...l.stations];
@@ -1098,7 +1121,7 @@ syncMute();
 const { setTab, renderPanel, whenOf, toggleTrafficView, syncEventMarkers, openLinePage } = createPanels({
   get $() { return $; }, get GAME_HOUR() { return GAME_HOUR; }, get R() { return R; }, get toggleLandUse() { return toggleLandUse; }, get startFollow() { return startFollow; },
   get applyEdit() { return applyEdit; }, get checkpoint() { return checkpoint; },
-  get doBulldoze() { return doBulldoze; }, get editing() { return editing; }, get esc() { return esc; },
+  get doBulldoze() { return doBulldoze; }, get editing() { return editing; }, get editAppend() { return editAppend; }, set editAppend(v) { editAppend = v; showHint(); renderPanel(); }, get dropStopAt() { return dropStopAt; }, get esc() { return esc; },
   get finishLine() { return finishLine; }, get flashHint() { return flashHint; },
   get history() { return history; }, get keyFor() { return keyFor; }, get kr() { return kr; },
   get lastPanel() { return lastPanel; }, set lastPanel(v) { lastPanel = v; },

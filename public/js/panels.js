@@ -156,7 +156,7 @@ function linePageHtml(l) {
   const stops = l.stations.map((id) => G.stationById(ctx.st, id));
   const name = (s) => `${ctx.esc(s?.name ?? "?")}${s && G.platformsOf(ctx.st, G.groupOf(ctx.st, s.id)).length > 1 ? ` <small>(${s.platform})</small>` : ""}`;
   const stopsHtml = isEditing
-    ? `<div class="stopList">${stops.map((s, k) => `<span class="stopChip">${name(s)}<button data-act="dropStop" data-station="${s?.id}" title="Remove from line" aria-label="Remove ${ctx.esc(s?.name ?? "")} from the line">✕</button></span>${k < stops.length - 1 ? '<span class="arrow">→</span>' : ""}`).join("")}</div>`
+    ? `<div class="stopList">${stops.map((s, k) => `<span class="stopChip">${name(s)}<button data-act="dropStop" data-k="${k}" title="Remove this stop from the line" aria-label="Remove ${ctx.esc(s?.name ?? "")} from the line">✕</button></span>${k < stops.length - 1 ? '<span class="arrow">→</span>' : ""}`).join("")}</div>`
     : `<div class="lineStops">${stops.map(name).join(l.loop ? " ↻ " : " ⇄ ")}</div>`;
   const ls = lineStats(l);
   const need = G.fleetNeeded(ctx.st, l);
@@ -179,7 +179,7 @@ function linePageHtml(l) {
       ${isEditing ? `<button class="btn dark" data-act="doneEdit">Done</button>` : `<button class="btn ghost" data-act="edit" data-line="${l.id}">Edit</button>`}
       <button class="btn danger" data-act="del" data-line="${l.id}" title="Delete line (half of the vehicles' price back)" aria-label="Delete line">✕</button></div>
     ${stopsHtml}
-    ${isEditing ? `<div class="row"><button class="btn ghost" data-act="toggleLoop" ${l.stations.length < 3 ? "disabled" : ""}>${l.loop ? "Make it end-to-end" : "Make it a loop"}</button><button class="btn ghost" data-act="reverse">Reverse order</button></div><div class="lineStops">Click stations on the map to add or remove them.</div>` : ""}
+    ${isEditing ? `<div class="row"><button class="btn ghost" data-act="toggleLoop" ${l.stations.length < 3 ? "disabled" : ""}>${l.loop ? "Make it end-to-end" : "Make it a loop"}</button><button class="btn ghost" data-act="reverse">Reverse order</button><button class="btn ghost${ctx.editAppend ? " on" : ""}" data-act="appendMode" aria-pressed="${!!ctx.editAppend}" title="Click stations in order to add them at the end, as when drawing a line: a station can come round again, and the first one again closes the loop (or Shift+click)">${ctx.editAppend ? "Adding at the end" : "Add stops at the end"}</button></div><div class="lineStops">${ctx.editAppend ? "Click stations in the order the line should go on to them. The first station again makes it a loop." : "Click stations on the map to add or remove them. Shift+click adds one at the end, even one the line visits already."}</div>` : ""}
     ${l.broken ? `<div class="broken">${icon("alert", 15)} Track is missing between these stations</div>` : ""}
     ${(() => {
       // vehicles roll out of a depot: say so if it's a long way off, or if one's on its way now
@@ -795,7 +795,8 @@ ctx.$("tabBody").addEventListener("click", (e) => {
   else if (act === "cancel") { ctx.lineDraft = []; ctx.setTool("look"); }
   else if (act === "edit") ctx.startEdit(Number(b.dataset.line));
   else if (act === "doneEdit") ctx.setTool("look");
-  else if (act === "dropStop") ctx.toggleInLine(Number(b.dataset.station));
+  else if (act === "dropStop") ctx.dropStopAt(Number(b.dataset.k));
+  else if (act === "appendMode") ctx.editAppend = !ctx.editAppend;
   else if (act === "toggleLoop") { const l = G.lineById(ctx.st, ctx.editing); if (l) ctx.applyEdit(l.stations, !l.loop, "loop change"); }
   else if (act === "reverse") { const l = G.lineById(ctx.st, ctx.editing); if (l) ctx.applyEdit([...l.stations].reverse(), l.loop, "reverse line"); }
   else if (act === "swap") {

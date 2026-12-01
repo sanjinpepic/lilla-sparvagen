@@ -3420,3 +3420,21 @@ describe("old saves", () => {
     expect(() => deserialize(serialize(back))).not.toThrow();
   });
 });
+
+describe("editing lines", () => {
+  test("a line can come round to a station again, edited as well as drawn", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    buildTrack(st, lPath(24, STREET_Y, 40, STREET_Y));
+    const a = placeStation(st, 24, STREET_Y).station, b = placeStation(st, 30, STREET_Y).station, c = placeStation(st, 36, STREET_Y).station;
+    const l = createLine(st, [a.id, b.id]).line;
+    // what "Add stops at the end" sends: C, then B again, then A again (a loop)
+    expect(updateLine(st, l.id, [a.id, b.id, c.id], false).ok).toBe(true);
+    expect(updateLine(st, l.id, [a.id, b.id, c.id, b.id], false).ok).toBe(true);
+    expect(updateLine(st, l.id, [a.id, b.id, c.id, b.id], true).ok).toBe(true);
+    expect(l.stations).toEqual([a.id, b.id, c.id, b.id]);
+    expect(l.loop).toBe(true);
+    expect(l.stops.length).toBe(4); // B is called at both ways round
+    expect(l.broken).toBe(false);
+  });
+});
