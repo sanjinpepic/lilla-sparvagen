@@ -232,14 +232,14 @@ export function createCityscape(ctx) {
         const toward = facesNS ? (sides.includes("S") ? 1 : -1) : (sides.includes("E") ? 1 : -1);
         const nDorm = r(12) < 0.7 ? 2 : 1;
         for (let k = 0; k < nDorm; k++) {
-          const along = nDorm === 1 ? 0 : (k - 0.5) * 0.46, out_ = toward * 0.22;
+          const along = nDorm === 1 ? 0 : (k - 0.5) * 0.46, out_ = toward * 0.3; // well down the slope, so its face stands clear
           const dx = facesNS ? along : out_, dz = facesNS ? out_ : along;
           const facade = out[0].color;
-          out.push({ t: "body", style: "none", w: facesNS ? 0.13 : 0.12, d: facesNS ? 0.12 : 0.13, h: 0.11, y: h + 0.02, dx, dz, color: facade });
-          out.push({ t: "pitch", w: 0.15, d: 0.15, h: 0.06, y: h + 0.13, dx, dz, color: roofCol, rot: facesNS ? 0 : Math.PI / 2 });
-          // its window, on the face towards the street
-          const fx = facesNS ? 0 : toward * 0.062, fz = facesNS ? toward * 0.062 : 0;
-          out.push({ t: "flat", w: facesNS ? 0.065 : 0.006, d: facesNS ? 0.006 : 0.065, h: 0.06, y: h + 0.045, dx: dx + fx, dz: dz + fz, color: "#3b5266" });
+          out.push({ t: "body", style: "none", w: facesNS ? 0.13 : 0.12, d: facesNS ? 0.12 : 0.13, h: 0.15, y: h + 0.02, dx, dz, color: facade });
+          out.push({ t: "pitch", w: 0.15, d: 0.15, h: 0.06, y: h + 0.17, dx, dz, color: roofCol, rot: facesNS ? 0 : Math.PI / 2 });
+          // its window, on the face towards the street (above where the roof meets it)
+          const fx = facesNS ? 0 : toward * 0.063, fz = facesNS ? toward * 0.063 : 0;
+          out.push({ t: "flat", w: facesNS ? 0.065 : 0.006, d: facesNS ? 0.006 : 0.065, h: 0.06, y: h + 0.095, dx: dx + fx, dz: dz + fz, color: "#3b5266" });
         }
         for (let k = 0; k < 1 + (r(8) < 0.5 ? 1 : 0); k++) {
           const off = (r(9 + k) - 0.5) * 0.6;
