@@ -1692,6 +1692,10 @@ export function closeWeek(st) {
     const n = Math.round((l.alighted ?? 0) - (l.alightedWeek ?? 0));
     l.alightedWeek = l.alighted ?? 0;
     l.weekly = [...(l.weekly ?? []), n].slice(-12);
+    // and its books: fares it shared in, what it cost to run
+    l.weeklyFares = [...(l.weeklyFares ?? []), Math.round(l.fareNow ?? 0)].slice(-12);
+    l.weeklyRun = [...(l.weeklyRun ?? []), Math.round(l.runNow ?? 0)].slice(-12);
+    l.fareNow = 0; l.runNow = 0;
   }
   st.weekStart = weekStart(st);
   emit(st, { type: "week", report });

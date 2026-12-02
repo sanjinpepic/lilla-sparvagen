@@ -131,10 +131,14 @@ function arrive(st, v, line, sid) {
   const lvl = stationLevel(s);
   let paid = 0, n = 0, changing = 0;
   const routes = routesNow(st);
+  const cut = rivalCut(st, s); // a rival's buses take some of the riders here
   v.load = v.load.filter((p) => {
     if (p.dest === here || ((p.hop ?? p.dest) === here && walkClose(st, here, p.dest))) {
       paid += p.fare;
       n++;
+      // the fare, shared between every line the rider took (for each line's books)
+      const legs = p.legs ? [...p.legs, line.id] : [line.id];
+      for (const id of legs) { const q = id === line.id ? line : lineById(st, id); if (q) q.fareNow = (q.fareNow ?? 0) + (p.fare * cut) / legs.length; }
       if (p.event && p.leg === "there") { const e = st.happenings?.find((q) => q.uid === p.event); if (e) e.served++; }
       if (p.trip) { const l = st.links?.find((q) => q.id === p.trip); const fare = l ? linkFare(l) : 0; st.money += fare; st.intercityEarned = (st.intercityEarned ?? 0) + fare; if (l) l.carried = (l.carried ?? 0) + 1; }
       return false;
@@ -148,6 +152,7 @@ function arrive(st, v, line, sid) {
       const squeeze = at.waiting.length < stationLevel(at).cap * 1.5 || (at.overflow = (at.overflow ?? 0) + OVERFLOW_LOSS) < 1;
       if (!squeeze) at.overflow -= 1;
       if (next && squeeze) {
+        (p.legs ??= []).push(line.id);
         p.hop = next.hop;
         p.t0 = st.t;
         p.changes = (p.changes ?? 0) + 1;
@@ -161,7 +166,7 @@ function arrive(st, v, line, sid) {
   });
   line.alighted = (line.alighted ?? 0) + n + changing; // everyone this line carried to a stop
   if (n) {
-    paid *= rivalCut(st, s); // a rival's buses take some of the riders here
+    paid *= cut;
     st.money += paid;
     st.earned += paid;
     st.delivered += n;
@@ -433,7 +438,9 @@ export function step(st, dt) {
 
   const wage = wageOf(st);
   const auto = new Set(st.lines.filter((l) => l.driverless).map((l) => l.id)); // driverless lines run cheaper
-  for (const v of st.vehicles) { if (v.resting) continue; const c = VEHICLES[v.type].run * wage * (auto.has(v.line) ? DRIVERLESS_RUN : 1) * dt; st.money -= c; st.runCost = (st.runCost ?? 0) + c; }
+  const runBy = new Map(); // what each line costs to run, for its books
+  for (const v of st.vehicles) { if (v.resting) continue; const c = VEHICLES[v.type].run * wage * (auto.has(v.line) ? DRIVERLESS_RUN : 1) * dt; st.money -= c; st.runCost = (st.runCost ?? 0) + c; runBy.set(v.line, (runBy.get(v.line) ?? 0) + c); }
+  for (const l of st.lines) { const c = runBy.get(l.id); if (c) l.runNow = (l.runNow ?? 0) + c; }
   for (const l of st.links ?? []) { const c = linkRunCost(l) * dt / GAME_HOUR; st.money -= c; st.runCost = (st.runCost ?? 0) + c; }
   runFreight(st, dt);
 

@@ -1214,7 +1214,7 @@ const { setTab, renderPanel, whenOf, toggleTrafficView, syncEventMarkers, openLi
   get lineDraft() { return lineDraft; }, set lineDraft(v) { lineDraft = v; },
   get longGoalsHtml() { return longGoalsHtml; }, get markBuildings() { return markBuildings; },
   get news() { return news; }, get save() { return save; }, get selected() { return selected; },
-  get setTool() { return setTool; }, get shopCard() { return shopCard; }, get st() { return st; }, selectStation: (id) => { selected = G.groupOf(st, id); syncLabels(true); renderPanel(); }, get airRoutesCard() { return airRoutesCard; }, get aircraftCard() { return aircraftCard; }, get trainCard() { return trainCard; }, get netMap() { return netMap; },
+  get setTool() { return setTool; }, get shopCard() { return shopCard; }, get st() { return st; }, get krShort() { return krShort; }, selectStation: (id) => { selected = G.groupOf(st, id); syncLabels(true); renderPanel(); }, get airRoutesCard() { return airRoutesCard; }, get aircraftCard() { return aircraftCard; }, get trainCard() { return trainCard; }, get netMap() { return netMap; },
   get startEdit() { return startEdit; }, get startGame() { return startGame; }, get startMove() { return startMove; },
   get syncLabels() { return syncLabels; }, get tab() { return tab; }, set tab(v) { tab = v; },
   get toast() { return toast; }, get toggleInLine() { return toggleInLine; }, get tool() { return tool; },

@@ -125,6 +125,14 @@ function creativeHtml() {
 let openLine = null; // the line whose page is open (null: the overview)
 const lineName = (l) => (l.name ? ctx.esc(l.name) : `${l.hours === "night" ? "Night " : ""}${l.ferry ? "Ferry" : l.bus ? "Bus" : l.loop ? "Loop" : "Line"} ${l.number}`);
 const kindIcon = (l) => (l.ferry ? "boat" : l.bus ? "bus" : "tram");
+/** A line's books for the last full week (or this week so far, before the first one closes). */
+function booksOf(l) {
+  const f = l.weeklyFares, r = l.weeklyRun;
+  if (f?.length) return { fares: f[f.length - 1], run: r?.[r.length - 1] ?? 0, week: true };
+  return { fares: Math.round(l.fareNow ?? 0), run: Math.round(l.runNow ?? 0), week: false };
+}
+const riders = (l) => l.weekly?.[l.weekly.length - 1] ?? Math.round((l.alighted ?? 0) - (l.alightedWeek ?? 0));
+let lineSort = "number"; // the overview's order: number, riders, full, or result
 /** How a line is doing, in one word and a colour: for the overview row. */
 function lineStatus(l, vs, ls) {
   if (l.broken) return { cls: "bad", text: "Track missing" };
@@ -142,10 +150,11 @@ function lineRowHtml(l) {
   const st = lineStatus(l, vs, ls);
   const ends = [l.stations[0], l.stations[l.stations.length - 1]].map((id) => ctx.esc(G.stationById(ctx.st, id)?.name ?? "?"));
   const load = ls ? Math.round(ls.load * 100) : 0;
-  return `<button class="lineRow" data-act="openLine" data-line="${l.id}" type="button" aria-label="${lineName(l)}: ${vs.length} vehicles, ${load}% full, ${st.text}">
+  const b = booksOf(l), net = b.fares - b.run;
+  return `<button class="lineRow" data-act="openLine" data-line="${l.id}" type="button" aria-label="${lineName(l)}: ${vs.length} vehicles, ${load}% full, ${st.text}, ${net >= 0 ? "+" : ""}${net} kr ${b.week ? "last week" : "this week so far"}">
     <span class="chip" style="background:${l.color}">${l.number}</span>
     <span class="lrBody">
-      <span class="lrTop"><b>${lineName(l)}</b><span class="lrStatus ${st.cls}">${st.text}</span></span>
+      <span class="lrTop"><b>${lineName(l)}</b>${vs.length ? `<span class="lrNet ${net >= 0 ? "up" : "down"}" title="${b.week ? "Last week" : "This week so far"}: fares ${ctx.kr(b.fares)}, running ${ctx.kr(b.run)}">${net >= 0 ? "+" : "−"}${ctx.krShort(Math.abs(net))}</span>` : ""}<span class="lrStatus ${st.cls}">${st.text}</span></span>
       <span class="lrSub"><small>${ends[0]} ${l.loop ? "↻" : "–"} ${ends[1]}</small><span class="lrVeh" title="Vehicles">${icon(kindIcon(l), 14)}${vs.length}</span><span class="lrLoad" title="${load}% full"><span class="meter ${load > 85 ? "hot" : load > 65 ? "warm" : ""}"><i style="width:${Math.min(100, load)}%"></i></span><small>${load}%</small></span></span>
     </span>
     <span class="lrGo" aria-hidden="true">›</span>
@@ -212,6 +221,7 @@ function linePageHtml(l) {
       <div><small>How full</small><b class="${ls && ls.load > 0.85 ? "warn" : ""}">${ls ? Math.round(ls.load * 100) : 0}%</b></div>
     </div>
     ${weeklyHtml(l)}
+    ${(() => { const b = booksOf(l), net = b.fares - b.run; return vs.length || b.fares ? `<div class="lineBooks"><span>${b.week ? "Last week" : "This week so far"}</span><span>fares <b>${ctx.kr(b.fares)}</b></span><span>running <b>${ctx.kr(b.run)}</b></span><b class="${net >= 0 ? "good" : "bad"}">${net >= 0 ? "+" : "−"}${ctx.kr(Math.abs(net))}</b></div>` : ""; })()}
     ${st.text === "Queueing" && ls && ls.load > 0.7 ? swapHtml(l) : ""}
     ${timetable}
     <div class="row lpSettings">
@@ -275,7 +285,10 @@ function linesHtml() {
   const own = ctx.st.lines.filter((l) => !l.heritage && !l.intercity), old = ctx.st.lines.filter((l) => l.heritage);
   const veh = ctx.st.vehicles.filter((v) => own.some((l) => l.id === v.line)).length;
   parts.push(`<div class="linesHead"><h4>Your lines <span>${own.length} · ${veh} vehicles</span></h4><span class="lhBtns"><button class="btn ghost small" data-act="netMap" type="button" title="Your lines as a transit map, to look at or download">${icon("map", 14)} Map</button>${ctx.tool !== "line" ? `<button class="btn ghost small" data-act="newLine" type="button">+ New line <kbd>5</kbd></button>` : ""}</span></div>`);
-  parts.push(`<div class="lineList">${own.map(lineRowHtml).join("") || `<div class="empty small">None yet: use the Line tool (5).</div>`}</div>`);
+  const key = { number: (l) => l.number, riders: (l) => -riders(l), full: (l) => -(lineStats(l)?.load ?? 0), result: (l) => { const b = booksOf(l); return b.fares - b.run; } }[lineSort] ?? ((l) => l.number);
+  const sorted = [...own].sort((a, b) => key(a) - key(b) || a.number - b.number);
+  if (own.length > 2) parts.push(`<div class="lineSort"><small>Sort by</small>${[["number", "Number"], ["riders", "Riders"], ["full", "How full"], ["result", "Money"]].map(([k, t]) => `<button class="btn small${lineSort === k ? " on" : ""}" data-act="lineSort" data-sort="${k}" type="button" aria-pressed="${lineSort === k}">${t}</button>`).join("")}</div>`);
+  parts.push(`<div class="lineList">${sorted.map(lineRowHtml).join("") || `<div class="empty small">None yet: use the Line tool (5).</div>`}</div>`);
   if (old.length) parts.push(`<div class="linesHead"><h4>Heritage <span>run by the city</span></h4></div><div class="lineList">${old.map(lineRowHtml).join("")}</div>`);
   return parts.join("");
 }
@@ -903,6 +916,8 @@ ctx.$("tabBody").addEventListener("click", (e) => {
       const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
       ctx.R.flyTo((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, Math.max(10, span * 1.4));
     }
+  } else if (act === "lineSort") {
+    lineSort = b.dataset.sort; play("click"); renderPanel();
   } else if (act === "flowTo") {
     const q = G.stationById(ctx.st, Number(b.dataset.station));
     if (q) { ctx.selectStation(q.id); ctx.R.flyTo(q.x, q.y, 12); }

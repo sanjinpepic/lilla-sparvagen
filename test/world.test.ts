@@ -3653,3 +3653,23 @@ describe("what the lines and stations tell you", () => {
     expect(a.flowOut[b.id] ?? 0).toBeLessThan(before); // fading, to show the last few days
   });
 });
+
+describe("each line's books", () => {
+  test("fares are shared between the lines a rider took, and each line's running cost is its own", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    const [a, b] = starter(st, 24, 40);
+    const line = createLine(st, [a.id, b.id]).line;
+    for (let k = 0; k < 3; k++) buyVehicle(st, line.id);
+    const earned0 = st.earned, run0 = st.runCost ?? 0;
+    run(st, 200);
+    // one line carries everyone: its share is all the fares, its running cost all the running
+    expect(line.fareNow).toBeGreaterThan(0);
+    expect(Math.abs(line.fareNow - (st.earned - earned0))).toBeLessThan(1);
+    expect(Math.abs(line.runNow - ((st.runCost ?? 0) - run0))).toBeLessThan(1);
+    closeWeek(st);
+    expect(line.weeklyFares.length).toBe(1);
+    expect(line.weeklyRun[0]).toBeGreaterThan(0);
+    expect(line.fareNow).toBe(0);
+  });
+});

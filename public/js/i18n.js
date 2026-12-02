@@ -253,6 +253,7 @@ const SV = {
   "Auto (fits the screen)": "Auto (efter skärmen)", "Huge": "Jättestor",
   "Next problem": "Nästa problem", "Signals (underground)": "Signaler (under jord)", "Metro under a full line": "Tunnelbana under en full linje",
   "No line is full enough to need a metro under it.": "Ingen linje är så full att den behöver en tunnelbana under sig.", "All good! Nobody is stuck, full or forgotten.": "Allt bra! Ingen sitter fast, är full eller bortglömd.",
+  "Sort by": "Sortera efter", "Number": "Nummer", "Last week": "Förra veckan", "This week so far": "Hittills i veckan", "fares": "biljetter", "running": "drift",
   "Underground": "Under jord", "Signals": "Signaler", "Move stop": "Flytta hållplatsen",
   "Pick the stop up and put it a tile or two away from the junction": "Plocka upp hållplatsen och sätt den en ruta eller två från korsningen",
   "Go down to the tunnels with the Traffic tool to set the signals here": "Gå ner till tunnlarna med Trafik-verktyget och ställ signalerna här",
@@ -621,6 +622,7 @@ const MEGA_SV = {
   "fewer people keep a car, all over town": "har färre folk bil, i hela staden",
 };
 const SV_PATTERNS = [
+  [/^(Last week|This week so far): fares (.+), running (.+)$/, (_, w, f, r) => `${w === "Last week" ? "Förra veckan" : "Hittills i veckan"}: biljetter ${f}, drift ${r}`],
   [/^([\d\s\u00a0\u202f]+) so far this week$/, "$1 hittills i veckan"],
   [/^Last week ([\d\s\u00a0\u202f]+), best ([\d\s\u00a0\u202f]+)$/, "Förra veckan $1, bäst $2"],
   [/^Last week ([\d\s\u00a0\u202f]+)$/, "Förra veckan $1"],
