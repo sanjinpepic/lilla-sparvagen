@@ -33,6 +33,7 @@ import { createFollow } from "./follow.js";
 import { createPassengers } from "./passengers.js";
 import { createStreetControl } from "./streetControl.js";
 import { createTunnels } from "./tunnels.js";
+import { createRoadView } from "./roadview.js";
 
 
 export function createRenderer(canvas) {
@@ -533,6 +534,7 @@ export function createRenderer(canvas) {
     buildPlaces();
     buildJunctions();
     buildTunnels(); // inside the tunnels
+    roadView.build(); // roads up on viaducts and down in tunnels
     buildTrafficControls(); // lights, roundabouts and signs
   }
 
@@ -799,7 +801,7 @@ export function createRenderer(canvas) {
     updateAir(t);
     auroraKit.update(t, lastTime?.night ?? 0, dt);
     furnitureKit.setDetail(camera.position.distanceTo(controls.target));
-    if (st) { worksKit.updateWorks(t, now); lifeKit.updateStreetLife(); townKit.update(t, !st.backdrop && camera.position.distanceTo(controls.target) < 40); landKit.updateLandUse(); trackViewKit.updateTrackView(t); trackViewKit.updateLineView(); updateVehicles(t); updateBooms(now / 1000, boomDt(now)); updateWindowPeople(); updatePeople(t); updatePickMarker(t); updateFests(t); updateSnow(t); updateRain(t); animateStationPops(now); updateClouds(t, now); updateRises(now); updateOverlay(t); updateSmoke(t); updateSignals(); updateGuide(t); updatePlanes(t); updateCars(); updateBikesAndPeople(); updateTrafficView(t); }
+    if (st) { worksKit.updateWorks(t, now); lifeKit.updateStreetLife(); townKit.update(t, !st.backdrop && camera.position.distanceTo(controls.target) < 40); landKit.updateLandUse(); trackViewKit.updateTrackView(t); trackViewKit.updateLineView(); updateVehicles(t); updateBooms(now / 1000, boomDt(now)); updateWindowPeople(); updatePeople(t); updatePickMarker(t); updateFests(t); updateSnow(t); updateRain(t); animateStationPops(now); updateClouds(t, now); updateRises(now); updateOverlay(t); updateSmoke(t); updateSignals(); updateGuide(t); updatePlanes(t); updateCars(); updateBikesAndPeople(); updateTrafficView(t); roadView.update(t); }
     if (underOn) { for (const g of aboveGround()) if (g) g.visible = false; if (st) updateDots(); }
     stepFly(now);
     if (followKit.follow) updateFollow(dt);
@@ -826,6 +828,8 @@ export function createRenderer(canvas) {
     get st() { return st; }, get vcMat() { return vcMat; }, get world() { return world; }
   });
   const { buildRoadBridges, buildTunnels } = tunnelsKit;
+  // roads up on viaducts and down in tunnels: see roadview.js
+  const roadView = createRoadView({ get st() { return st; }, get world() { return world; }, get vcMat() { return vcMat; } });
   // traffic control, zebra crossings and the city's signals: see streetControl.js
   const { signNow, buildTrafficControls, zebraAt, allCtl, URBAN_KINDS, zebraBusy, zebraPeople, updateStreetSignals } = createStreetControl({
     get pDummy() { return pDummy; }, get st() { return st; }, get strollMeshes() { return strollMeshes; },
@@ -839,6 +843,7 @@ export function createRenderer(canvas) {
     buildTunnels();
     buildTrafficControls();
     buildRoadBridges();
+    roadView.build();
     buildJunctions();
   }
 

@@ -1515,3 +1515,6 @@ button.chip:hover { transform: translateY(-1px); filter: brightness(1.08); }
 /* on a phone a folded board keeps its tab row just above the tools */
 @media (max-width: 720px) { .panel.collapsed { top: auto; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); } }
 .scJoin { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; } .scJoin .btn { justify-content: flex-start; }
+.hintLevel { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: rgb(255 255 255 / 0.12); font: 700 12px var(--font-body); display: inline-flex; align-items: center; gap: 4px; }
+.hintLevel.l1 { background: #3a6f9e; } .hintLevel.l-1 { background: #3b3f55; }
+.hintLevel kbd { font-size: 10px; padding: 0 4px; }

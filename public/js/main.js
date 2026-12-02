@@ -325,6 +325,8 @@ let stationLevel = "street"; // the Station tool, where a tile has track on seve
 const stationPref = () => (underground || stationLevel === "under" ? G.UNDER : stationLevel === "high" ? G.ABOVE : G.SURFACE);
 let trackLevel = "street"; // the Track tool: street track (where everyone starts), railway (ground), high-speed (fast), or up on a viaduct (high)
 let roadMode = "street"; // the Road tool: street, oneway, boulevard, highway, or tram (a street with track)
+let roadLevel = 0; // the Road tool's level: 0 on the ground, 1 up on a viaduct, -1 down in a tunnel ([ and ] while building)
+let groundTrack = "street"; // the Track tool's last mode on the ground (where ] brings it back down from a viaduct)
 const ROAD_KINDS = [["street", "Street"], ["oneway", "One-way"], ["boulevard", "Boulevard"], ["promenade", "Promenade"], ["highway", "Highway"], ["tram", "Tram street"]];
 /** What the Track or Tunnel tool builds: "surface", "elevated" or "tunnel". */
 const trackMode = () => (tool === "tunnel" ? "tunnel" : trackLevel === "high" ? "elevated" : trackLevel === "street" ? "street" : trackLevel === "fast" ? "fast" : "surface");
@@ -354,6 +356,7 @@ const TOOL_HINTS = {
  * Track draws tunnel, Station builds underground, and Traffic sets the signals where tunnels meet. */
 function setUnderground(on) {
   underground = on;
+  if (tool === "road") roadLevel = on ? -1 : Math.max(0, roadLevel); // the Road tool goes down with you (and comes back up)
   document.body.classList.toggle("underground", on);
   $("undergroundBtn")?.classList.toggle("active", on);
   $("undergroundBtn")?.setAttribute("aria-pressed", String(on));
@@ -439,15 +442,55 @@ function showUnderground() {
 let moveFrom = null;
 const MOVE_TOOLS = new Set(["station", "busstop", "depot"]);
 const movableAt = (x, y) => { const s = G.stationAt(st, x, y); return s && !s.airport ? s : G.depotAt(st, x, y) ?? null; };
+// ---- the level you build on: [ down, ] up (or Shift + the mouse wheel), for track, stations and roads
+const LEVEL_NAMES = { "-1": "Underground", 0: "Ground level", 1: "Up on a viaduct" };
+const LEVEL_TOOLS = new Set(["track", "tunnel", "station", "road"]);
+/** The level the tool in hand builds on: -1, 0 or 1 (null for a tool without levels). */
+function toolLevel() {
+  if (tool === "road") return roadLevel;
+  if (tool === "tunnel") return -1;
+  if (tool === "track") return trackLevel === "high" ? 1 : 0;
+  if (tool === "station") return stationPref() === G.UNDER ? -1 : stationPref() === G.ABOVE ? 1 : 0;
+  return null;
+}
+function shiftLevel(d) {
+  const cur = toolLevel();
+  if (cur == null) return;
+  const to = Math.max(-1, Math.min(1, cur + d));
+  if (to === cur) { play("error"); flashHint(to > 0 ? "That's as high as it goes." : "That's as deep as it goes."); return; }
+  if (to >= 0 && underground) setUnderground(false); // coming up: the city above comes back
+  if (tool === "road") roadLevel = to;
+  else if (tool === "station") stationLevel = to < 0 ? "under" : to > 0 ? "high" : "street";
+  else if (to < 0) { tunnelMode = "new"; setTool("tunnel"); }
+  else { trackLevel = to > 0 ? "high" : groundTrack; setTool("track"); }
+  play("click");
+  syncToolButtons();
+  showHint();
+  flashHint(`${tr(LEVEL_NAMES[to])}${tool === "road" && to ? ` · ${tr("start and end it on a straight street: that's the ramp")}` : ""}`);
+}
+let wheelAcc = 0, wheelAt = 0;
+window.addEventListener("wheel", (e) => {
+  if (!e.shiftKey || e.target !== canvas || !LEVEL_TOOLS.has(tool)) return;
+  e.preventDefault();
+  e.stopImmediatePropagation(); // (not a zoom)
+  const now = performance.now();
+  if (now - wheelAt > 400) wheelAcc = 0;
+  wheelAt = now;
+  wheelAcc += e.deltaY || e.deltaX;
+  if (Math.abs(wheelAcc) >= 60) { shiftLevel(wheelAcc < 0 ? 1 : -1); wheelAcc = 0; wheelAt = now + 250; }
+}, { capture: true, passive: false });
 let tuckedForBuild = false; // the board was folded away for a building tool (and opens again after)
 function setTool(t) {
   if (reliefDraft) endReliefDraft(false); // picking up a tool puts a drafted metro away
   if (journey && t !== "look") { journey = null; R.setPreview([], true); }
   // underground, track is tunnel
   if (underground && t === "track") { t = "tunnel"; tunnelMode = "new"; }
+  const prevTool = tool;
   tool = t;
   moveFrom = null;
   if (t !== "look") stationCard.hide();
+  if (t !== "road") roadLevel = 0; // (a road tool picked up again starts on the ground; underground, in a tunnel)
+  else if (underground && prevTool !== "road") roadLevel = -1;
   // map first: the board folds away while you build (not for lines: their draft is on it), and comes back after
   const building = !["look", "line", "edit"].includes(t);
   if (settings.tuckPanel && building && !tuckedForBuild && !$("panel").classList.contains("collapsed")) { setCollapsed(true); tuckedForBuild = true; }
@@ -534,7 +577,8 @@ function tabHint(h) {
   const unit = unitCost(cur.querySelector(".price")?.dataset.price), perTile = /\/tile/.test(price);
   const n = unit > 0 && !st.creative ? Math.floor(st.money / unit) : null;
   const afford = n == null || n >= 100 ? "" : n === 0 ? `<span class="hintAfford none">${tr("Not enough money")}</span>` : `<span class="hintAfford">${tr(perTile ? `Enough for ${n} tile${n === 1 ? "" : "s"}` : `Enough for ${n}`)}</span>`;
-  h.innerHTML = `<span class="hintTool">${cur.dataset.icon ? icon(cur.dataset.icon, 18) : ""}<b>${esc(name)}</b>${price ? ` · ${esc(price)}` : ""}${afford}</span><br><small>${esc(tip.charAt(0).toUpperCase() + tip.slice(1))}.${help ? ` ${helpText}` : ""}${key && more && !TOUCH ? ` ${tr(`Press <kbd>${key}</kbd> to switch.`)}` : ""}</small><div class="hintBtns"><button type="button" data-hint="done">${tr("Done")}${TOUCH ? "" : " <kbd>Esc</kbd>"}</button></div>`;
+  const lvl = toolLevel(), lvlTag = lvl != null ? `<span class="hintLevel l${lvl}" title="${tr(TOUCH ? "" : "[ and ] (or Shift + the wheel) change the level")}">${icon(lvl < 0 ? "tunnel" : lvl > 0 ? "bolt" : "road", 13)} ${tr(LEVEL_NAMES[lvl])}${TOUCH ? "" : " <kbd>[</kbd><kbd>]</kbd>"}</span>` : "";
+  h.innerHTML = `<span class="hintTool">${cur.dataset.icon ? icon(cur.dataset.icon, 18) : ""}<b>${esc(name)}</b>${price ? ` · ${esc(price)}` : ""}${afford}${lvlTag}</span><br><small>${esc(tip.charAt(0).toUpperCase() + tip.slice(1))}.${help ? ` ${helpText}` : ""}${key && more && !TOUCH ? ` ${tr(`Press <kbd>${key}</kbd> to switch.`)}` : ""}</small><div class="hintBtns"><button type="button" data-hint="done">${tr("Done")}${TOUCH ? "" : " <kbd>Esc</kbd>"}</button></div>`;
   h.querySelector('[data-hint="done"]').addEventListener("click", () => setTool("look"));
   return true;
 }
@@ -573,6 +617,7 @@ function showHint() {
 
 /** The Road tool's plan: a road of the kind picked, or for a tram street the street and its track. */
 function planRoadMode(tiles) {
+  if (roadLevel) return roadMode === "tram" ? { ok: false, cost: 0, reason: "A tram street stays on the ground: for trams up or down, use Track ▸ Viaduct or a Tunnel." } : G.planRoadLevel(st, tiles, roadMode, roadLevel);
   if (roadMode !== "tram") return G.planRoad(st, tiles, roadMode);
   const road = G.planRoad(st, tiles, "street");
   if (!road.ok) return road;
@@ -584,6 +629,7 @@ function planRoadMode(tiles) {
   return { ...road, cost };
 }
 function buildRoadMode(tiles) {
+  if (roadLevel) { const p = planRoadMode(tiles); return p.ok ? G.buildRoadLevel(st, tiles, roadMode, roadLevel) : p; }
   if (roadMode !== "tram") return G.buildRoad(st, tiles, roadMode);
   const plan = planRoadMode(tiles);
   if (!plan.ok) return plan;
@@ -625,7 +671,7 @@ function pickTile(b) {
   if (b.dataset.mode && b.dataset.tool === "busstop") stopMode = b.dataset.mode;
   if (b.dataset.tool === "tunnel") tunnelMode = b.dataset.mode ?? "new";
   if (b.dataset.tool === "station") stationLevel = b.dataset.mode ?? "street";
-  if (b.dataset.tool === "track") trackLevel = b.dataset.mode ?? "ground";
+  if (b.dataset.tool === "track") { trackLevel = b.dataset.mode ?? "ground"; if (trackLevel !== "high") groundTrack = trackLevel; }
   if (b.dataset.tool === "road") roadMode = b.dataset.mode ?? "street";
   if (b.dataset.mode && b.dataset.tool === "traffic") trafficMode = b.dataset.mode;
   const g = b.closest(".catGroup");
@@ -730,6 +776,7 @@ function previewFor(e, tile) {
     const tiles = drag?.tiles?.length ? drawnTiles(e) : [[x, y]];
     const plan = planRoadMode(tiles);
     R.setPreview(tiles, plan.ok, false, roadMode === "highway" ? "#5d6a78" : roadMode === "boulevard" ? "#6fae5a" : roadMode === "promenade" ? "#d8c9a6" : roadMode === "tram" ? "#ffd24a" : "#7d8790");
+    if (roadLevel) { tipAt(e, plan.ok ? `${ROAD_KINDS.find((q) => q[0] === roadMode)?.[1]} ${tr(roadLevel > 0 ? "on a viaduct" : "in a tunnel")} · ${plan.n} tile${plan.n > 1 ? "s" : ""} · ${kr(plan.cost)}${plan.demolish ? ` · ${plan.demolish} house${plan.demolish > 1 ? "s" : ""} bought out` : ""}` : `${plan.reason}${plan.cost ? ` (${kr(plan.cost)})` : ""}`, !plan.ok); return; }
     tipAt(e, !plan.ok ? `${plan.reason} (${kr(plan.cost)})` : !plan.cost ? `Already a ${(ROAD_KINDS.find((q) => q[0] === roadMode)?.[1] ?? "street").toLowerCase()}` : [ROAD_KINDS.find((q) => q[0] === roadMode)?.[1], plan.converted ? `${plan.converted} rebuilt` : ""].filter(Boolean).join(" · ") + " · " + [kr(plan.cost), plan.bridges ? `${plan.bridges} road bridge${plan.bridges > 1 ? "s" : ""}` : "", plan.demolish ? `${plan.demolish} house${plan.demolish > 1 ? "s" : ""} bought out${lostText(plan)}` : ""].filter(Boolean).join(" · "), !plan.ok);
   } else if (MOVE_TOOLS.has(tool) && (moveFrom || (drag?.grab && (drag.last?.x !== drag.start?.x || drag.last?.y !== drag.start?.y)) || (!drag && movableAt(x, y) && !(tool === "station" && G.canPlaceStation(st, x, y, stationPref()).ok)))) {
     // moving a station, stop, pier or depot: where it would go, and what it costs
@@ -1068,9 +1115,9 @@ function startMove(id) {
 
 function doBulldoze(tile, stroke) {
   const s = G.topStationAt(st, tile.x, tile.y);
-  if (!s && !G.hasAnyTrack(st, G.idx(tile.x, tile.y)) && !st.road?.[G.idx(tile.x, tile.y)]) return;
+  if (!s && !G.hasAnyTrack(st, G.idx(tile.x, tile.y)) && !st.road?.[G.idx(tile.x, tile.y)] && !G.anyRoadLv(st, G.idx(tile.x, tile.y))) return;
   if (stroke && !stroke.stroke) { checkpoint("bulldoze"); stroke.stroke = true; } // one undo step per drag
-  const res = G.bulldoze(st, tile.x, tile.y);
+  const res = G.bulldoze(st, tile.x, tile.y, underground);
   if (!res.ok) return;
   play("bulldoze");
   R.rebuildTrack();
@@ -1215,6 +1262,7 @@ window.addEventListener("keydown", (e) => {
   else if (k === "f3") { e.preventDefault(); settings.perf = !settings.perf; try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {} }
   else if (k === "/") { e.preventDefault(); uiKit.openSearch(); }
   else if (k === "i") { tuckedForBuild = false; setCollapsed(); play("click"); }
+  else if ((k === "[" || k === "]") && LEVEL_TOOLS.has(tool)) shiftLevel(k === "]" ? 1 : -1);
   else if (k === "f" && selected) { const s = G.stationById(st, selected); if (s) R.flyTo(s.x, s.y, 9); }
   else if (k === "tab") { e.preventDefault(); const tabs = ["goals", "lines", "info", "stats", "city"]; setTab(tabs[(tabs.indexOf(tab) + (e.shiftKey ? 4 : 1)) % 5]); }
   else if (k === "escape" && $("unitCard") && !$("unitCard").hidden) closeUnit();

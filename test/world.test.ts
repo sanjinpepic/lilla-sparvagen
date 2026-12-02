@@ -3811,6 +3811,10 @@ describe("roads up on viaducts and down in tunnels", () => {
     expect(G.hasRoadLv(st, G.idx(sx, sy), 1)).toBe(false);
     expect(G.roadRampAt(st, G.idx(sx, sy))?.lv).toBe(1);
     expect(G.hasRoadLv(st, G.idx(mid[0], mid[1]), 1)).toBe(true);
+    // only the two ends are ramps: the street under the deck isn't
+    let ramps = 0;
+    for (let i = 0; i < W * H; i++) if (G.roadRampAt(st, i)) ramps++;
+    expect(ramps).toBe(2);
     // from the ramp, the way on is up
     const steps = G.roadSteps(st, G.idx(sx, sy), () => true);
     expect(steps.some(([n]: number[]) => n >= W * H)).toBe(true);

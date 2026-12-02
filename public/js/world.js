@@ -24,7 +24,7 @@ export * from "./carflow.js";
 export * from "./disruptions.js";
 export * from "./intercity.js";
 import { runDecline } from "./urban.js";
-import { hasLevelRoads, roadSteps } from "./roadlevels.js";
+import { ROAD_DOWN, ROAD_UP, hasLevelRoads, hasRoadLv, removeRoadLevel, roadSteps } from "./roadlevels.js";
 export * from "./urban.js";
 export * from "./townhall.js";
 export * from "./relief.js";
@@ -1065,9 +1065,11 @@ export function bulldozeRefund(st, x, y) {
   return Math.round(price / 2);
 }
 
-export function bulldoze(st, x, y) {
+export function bulldoze(st, x, y, under = false) {
   if (!inBounds(x, y)) return { ok: false, reason: "Nothing there." };
   const i = idx(x, y);
+  // a road up on a viaduct is the top of the tile (a road tunnel, in the Underground view, the first thing there)
+  if (hasRoadLv(st, i, under ? ROAD_DOWN : ROAD_UP)) return removeRoadLevel(st, x, y, under ? ROAD_DOWN : ROAD_UP);
   const dep = depotAt(st, x, y);
   if (dep) {
     st.depots = st.depots.filter((q) => q !== dep);
@@ -1076,6 +1078,7 @@ export function bulldoze(st, x, y) {
     return { ok: true, depot: true };
   }
   const s = topStationAt(st, x, y);
+  if (!s && !hasAnyTrack(st, i) && !st.road?.[i] && hasRoadLv(st, i, ROAD_DOWN)) return removeRoadLevel(st, x, y, ROAD_DOWN);
   if (!s && !hasAnyTrack(st, i) && st.road?.[i]) {
     st.road[i] = 0;
     if (st.streetRule) st.streetRule[i] = 0;

@@ -29,7 +29,8 @@ export function roadRampAt(st, i) {
   for (const [dx, dy, bit, back] of DIR4()) {
     if (!inBounds(x + dx, y + dy)) continue;
     const n = idx(x + dx, y + dy);
-    for (const lv of [ROAD_UP, ROAD_DOWN]) if (roadLvBits(st, n, lv) & back) return { lv, bit };
+    // (a street tile under the viaduct, or over the tunnel, is no ramp: the road just passes it by)
+    for (const lv of [ROAD_UP, ROAD_DOWN]) if (roadLvBits(st, n, lv) & back && !hasRoadLv(st, i, lv)) return { lv, bit };
   }
   return null;
 }
