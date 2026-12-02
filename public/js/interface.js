@@ -52,7 +52,13 @@ export function createInterface(ctx) {
     if (s) {
       items.push([`${s.name}: info`, "people", () => ctx.selectStation(s)]);
       const lines = st.lines.filter((l) => l.stations.includes(s.id));
-      for (const l of lines.slice(0, 3)) items.push([`Open line ${l.number}`, "line", () => { ctx.setTab("lines"); ctx.openLinePage(l.id); }]);
+      for (const l of lines.slice(0, 3)) {
+        items.push([`Open line ${l.number}`, "line", () => { ctx.setTab("lines"); ctx.openLinePage(l.id); }]);
+        // this line at this stop: take the stop out, or split the line here
+        if (l.stations.length > 2) items.push([`Remove from line ${l.number}`, "close", () => ctx.stopActions.dropFromLine(l.id, s.id)]);
+        const k = l.stations.findIndex((q) => G.groupOf(st, q) === G.groupOf(st, s.id));
+        if (ctx.stopActions.canSplitAt(l, k)) items.push([`Split line ${l.number} here`, "route", () => ctx.stopActions.splitAt(l.id, s.id)]);
+      }
       items.push(["New line from here", "line", () => ctx.lineFrom(s)]);
       items.push(["Plan a trip from here", "route", () => ctx.planFrom(s)]);
     } else if (st.zone[i] === ZONE.STREET && !G.isWater(st, i)) {

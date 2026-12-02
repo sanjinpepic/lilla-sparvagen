@@ -1129,6 +1129,7 @@ function runAct(b) {
     setTab,
     renderPanel,
     runAct,
+    panelLine: () => openLine,
     whenOf,
     toggleTrafficView,
     openLinePage,

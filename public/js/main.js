@@ -154,6 +154,9 @@ const stationCard = createStationCard({
   get syncLabels() { return syncLabels; }, get checkpoint() { return checkpoint; }, get history() { return history; },
   get updateUndoButtons() { return updateUndoButtons; }, get flashHint() { return flashHint; },
   deselect: () => { selected = null; syncLabels(true); renderPanel(); },
+  get renderPanel() { return renderPanel; },
+  // the line you're working on: being edited, or open in the Lines tab
+  focusLine: () => G.lineById(st, editing) ?? (tab === "lines" && panelLine() != null ? G.lineById(st, panelLine()) : null),
 });
 
 function startGame(state, fresh, quiet = false) {
@@ -1270,7 +1273,7 @@ $("problemBtn").addEventListener("click", () => toggleProblems());
 syncMute();
 
 // panels: see panels.js
-const { setTab, renderPanel, runAct, whenOf, toggleTrafficView, syncEventMarkers, openLinePage } = createPanels({
+const { setTab, renderPanel, runAct, panelLine, whenOf, toggleTrafficView, syncEventMarkers, openLinePage } = createPanels({
   get $() { return $; }, get GAME_HOUR() { return GAME_HOUR; }, get R() { return R; }, get toggleLandUse() { return toggleLandUse; }, get startFollow() { return startFollow; },
   get applyEdit() { return applyEdit; }, get checkpoint() { return checkpoint; },
   get doBulldoze() { return doBulldoze; }, get editing() { return editing; }, get editAppend() { return editAppend; }, set editAppend(v) { editAppend = v; showHint(); renderPanel(); }, get dropStopAt() { return dropStopAt; }, get esc() { return esc; },
@@ -2266,6 +2269,7 @@ const uiKit = createInterface({
   planFrom: (s) => planFrom(s.id),
   placeBusStop: (tile) => { if (G.canPlaceBusStop(st, tile.x, tile.y).ok) checkpoint("bus stop"); const res = G.placeBusStop(st, tile.x, tile.y); if (res.ok) { play("station"); R.rebuildStations(); markBuildings(true); syncLabels(true); renderPanel(); } else { play("error"); flashHint(res.reason); } },
   placeStation: (tile) => buildStation(tile),
+  stopActions: stationCard,
 });
 /** The land-use view (U): homes orange, shops and offices blue, parks green, with a little legend. */
 /** U: homes and shops → land value → noise and air → off. A button can ask for a view (true = homes and shops). */

@@ -1398,7 +1398,7 @@ body.underground .catTiles[data-sub="traffic"] .tool:not(.active) { opacity: 0.4
 .lvlRow .lvlSel { max-width: 11em; }
 
 /* ---------------------------------------------------------------- the station card (beside a clicked station) */
-.stCard { position: fixed; z-index: 25; width: 268px; padding: 10px 12px 12px; border-radius: 14px; background: var(--cream); color: var(--ink); border: 1px solid #d8cba8; box-shadow: 0 10px 30px rgb(10 25 40 / 0.28), inset 0 1px 0 #fffaf0; zoom: var(--uiz, 1); }
+.stCard { position: fixed; z-index: 25; width: 284px; padding: 10px 12px 12px; border-radius: 14px; background: var(--cream); color: var(--ink); border: 1px solid #d8cba8; box-shadow: 0 10px 30px rgb(10 25 40 / 0.28), inset 0 1px 0 #fffaf0; zoom: var(--uiz, 1); }
 .stCard.in { animation: scIn 0.16s ease-out; }
 @keyframes scIn { from { opacity: 0; transform: translateY(6px) scale(0.97); } to { opacity: 1; transform: none; } }
 .stCard .scX { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; display: grid; place-items: center; }
@@ -1449,3 +1449,7 @@ body.underground .catTiles[data-sub="traffic"] .tool:not(.active) { opacity: 0.4
 @media (prefers-reduced-motion: reduce) { .toggle input[type="checkbox"], .toggle input[type="checkbox"]::before { transition: none; } }
 .lvlRow .segs { flex: none; }
 .lvlRow .seg { font-size: 11px; padding: 2px 6px; }
+.scFocus { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding: 6px; border-radius: 10px; background: var(--cream-2); }
+.scFocus .btn.ghost.small { background: var(--cream); }
+.stCard .btn { white-space: nowrap; }
+.scFocus { flex-wrap: wrap; }
