@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { parts, colored, toWorld, LAND_TOP, hash, CURB } from "./geo.js";
 import { W, H, ZONE, DISTRICTS } from "./map.js";
-import { stationAt, isOpenDistrict, useOf, isLevelCrossing, HAS } from "./world.js";
+import { stationAt, isOpenDistrict, useOf, isLevelCrossing, HAS, N, E, S, WEST, bitsAt } from "./world.js";
 
 const BIKES = ["#c8352b", "#1f4e8c", "#2b2f33", "#e8e2d6", "#2f7d5b", "#e0892f", "#7aa6c9"];
 const SIGNS = ["#c8352b", "#1f4e8c", "#2f7d5b", "#e0a42f", "#7a3d6a", "#2b2f33", "#d9784a"];
@@ -361,7 +361,11 @@ export function createFurniture(ctx) {
     // station extras: a park-and-ride sign and a bike-share dock on the sidewalk beside the stop
     for (const q of st.stations) {
       if ((q.group ?? q.id) !== q.id || !(q.parkRide || q.bikes)) continue;
-      const s0 = SIDES.find(([, dx, dy]) => isStreet(q.x + dx, q.y + dy)) ?? SIDES[0];
+      // the side the track doesn't run out of (the pavement beside the stop, not the track itself),
+      // a street side if there is one; on a stop down in a tunnel, any side clear of its track
+      const bits = { N, S, E, W: WEST }, tr = bitsAt(st, q.y * W + q.x, 0) & 15;
+      const clear = SIDES.filter(([sd]) => !(tr & bits[sd]));
+      const s0 = clear.find(([, dx, dy]) => isStreet(q.x + dx, q.y + dy)) ?? clear.find(([, dx, dy]) => !isStreet(q.x + dx, q.y + dy)) ?? clear[0] ?? SIDES[0];
       const [, dx, dy] = s0, [wx, wz] = toWorld(q.x, q.y);
       const along = (u, depth) => [wx + dx * depth + (dx ? 0 : u), wz + dy * depth + (dy ? 0 : u)];
       const yaw = yawTo(-dx, -dy);

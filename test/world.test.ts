@@ -3692,3 +3692,28 @@ describe("journey planner", () => {
     expect(G.planJourney(st, a.id, a.id).ok).toBe(false);
   });
 });
+
+describe("which platform a stop uses", () => {
+  test("a stop can be pinned to its street or tunnel platform, and back to the line's own choice", () => {
+    const st: any = newGame();
+    st.money = 1e7;
+    // a street, a tunnel under part of it (joined at both ends), and the street above the tunnel too
+    buildTrack(st, lPath(20, STREET_Y, 30, STREET_Y)); buildTrack(st, lPath(45, STREET_Y, 52, STREET_Y));
+    expect(buildTrack(st, lPath(30, STREET_Y, 45, STREET_Y), "tunnel").ok).toBe(true);
+    expect(buildTrack(st, lPath(32, STREET_Y, 43, STREET_Y)).ok).toBe(true);
+    for (const p of [[32, 44, 32, 42], [32, 42, 26, 42], [26, 42, 26, 44], [43, 44, 43, 42], [43, 42, 48, 42], [48, 42, 48, 44]]) expect(buildTrack(st, lPath(...(p as [number, number, number, number]))).ok).toBe(true);
+    const a = placeStation(st, 22, STREET_Y).station, c = placeStation(st, 51, STREET_Y).station;
+    const b = placeStation(st, 37, STREET_Y).station;
+    expect(placeStation(st, 37, STREET_Y, G.UNDER).ok).toBe(true);
+    const l = createLine(st, [a.id, b.id, c.id]).line;
+    const levelAt = () => G.levelOfStation(G.stationById(st, l.stations[1]));
+    const auto = levelAt();
+    expect(G.stopLevelOptions(st, l, 1).map((o: any) => o.level).sort()).toEqual([G.SURFACE, G.UNDER]);
+    const other = auto === G.SURFACE ? G.UNDER : G.SURFACE;
+    expect(G.setStopLevel(st, l.id, 1, other).ok).toBe(true);
+    expect(levelAt()).toBe(other);
+    expect(l.broken).toBe(false);
+    expect(G.setStopLevel(st, l.id, 1, null).ok).toBe(true);
+    expect(levelAt()).toBe(auto);
+  });
+});

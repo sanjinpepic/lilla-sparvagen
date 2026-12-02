@@ -101,7 +101,7 @@ export const twinOf = (st, id) => siblingsOf(st, id)[0] ?? null;
  * Returns { ids, add }: add lists the new platforms needed, as { k, x, y, level }.
  */
 const FAR = 1e9, OTHER_PLATFORM = 1000, NEW_PLATFORM = 2000;
-function planLevels(st, ids, loop = false) {
+function planLevels(st, ids, loop = false, pins = null) {
   const opts = ids.map((id) => {
     const s = stationById(st, id);
     if (!s || s.bus || s.ferry || s.airport) return [{ id, s, pen: 0 }];
@@ -112,6 +112,12 @@ function planLevels(st, ids, loop = false) {
       if (stationAt(st, s.x, s.y, lv) || !(bitsAt(st, idx(s.x, s.y), lv) & HAS)) continue;
       const c = canPlaceStation(st, s.x, s.y, lv);
       if (c.ok && c.level === lv && !c.at) out.push({ id: null, s: { x: s.x, y: s.y, under: lv === UNDER, high: lv === ABOVE }, level: lv, pen: NEW_PLATFORM });
+    }
+    // a level you picked for this stop: only the platforms there (or a new one there)
+    const pin = pins?.[groupOf(st, id)];
+    if (pin != null) {
+      const there = out.filter((o) => (o.id == null ? o.level : levelOfStation(o.s)) === pin);
+      if (there.length) return there.map((o) => ({ ...o, pen: o.id == null ? 1 : 0 }));
     }
     return out;
   });
@@ -152,8 +158,8 @@ export function pickLevels(st, ids, loop = false) {
   return p.ids.map((id, k) => id ?? ids[k]);
 }
 /** Choose each stop's platform, building any new one the line needs. { ok, ids, added } or { ok: false, reason }. */
-function levelsFor(st, ids, loop) {
-  const p = planLevels(st, ids, loop);
+function levelsFor(st, ids, loop, pins = null) {
+  const p = planLevels(st, ids, loop, pins);
   const added = [];
   for (const a of p.add) {
     const r = placeStation(st, a.x, a.y, a.level);
@@ -215,7 +221,7 @@ export function updateLine(st, id, stationIds, loop) {
   if (given.length < 2) return { ok: false, reason: "A line needs at least two stations." };
   const mode = l.ferry ? "ferry" : l.bus ? "bus" : "rail";
   if (!l.bus && given.some((x) => stopMode(stationById(st, x)) !== mode)) return { ok: false, reason: l.ferry ? "Ferry lines only call at piers." : "Tram lines only stop at tram stations." };
-  const lv = l.bus ? busStops(st, given) : levelsFor(st, given, loop);
+  const lv = l.bus ? busStops(st, given) : levelsFor(st, given, loop, l.pinLevel);
   if (!lv.ok) return lv;
   const ids = lv.ids;
   if (!l.bus && ids.some((x) => stopMode(stationById(st, x)) !== mode)) return { ok: false, reason: l.ferry ? "Ferry lines only call at piers." : "Tram lines only stop at tram stations." };
@@ -518,4 +524,38 @@ export function sellVehicle(st, vid) {
   const refund = Math.round(VEHICLES[v.type].cost / 2);
   st.money += refund;
   return { ok: true, refund };
+}
+
+// ---------------------------------------------------------------- which platform a stop uses
+// A station can have a platform on the street, in the tunnel below and up on a viaduct. A line picks
+// the ones its track reaches by the shortest way; you can pin a stop to a level instead (and a
+// platform is built there if the track runs past but there's none yet).
+const levelName = (lv) => (lv === UNDER ? "Tunnel" : lv === ABOVE ? "Viaduct" : "Street"); // (a function: world.js's constants aren't there yet as this loads)
+/** The levels stop k of line l could use: [{ level, name, exists, cost }], or [] if there's no choice. */
+export function stopLevelOptions(st, l, k) {
+  const id = l?.stations[k], s = id != null && stationById(st, id);
+  if (!s || l.bus || l.ferry || s.bus || s.ferry || s.airport) return [];
+  const g = groupOf(st, id), out = [];
+  for (const lv of LEVELS) {
+    const have = platformsOf(st, g).find((q) => !q.bus && !q.ferry && levelOfStation(q) === lv);
+    if (have) { out.push({ level: lv, name: levelName(lv), exists: true, cost: 0 }); continue; }
+    if (!(bitsAt(st, idx(s.x, s.y), lv) & HAS)) continue;
+    const c = canPlaceStation(st, s.x, s.y, lv);
+    if (c.ok && c.level === lv && !c.at) out.push({ level: lv, name: levelName(lv), exists: false, cost: c.cost ?? PRICES.station });
+  }
+  return out.length > 1 ? out : [];
+}
+/** Pin stop k of line lineId to a level (null: let the line choose). Builds a platform there if needed. */
+export function setStopLevel(st, lineId, k, level) {
+  const l = lineById(st, lineId);
+  if (!l || l.stations[k] == null) return { ok: false, reason: "No such stop." };
+  const g = groupOf(st, l.stations[k]);
+  const before = { ...(l.pinLevel ?? {}) };
+  l.pinLevel = { ...(l.pinLevel ?? {}) };
+  if (level == null) delete l.pinLevel[g]; else l.pinLevel[g] = level;
+  const r = updateLine(st, lineId, l.stations, l.loop);
+  if (!r.ok) { l.pinLevel = before; return r; }
+  const now = stationById(st, l.stations[k]);
+  if (level != null && now && levelOfStation(now) !== level) { l.pinLevel = before; updateLine(st, lineId, l.stations, l.loop); return { ok: false, reason: `The line can't reach that level at ${headOf(st, now.id)?.name ?? now.name}.` }; }
+  return { ok: true, level: now ? levelOfStation(now) : null };
 }

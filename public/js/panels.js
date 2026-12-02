@@ -180,7 +180,7 @@ function linePageHtml(l) {
   const stops = l.stations.map((id) => G.stationById(ctx.st, id));
   const name = (s) => `${ctx.esc(s?.name ?? "?")}${s && G.platformsOf(ctx.st, G.groupOf(ctx.st, s.id)).length > 1 ? ` <small>(${s.platform})</small>` : ""}`;
   const stopsHtml = isEditing
-    ? `<div class="stopList">${stops.map((s, k) => `<span class="stopChip">${name(s)}${!l.loop && k > 0 && k < stops.length - 1 ? `<button data-act="splitAt" data-k="${k}" title="Split the line here: a new line runs on from this stop" aria-label="Split the line at ${ctx.esc(s?.name ?? "")}">✂</button>` : ""}<button data-act="dropStop" data-k="${k}" title="Remove this stop from the line" aria-label="Remove ${ctx.esc(s?.name ?? "")} from the line">✕</button></span>${k < stops.length - 1 ? '<span class="arrow">→</span>' : ""}`).join("")}</div>`
+    ? `<div class="stopList">${stops.map((s, k) => `<span class="stopChip">${name(s)}${levelSelect(l, k, s)}${!l.loop && k > 0 && k < stops.length - 1 ? `<button data-act="splitAt" data-k="${k}" title="Split the line here: a new line runs on from this stop" aria-label="Split the line at ${ctx.esc(s?.name ?? "")}">✂</button>` : ""}<button data-act="dropStop" data-k="${k}" title="Remove this stop from the line" aria-label="Remove ${ctx.esc(s?.name ?? "")} from the line">✕</button></span>${k < stops.length - 1 ? '<span class="arrow">→</span>' : ""}`).join("")}</div>`
     : `<div class="lineStops">${stops.map(name).join(l.loop ? " ↻ " : " ⇄ ")}</div>`;
   const ls = lineStats(l);
   const need = G.fleetNeeded(ctx.st, l);
@@ -295,6 +295,15 @@ function linesHtml() {
 /** Open a line's page in the Lines tab (or the overview, with null). */
 function openLinePage(id) { openLine = id; renderPanel(); }
 
+/** Which platform a stop uses (street, tunnel or viaduct), when it has a choice: Auto, or one of them. */
+function levelSelect(l, k, s) {
+  const opts = G.stopLevelOptions(ctx.st, l, k);
+  if (!opts.length || !s) return "";
+  const pinned = l.pinLevel?.[G.groupOf(ctx.st, s.id)];
+  const now = G.levelOfStation(s);
+  const label = (o) => `${o.name}${o.exists ? "" : ` · new ${ctx.kr(o.cost)}`}`;
+  return `<select class="lvlSel" data-stoplevel="${k}" title="Which platform the line uses at ${ctx.esc(s.name)}" aria-label="Platform at ${ctx.esc(s.name)}"><option value="auto"${pinned == null ? " selected" : ""}>Auto (${ctx.esc(opts.find((o) => o.level === now)?.name ?? "")})</option>${opts.map((o) => `<option value="${o.level}"${pinned === o.level ? " selected" : ""}>${ctx.esc(label(o))}</option>`).join("")}</select>`;
+}
 /** A line's riders week by week: thin bars in its colour, each with its number on hover. */
 function weeklyHtml(l) {
   const w = l.weekly ?? [], now = Math.max(0, Math.round((l.alighted ?? 0) - (l.alightedWeek ?? 0)));
@@ -708,6 +717,16 @@ ctx.$("tabBody").addEventListener("input", (e) => {
   if (t) t.textContent = `typical ride now ${ctx.kr(Math.round(36 * fc.now.fareMult))}`;
 });
 ctx.$("tabBody").addEventListener("change", (e) => {
+  if (e.target.matches("[data-stoplevel]")) {
+    // which platform this stop uses: pinned to a level, or the line's own choice
+    const k = Number(e.target.dataset.stoplevel), v = e.target.value;
+    ctx.checkpoint("platform level");
+    const r = G.setStopLevel(ctx.st, ctx.editing, k, v === "auto" ? null : Number(v));
+    if (r.ok) { play("click"); ctx.R.rebuildStations(); ctx.R.rebuildTrack(); ctx.syncLabels(true); }
+    else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
+    renderPanel();
+    return;
+  }
   if (e.target.matches("[data-shape]")) { shapeD = e.target.value; return; }
   if (e.target.matches("[data-events]")) { G.setEvents(ctx.st, e.target.checked); play("click"); return; }
   if (e.target.closest("[data-price]")) { play("click"); ctx.save(); }
