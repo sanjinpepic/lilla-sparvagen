@@ -1750,9 +1750,20 @@ const cardsKit = createCards({
 const { showCard, HOW, helpCard, homeCard, welcomeCard, startChallenge, weekIntroCard, introCard } = cardsKit;
 // ---------------------------------------------------------------- settings
 const SETTINGS_KEY = "lilla.settings";
-const DEFAULT_SETTINGS = { shadows: true, scale: 1, labels: true, ui: 1, streetLife: 1, trafficSound: 1, citySound: 1, announce: true, lang: "en", palette: "classic", nature: 1, wires: true };
+const DEFAULT_SETTINGS = { shadows: true, scale: 1, labels: true, ui: "auto", streetLife: 1, trafficSound: 1, citySound: 1, announce: true, lang: "en", palette: "classic", nature: 1, wires: true };
 let settings = { ...DEFAULT_SETTINGS };
 try { settings = { ...DEFAULT_SETTINGS, ...(JSON.parse(localStorage.getItem(SETTINGS_KEY)) ?? {}) }; } catch {}
+// the interface size was Normal for everyone before it could fit the screen: Normal becomes Auto once
+if (settings.ui === 1 && !settings.uiAuto) { settings.ui = "auto"; settings.uiAuto = true; }
+/** The interface's zoom: what you picked, or on Auto what fits the screen (bigger on wide ones). */
+const uiZoom = () => (settings.ui === "auto" ? (innerWidth >= 3200 ? 1.5 : innerWidth >= 2200 ? 1.2 : 1) : Number(settings.ui) || 1);
+window.addEventListener("resize", () => { const z = uiZoom(); if (String(z) !== document.body.dataset.ui) applyZoom(); });
+function applyZoom() {
+  const z = uiZoom();
+  document.documentElement.style.setProperty("--ui", z);
+  document.documentElement.style.setProperty("--uiz", z);
+  document.body.dataset.ui = String(z);
+}
 function applySettings() {
   R.setGraphics({ shadows: settings.shadows, scale: settings.scale });
   R.setStreetLife(settings.streetLife);
@@ -1765,10 +1776,9 @@ function applySettings() {
   setLang(settings.lang);
   if (st && !$("hint").hidden) showHint();
   document.body.classList.toggle("noLabels", !settings.labels);
-  document.documentElement.style.setProperty("--ui", settings.ui);
   document.documentElement.style.setProperty("--hint", settings.hintSize ?? 1);
   document.body.classList.toggle("calm", !!settings.calm);
-  document.body.dataset.ui = settings.ui;
+  applyZoom();
 }
 function settingsCard() {
   const row = (label, help, control) => `<label class="setRow"><span><b>${label}</b><small>${help}</small></span>${control}</label>`;
@@ -1783,7 +1793,7 @@ function settingsCard() {
       row("Nature", "Grass, flowers, falling leaves, fireflies and morning mist. Less is faster.", sel("nature", [[1, "Full"], [0.5, "Light"], [0, "Off"]])),
       row("Overhead wires", "The wires and poles over street track and railway.", chk("wires")),
       row("Station signs", "Names and waiting counts over the map.", chk("labels")),
-      row("Interface size", "Bigger or smaller buttons and text.", sel("ui", [[0.9, "Small"], [1, "Normal"], [1.12, "Large"]])),
+      row("Interface size", "Bigger or smaller buttons and text.", sel("ui", [["auto", "Auto (fits the screen)"], [0.9, "Small"], [1, "Normal"], [1.12, "Large"], [1.3, "Larger"], [1.6, "Huge"]])),
       row("Hint text", "The tips at the bottom of the screen and over buttons.", sel("hintSize", [[1, "Normal"], [1.2, "Large"], [1.45, "Larger"]])),
       row("Calmer motion", "Fewer bounces and wobbles in the interface.", chk("calm")),
       row("Performance readout", "Frames a second and what's drawn, in a corner (also F3). Handy to report how the game runs on your computer.", chk("perf")),
@@ -1809,7 +1819,7 @@ function settingsCard() {
   $("card").querySelectorAll("[data-set]").forEach((el) => el.addEventListener("change", () => {
     const k = el.dataset.set;
     const was = settings.lang;
-    settings[k] = el.type === "checkbox" ? el.checked : k === "lang" || k === "palette" ? el.value : Number(el.value);
+    settings[k] = el.type === "checkbox" ? el.checked : k === "lang" || k === "palette" || (k === "ui" && el.value === "auto") ? el.value : Number(el.value);
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {}
     if (k === "lang" && was === "sv" && settings.lang !== "sv") { save(); location.reload(); return; } // back to English: start fresh
     applySettings();

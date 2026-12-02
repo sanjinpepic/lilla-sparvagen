@@ -826,8 +826,8 @@ body[data-era="3"] #scene { filter: saturate(0.95) contrast(1.02); }
 .renameInput { font: 400 17px var(--font-display); color: var(--navy); border: 2px solid var(--brass); border-radius: 6px; padding: 2px 6px; width: 100%; max-width: 220px; background: var(--paper); }
 body.noLabels .st-label { display: none; }
 /* interface size */
-body[data-ui="0.9"] .topbar, body[data-ui="0.9"] .tools, body[data-ui="0.9"] .panel, body[data-ui="0.9"] .minimap, body[data-ui="0.9"] .coach { zoom: 0.9; }
-body[data-ui="1.12"] .topbar, body[data-ui="1.12"] .tools, body[data-ui="1.12"] .panel, body[data-ui="1.12"] .minimap, body[data-ui="1.12"] .coach { zoom: 1.12; }
+/* the interface size (Settings): what you picked, or on Auto what fits the screen */
+body .topbar, body .tools, body .panel, body .minimap, body .coach, body .problemBox, body .catPanel, body #toasts { zoom: var(--uiz, 1); }
 
 /* ---------------------------------------------------------------- shop tags */
 .shopTags { display: flex; gap: 5px; flex-wrap: wrap; }

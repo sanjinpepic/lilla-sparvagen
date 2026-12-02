@@ -443,7 +443,8 @@ export function createRenderer(canvas) {
   function setGraphics({ shadows = true, scale = 1 } = {}) {
     renderer.shadowMap.enabled = shadows;
     sun.castShadow = shadows;
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1) * scale);
+    pixelScale = scale;
+    renderer.setPixelRatio(pixelRatioFor(scale));
     scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
     resize();
   }
@@ -479,8 +480,18 @@ export function createRenderer(canvas) {
     perf.calls = renderer.info.render.calls; perf.tris = renderer.info.render.triangles;
   }
   const perf = { calls: 0, tris: 0 }; // what the last frame drew (for the performance readout)
+  // never draw more pixels than about a 4K screen's: a high-density 4K monitor would otherwise
+  // draw two or three times that, for detail nobody sees
+  const MAX_PIXELS = 3840 * 2160 * 1.05;
+  let pixelScale = 1;
+  function pixelRatioFor(scale) {
+    const pr = Math.min(2, window.devicePixelRatio || 1) * scale, area = Math.max(1, canvas.clientWidth * canvas.clientHeight);
+    return Math.min(pr, Math.sqrt(MAX_PIXELS / area));
+  }
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
+    const pr = pixelRatioFor(pixelScale);
+    if (Math.abs(renderer.getPixelRatio() - pr) > 1e-3) renderer.setPixelRatio(pr);
     renderer.setSize(w, h, false);
     if (tilt) { tilt.composer.setPixelRatio(renderer.getPixelRatio()); tilt.composer.setSize(w, h); }
     camera.aspect = w / Math.max(1, h);

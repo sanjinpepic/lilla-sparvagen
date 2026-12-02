@@ -250,6 +250,7 @@ const SV = {
   "Split at a stop between the two ends.": "Dela vid en hållplats mellan de två ändarna.", "Loops have no ends to join.": "Slingor har inga ändar att foga ihop.",
   "Only two lines of the same kind can be joined.": "Bara två linjer av samma slag kan fogas ihop.", "Those lines' track doesn't join up.": "De linjernas spår hänger inte ihop.",
   "Riders a week": "Resenärer per vecka", "Its riders go to": "Resenärerna härifrån åker till", "Riders here come from": "Resenärerna hit kommer från",
+  "Auto (fits the screen)": "Auto (efter skärmen)", "Huge": "Jättestor",
   "Underground": "Under jord", "Signals": "Signaler", "Move stop": "Flytta hållplatsen",
   "Pick the stop up and put it a tile or two away from the junction": "Plocka upp hållplatsen och sätt den en ruta eller två från korsningen",
   "Go down to the tunnels with the Traffic tool to set the signals here": "Gå ner till tunnlarna med Trafik-verktyget och ställ signalerna här",

@@ -304,6 +304,7 @@ The APK lands in `android/app/build/outputs/apk/debug/app-debug.apk`. It's debug
 ## Settings and saves
 
 - **Share as a link** (menu, Esc): the whole city goes into the link itself (nothing is uploaded), and the link is copied for you. Whoever opens it gets a copy to look around or keep playing. A small city makes a link of about 20 KB and a big one about 40 KB; waiting crowds and riders on board are left out to keep it short.
+- **Big screens:** Interface size starts on *Auto*: the menus, panel and hotbar grow on wide screens (1.2× from 2200 pixels across, 1.5× from 3200), and there are Larger and Huge sizes too. The 3D view never draws more pixels than about a 4K screen's, however dense the monitor.
 - **Save size:** a save keeps every waiting passenger and rider on board, packed as short lists of numbers, so even a big city (thousands of passengers) stays under half a megabyte. Saves from before still load.
 - **Save to a file** (menu, Esc) and **Load a city from a file** (main menu): back up a city or send it to a friend. A city from a file or a link goes into an empty slot, or asks before replacing one of yours.
 - **Photo mode** (`K`, or the menu): the interface steps aside. Frame your shot, set the light to any hour, blur the edges for a miniature tilt-shift look (*Miniature* and *Focus*), freeze the moment, and **Save picture**. **Postcard** flies to the city's sights one after another, from a low angle; **Golden hour** sets the warm light just before sunset. `Esc` or *Done* to go back.
