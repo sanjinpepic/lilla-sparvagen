@@ -217,15 +217,32 @@ function pathAt(line, s, dir) {
   return { x: a[0] + (b[0] - a[0]) * f + (b[0] - a[0]) * over, y: a[1] + (b[1] - a[1]) * f + (b[1] - a[1]) * over, dx, dy, lv };
 }
 
-/** Sample points along a vehicle's body, tail to head. */
-export function bodyPoints(st, v) {
+/** Sample points along a vehicle's body, tail to head. Kept until the vehicle moves (or its line or
+ * type changes): the same inputs give the same points, so this only saves the work. */
+const bodyCache = new WeakMap(); // vehicle -> { pos, dir, path, type, pts, box }
+function bodyEntry(st, v) {
   const line = lineById(st, v.line);
-  if (!line?.path || line.length < 1) return [];
-  const len = VEHICLES[v.type].len;
-  const out = [];
-  const n = Math.max(2, Math.ceil(len / 0.25));
-  for (let i = 0; i <= n; i++) out.push(pathAt(line, v.pos - v.dir * (len / 2) + v.dir * (len * i) / n, v.dir));
-  return out;
+  const path = line?.path;
+  const c = bodyCache.get(v);
+  if (c && c.pos === v.pos && c.dir === v.dir && c.path === path && c.type === v.type && c.len === line?.length) return c;
+  let pts = [];
+  if (path && line.length >= 1) {
+    const len = VEHICLES[v.type].len;
+    const n = Math.max(2, Math.ceil(len / 0.25));
+    for (let i = 0; i <= n; i++) pts.push(pathAt(line, v.pos - v.dir * (len / 2) + v.dir * (len * i) / n, v.dir));
+  }
+  // its bounding box, to rule it out quickly when it's nowhere near
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const q of pts) { if (q.x < x0) x0 = q.x; if (q.x > x1) x1 = q.x; if (q.y < y0) y0 = q.y; if (q.y > y1) y1 = q.y; }
+  const e = { pos: v.pos, dir: v.dir, path, type: v.type, len: line?.length, pts, box: [x0, y0, x1, y1] };
+  bodyCache.set(v, e);
+  return e;
+}
+export function bodyPoints(st, v) { return bodyEntry(st, v).pts; }
+/** How far point (x, y) is from vehicle o's body at the nearest (a quick lower bound, in tiles). */
+export function farFrom(st, o, x, y) {
+  const [x0, y0, x1, y1] = bodyEntry(st, o).box;
+  return Math.max(x0 - x, x - x1, 0) + Math.max(y0 - y, y - y1, 0);
 }
 
 /** Is there room for this vehicle centred at position s on its line? */
@@ -263,6 +280,7 @@ function roomAndBlocker(st, v, line, want) {
   const boat = VEHICLES[v.type].kind === "ferry";
   for (const o of st.vehicles) {
     if (o === v || o.stalled || o.depot || (VEHICLES[o.type]?.kind === "ferry") !== boat) continue;
+    if (farFrom(st, o, head.x, head.y) > room + 0.5) continue; // nowhere near: can't be in the way
     for (const q of bodyPoints(st, o)) {
       if (q.dx !== head.dx || q.dy !== head.dy) continue; // other lane or crossing traffic
       if (Math.abs(q.lv - head.lv) >= 0.5) continue; // one on the street, one in the tunnel below

@@ -10,7 +10,7 @@ import { DISTRICT_CENTERS, problemReport } from "./problems.js";
 import { ERAS, LAST_YEAR, YEAR_OF, advanceEra, eraDemand, eraOf, runRequests, vehicleLock } from "./council.js";
 import { NAMES, lotIn, oilCrisis, residentTrip, runHistory } from "./people.js";
 import { MAX_PLATFORM, buyVehicle, deleteLine, nextNodes, platformNeed, platformTiles, recomputeLine, recomputeLines, sellVehicle } from "./lines.js";
-import { bodyPoints, pickWeighted, routesNow } from "./simulation.js";
+import { bodyPoints, farFrom, pickWeighted, routesNow } from "./simulation.js";
 import { DEPOT_CAP, canPlaceDepot, depotAt, depotsFor } from "./timetables.js";
 export * from "./landvalue.js";
 export * from "./timetables.js";
@@ -1765,6 +1765,7 @@ export function junctionHold(st, v, line) {
   let blocked = null, why = null;
   for (const o of st.vehicles) {
     if (o === v || o.depot || o.stalled) continue;
+    if (farFrom(st, o, jx, jy) > 3) continue; // nowhere near this junction or the tile after it
     for (const q of bodyPoints(st, o)) {
       const tx = Math.round(q.x), ty = Math.round(q.y);
       if (Math.abs(q.lv - jl) >= 0.5) continue; // on the other level
