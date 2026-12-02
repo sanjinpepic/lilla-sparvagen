@@ -175,7 +175,12 @@ export function createStationCard(ctx) {
     if (mode === "line" && lid != null) ctx.lineFocus(null);
     mode = m; id = vid = lid = null;
   }
+  // on a phone the card docks as a sheet above the tools, and the board folds away while it's open
+  const narrow = () => innerWidth <= 720;
+  let foldedForCard = false;
   function reveal() {
+    if (narrow() && !ctx.$("panel").classList.contains("collapsed")) { ctx.setCollapsed(true); foldedForCard = true; }
+    card.classList.toggle("docked", narrow());
     card.hidden = false;
     card.dataset.mode = mode;
     card.classList.remove("in");
@@ -188,6 +193,7 @@ export function createStationCard(ctx) {
     if (card.hidden) return;
     card.hidden = true;
     open("station");
+    if (foldedForCard) { ctx.setCollapsed(false); foldedForCard = false; }
   }
   /** Beside the station on screen, kept inside the window; hidden while the station is off screen. */
   function place() {
@@ -205,6 +211,7 @@ export function createStationCard(ctx) {
       if (!ps.length) { hide(); return; }
       cx = ps.reduce((a, p) => a + p.x, 0) / ps.length; cy = ps.reduce((a, p) => a + p.y, 0) / ps.length;
     }
+    if (card.classList.contains("docked")) return; // (docked: it stays put)
     const p = ctx.R.project(cx, cy, hgt);
     card.style.visibility = p.visible ? "" : "hidden";
     const w = card.offsetWidth, h = card.offsetHeight, pad = 12;
@@ -240,11 +247,11 @@ export function createStationCard(ctx) {
     if (b.dataset.sc === "edit") { const l = lid; hide(); ctx.setTab("lines"); ctx.openLinePage(l); ctx.startEdit(l); return; }
     if (b.dataset.sc === "street") { const t = at; hide(); ctx.roadInfo(t); return; }
     if (b.dataset.scswap) { play("click"); showLine(Number(b.dataset.scswap), at); return; }
-    if (b.dataset.sc === "more") { play("click"); ctx.setTab("info"); hide(); return; }
+    if (b.dataset.sc === "more") { play("click"); foldedForCard = false; ctx.setTab("info"); hide(); return; }
     if (b.dataset.sc === "drop") { dropFromLine(Number(b.dataset.line), id); return; }
     if (b.dataset.sc === "split") { splitAt(Number(b.dataset.line), id); return; }
     if (b.dataset.sc === "add") { addToLine(Number(b.dataset.line), id); return; }
-    if (b.dataset.scline) { play("click"); ctx.setTab("lines"); ctx.openLinePage(Number(b.dataset.scline)); return; }
+    if (b.dataset.scline) { play("click"); if (narrow()) { foldedForCard = false; hide(); } ctx.setTab("lines"); ctx.openLinePage(Number(b.dataset.scline)); return; }
     if (b.dataset.sclevel) {
       const [lid, k, v] = b.dataset.sclevel.split(":");
       ctx.checkpoint("platform level");

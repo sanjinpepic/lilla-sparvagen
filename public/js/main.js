@@ -156,7 +156,7 @@ const stationCard = createStationCard({
   deselect: () => { selected = null; syncLabels(true); renderPanel(); },
   get renderPanel() { return renderPanel; },
   get startFollow() { return startFollow; }, get toggleCab() { return toggleCab; }, get roadInfo() { return roadInfo; }, get shopCard() { return shopCard; },
-  get lineSummary() { return lineSummary; }, get startEdit() { return startEdit; }, get nextStopOf() { return nextStopOf; }, get krShort() { return krShort; }, get MODEL() { return MODEL; },
+  get lineSummary() { return lineSummary; }, get startEdit() { return startEdit; }, get setCollapsed() { return setCollapsed; }, get nextStopOf() { return nextStopOf; }, get krShort() { return krShort; }, get MODEL() { return MODEL; },
   lineFocus: (id) => { R.setLineView(id != null || tool === "line" || tool === "edit"); R.setLineFocus(id); },
   // the line you're working on: being edited, or open in the Lines tab
   focusLine: () => G.lineById(st, editing) ?? (tab === "lines" && panelLine() != null ? G.lineById(st, panelLine()) : null),
