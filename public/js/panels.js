@@ -309,15 +309,20 @@ function levelSelect(l, k, s, attr = `data-stoplevel="${k}"`) {
   const label = (o) => `${o.name}${o.exists ? "" : ` · new ${ctx.kr(o.cost)}`}`;
   return `<select class="lvlSel" ${attr} title="Which platform the line uses at ${ctx.esc(s.name)}" aria-label="Platform at ${ctx.esc(s.name)}"><option value="auto"${pinned == null ? " selected" : ""}>Auto (${ctx.esc(opts.find((o) => o.level === now)?.name ?? "")})</option>${opts.map((o) => `<option value="${o.level}"${pinned === o.level ? " selected" : ""}>${ctx.esc(label(o))}</option>`).join("")}</select>`;
 }
-/** The station page's platform choice: every line here, and all of them at once. */
+/** The station page's platform choice: every line here, and all of them at once (segmented buttons). */
 function stationLevelsHtml(s) {
   const here = G.linesAtStation(ctx.st, s.id).filter(({ l, k }) => G.stopLevelOptions(ctx.st, l, k).length);
   if (!here.length) return "";
+  const seg = (target, v, label, on, tip) => `<button type="button" class="seg${on ? " on" : ""}" data-act="stLevel" data-target="${target}" data-v="${v}" title="${ctx.esc(tip)}">${ctx.esc(label)}</button>`;
+  const tipOf = (o) => (o.exists ? `The ${o.name.toLowerCase()} platform` : `Builds a ${o.name.toLowerCase()} platform: ${ctx.kr(o.cost)}`);
+  const rows = here.map(({ l, k }) => {
+    const pinned = l.pinLevel?.[G.groupOf(ctx.st, s.id)];
+    const opts = G.stopLevelOptions(ctx.st, l, k);
+    return `<div class="lvlRow"><span class="chip" style="background:${l.color}">${l.number}</span><span class="lineStops">${ctx.esc(l.name ?? `Line ${l.number}`)}</span><span class="segs">${seg(`${l.id}:${k}`, "auto", "Auto", pinned == null, "The line picks the shortest way")}${opts.map((o) => seg(`${l.id}:${k}`, o.level, `${o.name}${o.exists ? "" : " +"}`, pinned === o.level, tipOf(o))).join("")}</span></div>`;
+  }).join("");
   const all = G.stationLevelOptions(ctx.st, s.id);
-  const label = (o) => `${o.name}${o.exists ? "" : ` · new ${ctx.kr(o.cost)}`}`;
-  const rows = here.map(({ l, k }) => `<div class="lvlRow"><span class="chip" style="background:${l.color}">${l.number}</span><span class="lineStops">${ctx.esc(l.name ?? `Line ${l.number}`)}</span>${levelSelect(l, k, G.stationById(ctx.st, l.stations[k]), `data-linelevel="${l.id}:${k}"`)}</div>`).join("");
   return `<div class="chartTitle">Which platform lines use <span>street, tunnel or viaduct</span></div>
-    <div class="lvlRows">${rows}${here.length > 1 ? `<div class="lvlRow"><b>All lines</b><select class="lvlSel" data-stationlevel="${s.id}" aria-label="Platform for every line at ${ctx.esc(s.name)}"><option value="">Set all…</option><option value="auto">Auto</option>${all.map((o) => `<option value="${o.level}">${ctx.esc(label(o))}</option>`).join("")}</select></div>` : ""}</div>`;
+    <div class="lvlRows">${rows}${here.length > 1 ? `<div class="lvlRow"><b>All lines</b><span class="segs">${seg(`all:${s.id}`, "auto", "Auto", false, "Every line picks the shortest way")}${all.map((o) => seg(`all:${s.id}`, o.level, `${o.name}${o.exists ? "" : " +"}`, false, tipOf(o))).join("")}</span></div>` : ""}</div>`;
 }
 /** A line's riders week by week: thin bars in its colour, each with its number on hover. */
 function weeklyHtml(l) {
@@ -743,20 +748,6 @@ ctx.$("tabBody").addEventListener("change", (e) => {
     renderPanel();
     return;
   }
-  if (e.target.matches("[data-linelevel], [data-stationlevel]")) {
-    // the same, from the station page: one line, or every line here
-    const v = e.target.value;
-    if (!v) return;
-    const lv = v === "auto" ? null : Number(v);
-    ctx.checkpoint("platform level");
-    let r;
-    if (e.target.dataset.linelevel) { const [id, k] = e.target.dataset.linelevel.split(":").map(Number); r = G.setStopLevel(ctx.st, id, k, lv); }
-    else r = G.setStationLevel(ctx.st, Number(e.target.dataset.stationlevel), lv);
-    if (r.ok) { play("click"); ctx.R.rebuildStations(); ctx.R.rebuildTrack(); ctx.syncLabels(true); if (r.failed?.length) ctx.flashHint(`Line${r.failed.length > 1 ? "s" : ""} ${r.failed.join(", ")} can't reach that level here.`); }
-    else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
-    renderPanel();
-    return;
-  }
   if (e.target.matches("[data-shape]")) { shapeD = e.target.value; return; }
   if (e.target.matches("[data-events]")) { G.setEvents(ctx.st, e.target.checked); play("click"); return; }
   if (e.target.closest("[data-price]")) { play("click"); ctx.save(); }
@@ -895,6 +886,16 @@ ctx.$("tabBody").addEventListener("click", (e) => runAct(e.target.closest("butto
 function runAct(b) {
   if (!b || !ctx.st) return;
   const act = b.dataset.act;
+  if (act === "stLevel") {
+    // which platform a line uses here (or every line here), from the station page
+    const [k0, k1] = b.dataset.target.split(":"), lv = b.dataset.v === "auto" ? null : Number(b.dataset.v);
+    ctx.checkpoint("platform level");
+    const r = k0 === "all" ? G.setStationLevel(ctx.st, Number(k1), lv) : G.setStopLevel(ctx.st, Number(k0), Number(k1), lv);
+    if (r.ok) { play("click"); ctx.R.rebuildStations(); ctx.R.rebuildTrack(); ctx.syncLabels(true); if (r.failed?.length) ctx.flashHint(`Line${r.failed.length > 1 ? "s" : ""} ${r.failed.join(", ")} can't reach that level here.`); }
+    else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
+    renderPanel();
+    return;
+  }
   if (act === "openLine") { openLine = Number(b.dataset.line); play("click"); renderPanel(); return; }
   if (act === "backLines") { openLine = null; if (ctx.tool === "edit") ctx.setTool("look"); play("click"); renderPanel(); return; }
   if (act === "newLine") { ctx.setTool("line"); return; }

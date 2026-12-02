@@ -276,6 +276,7 @@ const SV = {
   "More": "Mer",
   "Click another stop: the way a rider would go": "Klicka på en annan hållplats: så skulle en resenär åka",
   "Tips: show or hide the explanations in the panel": "Tips: visa eller dölj förklaringarna i panelen",
+  "Every line picks the shortest way": "Varje linje tar kortaste vägen",
   "Underground": "Under jord", "Signals": "Signaler", "Move stop": "Flytta hållplatsen",
   "Pick the stop up and put it a tile or two away from the junction": "Plocka upp hållplatsen och sätt den en ruta eller två från korsningen",
   "Go down to the tunnels with the Traffic tool to set the signals here": "Gå ner till tunnlarna med Trafik-verktyget och ställ signalerna här",
@@ -644,6 +645,8 @@ const MEGA_SV = {
   "fewer people keep a car, all over town": "har färre folk bil, i hela staden",
 };
 const SV_PATTERNS = [
+  [/^(Street|Tunnel|Viaduct) \+$/, (_, n) => `${{ Street: "Gata", Tunnel: "Tunnel", Viaduct: "Viadukt" }[n]} +`],
+  [/^The (street|tunnel|viaduct) platform$/, (_, l) => `${{ street: "Gatu", tunnel: "Tunnel", viaduct: "Viadukt" }[l]}perrongen`],
   [/^Open line (\d+)$/, "Öppna linje $1"],
   [/^Line (\d+) stops on the (street|tunnel|viaduct) platform$/, (_, n, l) => `Linje ${n} stannar vid ${{ street: "gatu", tunnel: "tunnel", viaduct: "viadukt" }[l]}perrongen`],
   [/^Builds a (street|tunnel|viaduct) platform: (.+)$/, (_, l, c) => `Bygger en ${{ street: "gatu", tunnel: "tunnel", viaduct: "viadukt" }[l]}perrong: ${c}`],
