@@ -1391,3 +1391,8 @@ body.underground .catTiles[data-sub="traffic"] .tool:not(.active) { opacity: 0.4
 .lineTag { position: absolute; left: 0; top: 0; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 5px; color: #fff; font: 800 11px/18px var(--font-sign, sans-serif); text-align: center; box-shadow: 0 1px 3px rgb(0 0 0 / 0.4); border: 1.5px solid rgb(255 255 255 / 0.85); opacity: 0.92; }
 /* a stop's platform level, while editing a line */
 .lvlSel { font: inherit; font-size: 11px; font-weight: 700; margin-left: 4px; padding: 1px 2px; border-radius: 6px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); max-width: 9.5em; }
+.lvlRows { display: grid; gap: 4px; margin: 4px 0 8px; }
+.lvlRow { display: flex; align-items: center; gap: 6px; }
+.lvlRow .lineStops { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lvlRow b { flex: 1; }
+.lvlRow .lvlSel { max-width: 11em; }

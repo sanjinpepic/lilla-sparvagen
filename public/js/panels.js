@@ -296,13 +296,23 @@ function linesHtml() {
 function openLinePage(id) { openLine = id; renderPanel(); }
 
 /** Which platform a stop uses (street, tunnel or viaduct), when it has a choice: Auto, or one of them. */
-function levelSelect(l, k, s) {
+function levelSelect(l, k, s, attr = `data-stoplevel="${k}"`) {
   const opts = G.stopLevelOptions(ctx.st, l, k);
   if (!opts.length || !s) return "";
   const pinned = l.pinLevel?.[G.groupOf(ctx.st, s.id)];
   const now = G.levelOfStation(s);
   const label = (o) => `${o.name}${o.exists ? "" : ` · new ${ctx.kr(o.cost)}`}`;
-  return `<select class="lvlSel" data-stoplevel="${k}" title="Which platform the line uses at ${ctx.esc(s.name)}" aria-label="Platform at ${ctx.esc(s.name)}"><option value="auto"${pinned == null ? " selected" : ""}>Auto (${ctx.esc(opts.find((o) => o.level === now)?.name ?? "")})</option>${opts.map((o) => `<option value="${o.level}"${pinned === o.level ? " selected" : ""}>${ctx.esc(label(o))}</option>`).join("")}</select>`;
+  return `<select class="lvlSel" ${attr} title="Which platform the line uses at ${ctx.esc(s.name)}" aria-label="Platform at ${ctx.esc(s.name)}"><option value="auto"${pinned == null ? " selected" : ""}>Auto (${ctx.esc(opts.find((o) => o.level === now)?.name ?? "")})</option>${opts.map((o) => `<option value="${o.level}"${pinned === o.level ? " selected" : ""}>${ctx.esc(label(o))}</option>`).join("")}</select>`;
+}
+/** The station page's platform choice: every line here, and all of them at once. */
+function stationLevelsHtml(s) {
+  const here = G.linesAtStation(ctx.st, s.id).filter(({ l, k }) => G.stopLevelOptions(ctx.st, l, k).length);
+  if (!here.length) return "";
+  const all = G.stationLevelOptions(ctx.st, s.id);
+  const label = (o) => `${o.name}${o.exists ? "" : ` · new ${ctx.kr(o.cost)}`}`;
+  const rows = here.map(({ l, k }) => `<div class="lvlRow"><span class="chip" style="background:${l.color}">${l.number}</span><span class="lineStops">${ctx.esc(l.name ?? `Line ${l.number}`)}</span>${levelSelect(l, k, G.stationById(ctx.st, l.stations[k]), `data-linelevel="${l.id}:${k}"`)}</div>`).join("");
+  return `<div class="chartTitle">Which platform lines use <span>street, tunnel or viaduct</span></div>
+    <div class="lvlRows">${rows}${here.length > 1 ? `<div class="lvlRow"><b>All lines</b><select class="lvlSel" data-stationlevel="${s.id}" aria-label="Platform for every line at ${ctx.esc(s.name)}"><option value="">Set all…</option><option value="auto">Auto</option>${all.map((o) => `<option value="${o.level}">${ctx.esc(label(o))}</option>`).join("")}</select></div>` : ""}</div>`;
 }
 /** A line's riders week by week: thin bars in its colour, each with its number on hover. */
 function weeklyHtml(l) {
@@ -363,6 +373,7 @@ function infoHtml() {
     ${perksHtml(s)}
     <div class="chartTitle">Platforms <span>${platforms.length}</span></div>
     <div class="platforms">${platforms.map((p) => { const len = G.platformLen(ctx.st, p), more = len < G.MAX_PLATFORM && G.platformTiles(ctx.st, p, len + 1).length > len; return `<div class="platform"><b>Platform ${p.platform ?? 1}</b>${twoLevels ? `<small class="lvl">${p.under ? "Underground" : p.high ? "Viaduct" : "Street level"}</small>` : ""}${lineChips(p.id)}<small class="plen" title="Vehicles up to ${(len + G.PLATFORM_SLACK).toFixed(1)} tiles long fit">${len} tile${len === 1 ? "" : "s"} long</small>${more ? `<button class="btn ghost small" data-act="lengthen" data-station="${p.id}" type="button" title="Room for longer trams and trains" ${ctx.st.money < G.PRICES.platform ? "disabled" : ""}>+1 tile · ${ctx.kr(G.PRICES.platform)}</button>` : ""}</div>`; }).join("")}</div>
+    ${stationLevelsHtml(s)}
     ${twoLevels ? `<div class="tip-note">${icon("route", 14)} On several levels: passengers change between them here, without going outside.</div>` : ""}
     <div class="tip-note">Busy station? Build a second track alongside and put a station on it right beside this one. It becomes another platform, so lines stop queueing behind each other.</div>
     <div class="row"><button class="btn ghost" data-act="focusStation" data-station="${s.id}">${icon("search", 16)} Show</button><button class="btn ghost" data-act="planFrom" data-station="${s.id}" type="button" title="Click another stop on the map: the way a rider would go, and how long it takes">${icon("route", 16)} Plan a trip</button>${s.airport ? "" : `<button class="btn ghost" data-act="moveStation" data-station="${s.id}" title="Pick it up and click where it should go. Lines follow it over the track.">${icon("route", 16)} Move</button>`}<button class="btn danger" data-act="demolish" data-station="${s.id}">Bulldoze station</button></div>`;
@@ -723,6 +734,20 @@ ctx.$("tabBody").addEventListener("change", (e) => {
     ctx.checkpoint("platform level");
     const r = G.setStopLevel(ctx.st, ctx.editing, k, v === "auto" ? null : Number(v));
     if (r.ok) { play("click"); ctx.R.rebuildStations(); ctx.R.rebuildTrack(); ctx.syncLabels(true); }
+    else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
+    renderPanel();
+    return;
+  }
+  if (e.target.matches("[data-linelevel], [data-stationlevel]")) {
+    // the same, from the station page: one line, or every line here
+    const v = e.target.value;
+    if (!v) return;
+    const lv = v === "auto" ? null : Number(v);
+    ctx.checkpoint("platform level");
+    let r;
+    if (e.target.dataset.linelevel) { const [id, k] = e.target.dataset.linelevel.split(":").map(Number); r = G.setStopLevel(ctx.st, id, k, lv); }
+    else r = G.setStationLevel(ctx.st, Number(e.target.dataset.stationlevel), lv);
+    if (r.ok) { play("click"); ctx.R.rebuildStations(); ctx.R.rebuildTrack(); ctx.syncLabels(true); if (r.failed?.length) ctx.flashHint(`Line${r.failed.length > 1 ? "s" : ""} ${r.failed.join(", ")} can't reach that level here.`); }
     else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
     renderPanel();
     return;

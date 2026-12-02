@@ -559,3 +559,30 @@ export function setStopLevel(st, lineId, k, level) {
   if (level != null && now && levelOfStation(now) !== level) { l.pinLevel = before; updateLine(st, lineId, l.stations, l.loop); return { ok: false, reason: `The line can't reach that level at ${headOf(st, now.id)?.name ?? now.name}.` }; }
   return { ok: true, level: now ? levelOfStation(now) : null };
 }
+/** The lines calling at station id's group, each with the index of its (first) stop there. */
+export function linesAtStation(st, id) {
+  const g = groupOf(st, id), out = [];
+  for (const l of st.lines) {
+    const k = l.stations.findIndex((s) => groupOf(st, s) === g);
+    if (k >= 0) out.push({ l, k });
+  }
+  return out;
+}
+/** The levels any line at station id could use there (see stopLevelOptions), once each. */
+export function stationLevelOptions(st, id) {
+  const seen = new Map();
+  for (const { l, k } of linesAtStation(st, id)) for (const o of stopLevelOptions(st, l, k)) if (!seen.has(o.level) || o.exists) seen.set(o.level, o);
+  return [...seen.values()].sort((a, b) => a.level - b.level);
+}
+/** Pin every line at station id to one level (null: each line chooses). Lines that can't get there stay as they were. */
+export function setStationLevel(st, id, level) {
+  const done = [], failed = [];
+  for (const { l, k } of linesAtStation(st, id)) {
+    if (!stopLevelOptions(st, l, k).length) continue;
+    const r = setStopLevel(st, l.id, k, level);
+    (r.ok ? done : failed).push(l.number);
+  }
+  if (!done.length && !failed.length) return { ok: false, reason: "No line here has a choice of platform." };
+  if (!done.length) return { ok: false, reason: `Line${failed.length > 1 ? "s" : ""} ${failed.join(", ")} can't reach that level here.` };
+  return { ok: true, done, failed };
+}

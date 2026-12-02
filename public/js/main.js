@@ -2299,7 +2299,7 @@ function replayGrowth() {
 // ---------------------------------------------------------------- boot (last, once every piece above exists)
 R.setWorksSound((name) => play(name, 120)); // boings, poofs and toots from the building sites
 // read-only handle for poking at the game from the browser console
-window.__lilla = { get st() { return st; }, G, get R() { return R; } };
+window.__lilla = { get st() { return st; }, G, get R() { return R; }, select: (id) => { selected = G.groupOf(st, id); setTab("info"); syncLabels(true); renderPanel(); } };
 
 setSpeed(1);
 welcomeCard();

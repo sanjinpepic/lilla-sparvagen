@@ -261,6 +261,11 @@ const SV = {
   "That's the same stop.": "Det är samma hållplats.", "No line runs that way right now.": "Ingen linje går den vägen just nu.", "No line takes you all the way.": "Ingen linje tar dig hela vägen.",
   "Line numbers": "Linjenummer", "Each line's number along its route, in its colour.": "Varje linjes nummer längs sträckan, i dess färg.",
 
+  "Set all…": "Sätt alla…",
+  "All lines": "Alla linjer",
+  "Which platform lines use": "Vilken plattform linjerna använder",
+  "street, tunnel or viaduct": "gata, tunnel eller viadukt",
+  "No line here has a choice of platform.": "Ingen linje här kan välja plattform.",
   "Underground": "Under jord", "Signals": "Signaler", "Move stop": "Flytta hållplatsen",
   "Pick the stop up and put it a tile or two away from the junction": "Plocka upp hållplatsen och sätt den en ruta eller två från korsningen",
   "Go down to the tunnels with the Traffic tool to set the signals here": "Gå ner till tunnlarna med Trafik-verktyget och ställ signalerna här",
@@ -631,6 +636,8 @@ const MEGA_SV = {
 const SV_PATTERNS = [
   [/^Auto \((Street|Tunnel|Viaduct)\)$/, (_, n) => `Auto (${{ Street: "Gata", Tunnel: "Tunnel", Viaduct: "Viadukt" }[n]})`],
   [/^(Street|Tunnel|Viaduct) · new (.+)$/, (_, n, c) => `${{ Street: "Gata", Tunnel: "Tunnel", Viaduct: "Viadukt" }[n]} · ny ${c}`],
+  [/^Platform for every line at (.+)$/, "Plattform för alla linjer vid $1"],
+  [/^Lines? ([\d, ]+) can't reach that level here\.$/, "Linje $1 når inte den nivån här."],
   [/^Which platform the line uses at (.+)$/, "Vilken plattform linjen använder vid $1"],
   [/^The line can't reach that level at (.+)\.$/, "Linjen når inte den nivån vid $1."],
   [/^No line takes you from (.+) to (.+) \(with at most two changes\)\.$/, "Ingen linje tar dig från $1 till $2 (med högst två byten)."],

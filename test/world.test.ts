@@ -3715,5 +3715,14 @@ describe("which platform a stop uses", () => {
     expect(l.broken).toBe(false);
     expect(G.setStopLevel(st, l.id, 1, null).ok).toBe(true);
     expect(levelAt()).toBe(auto);
+    // from the station page: every line here at once
+    const m = createLine(st, [a.id, b.id]).line;
+    expect(G.linesAtStation(st, b.id).length).toBe(2);
+    const r = G.setStationLevel(st, b.id, other);
+    expect(r.ok).toBe(true);
+    expect(levelAt()).toBe(other);
+    expect(G.levelOfStation(G.stationById(st, m.stations[1]))).toBe(other);
+    expect(G.setStationLevel(st, b.id, null).ok).toBe(true);
+    expect(levelAt()).toBe(auto);
   });
 });
