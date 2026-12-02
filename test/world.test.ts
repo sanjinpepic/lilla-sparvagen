@@ -3631,3 +3631,25 @@ describe("line tools", () => {
     expect(l.length).toBe(len);
   });
 });
+
+describe("what the lines and stations tell you", () => {
+  test("each line keeps its riders week by week, and stations count where their riders go and come from", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    const [a, b] = starter(st, 24, 40);
+    const line = createLine(st, [a.id, b.id]).line;
+    for (let k = 0; k < 3; k++) buyVehicle(st, line.id);
+    run(st, 200);
+    closeWeek(st);
+    expect(line.weekly.length).toBe(1);
+    expect(line.weekly[0]).toBeGreaterThan(0);
+    run(st, 60);
+    closeWeek(st);
+    expect(line.weekly.length).toBe(2);
+    expect(Object.keys(a.flowOut ?? {}).map(Number)).toContain(b.id);
+    expect(Object.keys(b.flowIn ?? {}).map(Number)).toContain(a.id);
+    const before = a.flowOut[b.id];
+    G.newDay(st);
+    expect(a.flowOut[b.id] ?? 0).toBeLessThan(before); // fading, to show the last few days
+  });
+});

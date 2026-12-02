@@ -333,6 +333,7 @@ Vehicles wear as they run (a thin bar under each one in the Lines tab), faster i
 - **A line's page:** click a row. At the top its stops, how it's doing, the timetable and its settings (night service, hours, priority, show on the map); below, its vehicles, one per row, with how many are aboard, a condition meter, a button to ride along, and *Sell*. A new line opens its page straight away, ready to buy a vehicle.
 - **Moving vehicles between lines:** each vehicle's *Move to…* lists the lines it can run on (trams and trains on track, buses on bus lines, boats on ferry lines). Whoever's aboard gets off at the nearest stop to wait for the next one, and it rolls out of the new line's depot.
 
+- **Riders a week:** a line's page shows its riders week by week for the last twelve weeks (hover a bar for the number), and how many so far this week. A station's page shows where its riders go and where its riders come from (the five biggest, as shares of the last few days' trips): click one to go there.
 - **Line tools:** on a line's page, **Copy** makes a new line calling at the same stops (no vehicles yet), to edit into a variant, and **Join with line N** appears for each line that meets it at an end: the two run as one, the other's vehicles joining. Editing a line, the ✂ on a stop splits it there (a new line runs on from that stop, with half the vehicles), and dragging the line between two stops onto other track sends it that way (**Shortest way again** forgets those).
 
 ## Timetables

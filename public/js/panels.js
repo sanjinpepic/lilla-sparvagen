@@ -211,6 +211,7 @@ function linePageHtml(l) {
       <div><small>A vehicle every</small><b>${ls ? `~${Math.max(1, Math.round(ls.every))} min` : "–"}</b></div>
       <div><small>How full</small><b class="${ls && ls.load > 0.85 ? "warn" : ""}">${ls ? Math.round(ls.load * 100) : 0}%</b></div>
     </div>
+    ${weeklyHtml(l)}
     ${st.text === "Queueing" && ls && ls.load > 0.7 ? swapHtml(l) : ""}
     ${timetable}
     <div class="row lpSettings">
@@ -281,6 +282,30 @@ function linesHtml() {
 /** Open a line's page in the Lines tab (or the overview, with null). */
 function openLinePage(id) { openLine = id; renderPanel(); }
 
+/** A line's riders week by week: thin bars in its colour, each with its number on hover. */
+function weeklyHtml(l) {
+  const w = l.weekly ?? [], now = Math.max(0, Math.round((l.alighted ?? 0) - (l.alightedWeek ?? 0)));
+  if (!w.length) return `<div class="chartTitle">Riders a week <span>${now.toLocaleString("sv-SE")} so far this week</span></div>`;
+  const max = Math.max(1, ...w), H = 44, BW = 14, GAP = 2;
+  const first = Math.max(1, (ctx.st.weekNo ?? w.length) - w.length + 1);
+  const bars = w.map((n, k) => {
+    const h = Math.max(n ? 2 : 0, Math.round((n / max) * (H - 2))), x = k * (BW + GAP);
+    // the bar, rounded at its top and sitting on the baseline; a whole column catches the hover
+    return `<g><title>Week ${first + k}: ${n.toLocaleString("sv-SE")} riders</title><rect x="${x}" y="0" width="${BW}" height="${H}" fill="transparent"/>${h ? `<path d="M${x},${H} V${H - h + 2} q0,-2 2,-2 h${BW - 4} q2,0 2,2 V${H} Z" fill="${l.color}"/>` : ""}</g>`;
+  }).join("");
+  const width = w.length * (BW + GAP) - GAP;
+  return `<div class="chartTitle">Riders a week <span>${now.toLocaleString("sv-SE")} so far this week</span></div>
+    <svg class="weekBars" viewBox="0 0 ${width} ${H + 1}" width="${width}" height="${H + 1}" role="img" aria-label="Riders a week on line ${l.number}: ${w.join(", ")}">${bars}<line x1="0" x2="${width}" y1="${H + 0.5}" y2="${H + 0.5}" class="axis"/></svg>
+    <div class="weekBarsNote">${w.length > 1 ? `Last week ${w[w.length - 1].toLocaleString("sv-SE")}, best ${max.toLocaleString("sv-SE")}` : `Last week ${w[0].toLocaleString("sv-SE")}`}</div>`;
+}
+/** Where a station's riders go, or where they come from: its five biggest, as shares. */
+function flowsHtml(title, flow) {
+  const all = Object.entries(flow ?? {}).map(([id, n]) => [G.stationById(ctx.st, Number(id)), n]).filter(([q]) => q);
+  const total = all.reduce((a, [, n]) => a + n, 0);
+  if (!total) return "";
+  const top = all.sort((a, b) => b[1] - a[1]).slice(0, 5);
+  return `<div class="chartTitle">${title}</div><div class="flows">${top.map(([q, n]) => { const pc = Math.round((n / total) * 100); return `<button class="flowRow" type="button" data-act="flowTo" data-station="${q.id}" title="${ctx.esc(q.name)}: ${pc}% of the last few days' trips"><span class="flowName">${ctx.esc(q.name)}</span><span class="flowBar"><i style="width:${Math.max(2, pc)}%"></i></span><b>${pc}%</b></button>`; }).join("")}</div>`;
+}
 function infoHtml() {
   const s = ctx.selected && G.headOf(ctx.st, ctx.selected);
   if (!s) return `<div class="empty">Pick the <b>Look</b> tool and click a station to see who's waiting and to upgrade it.</div>`;
@@ -303,6 +328,8 @@ function infoHtml() {
       <span>Passengers dropped off</span><b>${s.served}</b>
       ${s.grown?.storeys ? `<span>Grown round it</span><b>+${s.grown.homes} homes · +${s.grown.jobs} jobs<small class="muted"> (${s.grown.storeys} new storeys${s.grown.shops ? `, ${s.grown.shops} new shop${s.grown.shops > 1 ? "s" : ""}` : ""})</small></b>` : `<span>Grown round it</span><b class="muted" title="Busy stations grow the town round them">Nothing yet</b>`}
     </div>
+    ${flowsHtml("Its riders go to", s.flowOut)}
+    ${flowsHtml("Riders here come from", s.flowIn)}
     ${(s.modes?.length ?? 0) >= 2 ? `<div class="tip-note interNote">${icon("route", 14)} Interchange: ${s.modes.map((k) => ({ tram: "trams", metro: "the metro", train: "trains", bus: "buses", ferry: "ferries" })[k] ?? k).join(", ")} meet here. People wait longer, and more of them come.</div>` : ""}
     ${next ? (() => { const lock = next.grand ? G.grandLock(ctx.st, s) : null; return `<div class="upgrade${next.grand ? " grand" : ""}"><b>Upgrade to ${next.name}</b><ul>${next.perks.map((p) => `<li>${ctx.esc(p)}</li>`).join("")}</ul>${lock ? `<small class="bad">${ctx.esc(lock)}</small>` : ""}
       <button class="btn dark" data-act="upgrade" data-station="${s.id}" ${lock || ctx.st.money < next.cost ? "disabled" : ""}>Upgrade · ${ctx.kr(next.cost)}</button></div>`; })()
@@ -876,6 +903,9 @@ ctx.$("tabBody").addEventListener("click", (e) => {
       const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
       ctx.R.flyTo((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, Math.max(10, span * 1.4));
     }
+  } else if (act === "flowTo") {
+    const q = G.stationById(ctx.st, Number(b.dataset.station));
+    if (q) { ctx.selectStation(q.id); ctx.R.flyTo(q.x, q.y, 12); }
   } else if (act === "driverless") {
     ctx.checkpoint("driverless metro");
     const r = G.setDriverless(ctx.st, Number(b.dataset.line));

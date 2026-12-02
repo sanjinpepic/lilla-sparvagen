@@ -249,6 +249,7 @@ const SV = {
   "A loop has no ends to split at: make it end-to-end first.": "En slinga har inga ändar att dela vid: gör den till ände-till-ände först.",
   "Split at a stop between the two ends.": "Dela vid en hållplats mellan de två ändarna.", "Loops have no ends to join.": "Slingor har inga ändar att foga ihop.",
   "Only two lines of the same kind can be joined.": "Bara två linjer av samma slag kan fogas ihop.", "Those lines' track doesn't join up.": "De linjernas spår hänger inte ihop.",
+  "Riders a week": "Resenärer per vecka", "Its riders go to": "Resenärerna härifrån åker till", "Riders here come from": "Resenärerna hit kommer från",
   "Underground": "Under jord", "Signals": "Signaler", "Move stop": "Flytta hållplatsen",
   "Pick the stop up and put it a tile or two away from the junction": "Plocka upp hållplatsen och sätt den en ruta eller två från korsningen",
   "Go down to the tunnels with the Traffic tool to set the signals here": "Gå ner till tunnlarna med Trafik-verktyget och ställ signalerna här",
@@ -617,6 +618,11 @@ const MEGA_SV = {
   "fewer people keep a car, all over town": "har färre folk bil, i hela staden",
 };
 const SV_PATTERNS = [
+  [/^([\d\s\u00a0\u202f]+) so far this week$/, "$1 hittills i veckan"],
+  [/^Last week ([\d\s\u00a0\u202f]+), best ([\d\s\u00a0\u202f]+)$/, "Förra veckan $1, bäst $2"],
+  [/^Last week ([\d\s\u00a0\u202f]+)$/, "Förra veckan $1"],
+  [/^Week (\d+): ([\d\s\u00a0\u202f]+) riders$/, "Vecka $1: $2 resenärer"],
+  [/^(.+): (\d+)% of the last few days' trips$/, "$1: $2 % av resorna de senaste dagarna"],
   [/^Join with line (\S+)$/, "Foga ihop med linje $1"],
   [/^Run line (\S+) on from this line's end as one line \(its vehicles join this one\)$/, "Låt linje $1 fortsätta från den här linjens ände som en linje (dess fordon går över hit)"],
   [/^Send line (\S+) through here$/, "Skicka linje $1 genom här"],

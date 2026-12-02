@@ -1575,6 +1575,11 @@ export function newDay(st) {
   if (st.mode === "career" && (st.trust ?? 50) < 40) st.trust = Math.min(40, st.trust + TRUST_DRIFT);
   runDecline(st); // lots that lost their service let go of what the network built there
   adviseFull(st);
+  // the station flows fade, so they show the last few days
+  for (const q of st.stations) for (const k of ["flowOut", "flowIn"]) {
+    if (!q[k]) continue;
+    for (const [id, n] of Object.entries(q[k])) { const m = n * 0.5; if (m < 0.5) delete q[k][id]; else q[k][id] = m; }
+  }
   if (st.money < 0) {
     const interest = Math.round(-st.money * INTEREST);
     st.money -= interest;
@@ -1682,6 +1687,12 @@ export function closeWeek(st) {
     tip: tip && { text: tip.text, fix: tip.fix, x: tip.x, y: tip.y },
   };
   st.weeks = [...(st.weeks ?? []), report].slice(-12);
+  // each line's riders this week, for the chart on its page (the last twelve weeks)
+  for (const l of st.lines) {
+    const n = Math.round((l.alighted ?? 0) - (l.alightedWeek ?? 0));
+    l.alightedWeek = l.alighted ?? 0;
+    l.weekly = [...(l.weekly ?? []), n].slice(-12);
+  }
   st.weekStart = weekStart(st);
   emit(st, { type: "week", report });
   return report;

@@ -466,6 +466,10 @@ export function step(st, dt) {
         s.angry = (s.angry ?? 0) + 0.2;
         return;
       }
+      // where this stop's riders go, and where that stop's come from (for the station page)
+      const oh = headOf(st, s.id) ?? s, dh = headOf(st, dest.id) ?? dest;
+      (oh.flowOut ??= {})[dh.id] = (oh.flowOut[dh.id] ?? 0) + 1;
+      (dh.flowIn ??= {})[oh.id] = (dh.flowIn[oh.id] ?? 0) + 1;
       at.waiting.push({ dest: dest.id, hop: route.hop, t0: st.t, fare: Math.round(fareBase(st, s, dest) * price.fareMult * (st.mode === "career" ? CAREER_FARE * (CITY.fare ?? 1) : 1)), hue: Math.floor(r() * 360), purpose, ...extra });
     };
     // who sets off from here right now: commuters from homes, commuters from offices, day-trippers
