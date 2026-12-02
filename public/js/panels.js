@@ -23,7 +23,7 @@ function setTab(t) {
   if (ctx.tab !== t) animateBody(0);
   ctx.tab = t;
   document.querySelectorAll(".tab[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === t));
-  ctx.$("panel").classList.remove("collapsed");
+  setCollapsed(false);
   renderPanel();
 }
 document.querySelectorAll(".tab[data-tab]").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
@@ -32,11 +32,17 @@ const TIPS_KEY = "lilla.panelTips";
 const setTips = (on) => { ctx.$("panel").classList.toggle("tips", on); ctx.$("tipsBtn").setAttribute("aria-pressed", String(on)); try { localStorage.setItem(TIPS_KEY, on ? "1" : "0"); } catch {} };
 try { setTips(localStorage.getItem(TIPS_KEY) === "1"); } catch { setTips(false); }
 ctx.$("tipsBtn").addEventListener("click", () => { setTips(!ctx.$("panel").classList.contains("tips")); play("click"); });
-ctx.$("collapseBtn").addEventListener("click", () => {
+/** Fold the board down to its tabs (true), open it (false), or flip it (no argument). */
+function setCollapsed(on = !ctx.$("panel").classList.contains("collapsed")) {
   const p = ctx.$("panel");
-  p.classList.toggle("collapsed");
-  ctx.$("collapseBtn").textContent = p.classList.contains("collapsed") ? "▴" : "▾";
-});
+  const was = p.classList.contains("collapsed");
+  p.classList.toggle("collapsed", on);
+  ctx.$("collapseBtn").textContent = on ? "▴" : "▾";
+  ctx.$("collapseBtn").setAttribute("aria-label", on ? "Show panel" : "Hide panel");
+  if (was && !on) animateBody(0);
+  return on;
+}
+ctx.$("collapseBtn").addEventListener("click", () => { setCollapsed(); play("click"); });
 
 function renderPanel() {
   if (!ctx.st) return;
@@ -1140,6 +1146,7 @@ function runAct(b) {
     setTab,
     renderPanel,
     runAct,
+    setCollapsed,
     panelLine: () => openLine,
     whenOf,
     toggleTrafficView,

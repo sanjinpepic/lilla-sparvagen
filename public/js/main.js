@@ -436,6 +436,7 @@ function showUnderground() {
 let moveFrom = null;
 const MOVE_TOOLS = new Set(["station", "busstop", "depot"]);
 const movableAt = (x, y) => { const s = G.stationAt(st, x, y); return s && !s.airport ? s : G.depotAt(st, x, y) ?? null; };
+let tuckedForBuild = false; // the board was folded away for a building tool (and opens again after)
 function setTool(t) {
   if (reliefDraft) endReliefDraft(false); // picking up a tool puts a drafted metro away
   if (journey && t !== "look") { journey = null; R.setPreview([], true); }
@@ -444,6 +445,10 @@ function setTool(t) {
   tool = t;
   moveFrom = null;
   if (t !== "look") stationCard.hide();
+  // map first: the board folds away while you build (not for lines: their draft is on it), and comes back after
+  const building = !["look", "line", "edit"].includes(t);
+  if (settings.tuckPanel && building && !tuckedForBuild && !$("panel").classList.contains("collapsed")) { setCollapsed(true); tuckedForBuild = true; }
+  else if (!building && tuckedForBuild) { setCollapsed(false); tuckedForBuild = false; }
   if (t !== "look" && R.following) stopFollow();
   if (t !== "line") lineDraft = [];
   if (t !== "edit") editing = null;
@@ -1196,6 +1201,7 @@ window.addEventListener("keydown", (e) => {
   else if (k === "k") photoMode(!extrasKit.photo);
   else if (k === "f3") { e.preventDefault(); settings.perf = !settings.perf; try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {} }
   else if (k === "/") { e.preventDefault(); uiKit.openSearch(); }
+  else if (k === "i") { tuckedForBuild = false; setCollapsed(); play("click"); }
   else if (k === "f" && selected) { const s = G.stationById(st, selected); if (s) R.flyTo(s.x, s.y, 9); }
   else if (k === "tab") { e.preventDefault(); const tabs = ["goals", "lines", "info", "stats", "city"]; setTab(tabs[(tabs.indexOf(tab) + (e.shiftKey ? 4 : 1)) % 5]); }
   else if (k === "escape" && $("unitCard") && !$("unitCard").hidden) closeUnit();
@@ -1273,7 +1279,7 @@ $("problemBtn").addEventListener("click", () => toggleProblems());
 syncMute();
 
 // panels: see panels.js
-const { setTab, renderPanel, runAct, panelLine, whenOf, toggleTrafficView, syncEventMarkers, openLinePage } = createPanels({
+const { setTab, renderPanel, runAct, setCollapsed, panelLine, whenOf, toggleTrafficView, syncEventMarkers, openLinePage } = createPanels({
   get $() { return $; }, get GAME_HOUR() { return GAME_HOUR; }, get R() { return R; }, get toggleLandUse() { return toggleLandUse; }, get startFollow() { return startFollow; },
   get applyEdit() { return applyEdit; }, get checkpoint() { return checkpoint; },
   get doBulldoze() { return doBulldoze; }, get editing() { return editing; }, get editAppend() { return editAppend; }, set editAppend(v) { editAppend = v; showHint(); renderPanel(); }, get dropStopAt() { return dropStopAt; }, get esc() { return esc; },
@@ -1847,7 +1853,7 @@ const cardsKit = createCards({
 const { showCard, HOW, helpCard, homeCard, welcomeCard, startChallenge, weekIntroCard, introCard } = cardsKit;
 // ---------------------------------------------------------------- settings
 const SETTINGS_KEY = "lilla.settings";
-const DEFAULT_SETTINGS = { shadows: true, scale: 1, labels: true, lineTags: true, ui: "auto", streetLife: 1, trafficSound: 1, citySound: 1, announce: true, lang: "en", palette: "classic", nature: 1, wires: true };
+const DEFAULT_SETTINGS = { shadows: true, scale: 1, labels: true, lineTags: true, tuckPanel: true, ui: "auto", streetLife: 1, trafficSound: 1, citySound: 1, announce: true, lang: "en", palette: "classic", nature: 1, wires: true };
 let settings = { ...DEFAULT_SETTINGS };
 try { settings = { ...DEFAULT_SETTINGS, ...(JSON.parse(localStorage.getItem(SETTINGS_KEY)) ?? {}) }; } catch {}
 // the interface size was Normal for everyone before it could fit the screen: Normal becomes Auto once
@@ -1891,6 +1897,7 @@ function settingsCard() {
       row("Overhead wires", "The wires and poles over street track and railway.", chk("wires")),
       row("Station signs", "Names and waiting counts over the map.", chk("labels")),
       row("Line numbers", "Each line's number along its route, in its colour.", chk("lineTags")),
+      row("Map first while building", "The panel folds down to its tabs while you build, and opens again when you're done. I shows or hides it any time.", chk("tuckPanel")),
       row("Interface size", "Bigger or smaller buttons and text.", sel("ui", [["auto", "Auto (fits the screen)"], [0.9, "Small"], [1, "Normal"], [1.12, "Large"], [1.3, "Larger"], [1.6, "Huge"]])),
       row("Hint text", "The tips at the bottom of the screen and over buttons.", sel("hintSize", [[1, "Normal"], [1.2, "Large"], [1.45, "Larger"]])),
       row("Calmer motion", "Fewer bounces and wobbles in the interface.", chk("calm")),

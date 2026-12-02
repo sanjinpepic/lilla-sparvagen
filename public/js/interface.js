@@ -13,7 +13,7 @@ export const KEY_ACTIONS = [
   ["q", "Turn left"], ["e", "Turn right"], ["z", "Zoom in"], ["x", "Zoom out"],
   [" ", "Pause / play"], ["p", "Problems"], ["n", "Next problem"], ["t", "Traffic view"], ["u", "Land use"], ["b", "Underground"],
   ["g", "Signals (underground)"], ["r", "Metro under a full line"],
-  ["k", "Photo mode"], ["m", "Mute"], ["/", "Find"], ["h", "Controls"],
+  ["k", "Photo mode"], ["m", "Mute"], ["/", "Find"], ["h", "Controls"], ["i", "Show / hide the panel"],
 ];
 export const keyLabel = (k) => (k === " " ? "Space" : k.length === 1 ? k.toUpperCase() : k[0].toUpperCase() + k.slice(1));
 /** A key → the usual key it stands for ("" for one that's been moved away). */
