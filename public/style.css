@@ -1518,3 +1518,10 @@ button.chip:hover { transform: translateY(-1px); filter: brightness(1.08); }
 .hintLevel { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: rgb(255 255 255 / 0.12); font: 700 12px var(--font-body); display: inline-flex; align-items: center; gap: 4px; }
 .hintLevel.l1 { background: #3a6f9e; } .hintLevel.l-1 { background: #3b3f55; }
 .hintLevel kbd { font-size: 10px; padding: 0 4px; }
+/* how many platforms: − n + */
+.platStep { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding: 6px 8px; border-radius: 10px; background: var(--cream-2); }
+.platStep > span { flex: 1; font: 800 12.5px var(--font-body); color: var(--navy); }
+.platStep > span small { color: var(--muted); font-weight: 700; }
+.platStep b { min-width: 18px; text-align: center; font: 400 17px var(--font-display); color: var(--navy); }
+.platStep .iconBtn { width: 28px; height: 28px; padding: 0; justify-content: center; font-size: 18px; }
+.lvlRow .lineStops small { color: var(--muted); font-weight: 700; }

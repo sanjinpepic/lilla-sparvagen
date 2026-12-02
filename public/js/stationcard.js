@@ -48,6 +48,7 @@ export function createStationCard(ctx) {
         const plain = picks.filter(([, p]) => !p).map(([q]) => chip(q.l)).join("");
         return picks.filter(([, p]) => p).map(([q, p]) => `<div class="scLine">${chip(q.l)}${p}</div>`).join("") + (plain ? `<div class="scLine wrap">${plain}</div>` : "");
       })() : `<span class="muted">No lines yet: draw one with the Line tool.</span>`}</div>
+      ${ctx.platformStepper(s)}
       ${focusHtml(s)}
       ${joinHtml(s)}
       <div class="scBtns">

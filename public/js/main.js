@@ -156,7 +156,7 @@ const stationCard = createStationCard({
   deselect: () => { selected = null; syncLabels(true); renderPanel(); },
   get renderPanel() { return renderPanel; },
   get startFollow() { return startFollow; }, get toggleCab() { return toggleCab; }, get roadInfo() { return roadInfo; }, get shopCard() { return shopCard; },
-  get lineSummary() { return lineSummary; }, get startEdit() { return startEdit; }, get setCollapsed() { return setCollapsed; }, get nextStopOf() { return nextStopOf; }, get krShort() { return krShort; }, get MODEL() { return MODEL; },
+  get lineSummary() { return lineSummary; }, get startEdit() { return startEdit; }, get setCollapsed() { return setCollapsed; }, get platformStepper() { return platformStepper; }, get nextStopOf() { return nextStopOf; }, get krShort() { return krShort; }, get MODEL() { return MODEL; },
   lineFocus: (id) => { R.setLineView(id != null || tool === "line" || tool === "edit"); R.setLineFocus(id); },
   // the line you're working on: being edited, or open in the Lines tab
   focusLine: () => G.lineById(st, editing) ?? (tab === "lines" && panelLine() != null ? G.lineById(st, panelLine()) : null),
@@ -1340,7 +1340,7 @@ $("problemBtn").addEventListener("click", () => toggleProblems());
 syncMute();
 
 // panels: see panels.js
-const { setTab, renderPanel, runAct, setCollapsed, panelLine, lineSummary, whenOf, toggleTrafficView, syncEventMarkers, openLinePage } = createPanels({
+const { setTab, renderPanel, runAct, platformStepper, setCollapsed, panelLine, lineSummary, whenOf, toggleTrafficView, syncEventMarkers, openLinePage } = createPanels({
   get $() { return $; }, get GAME_HOUR() { return GAME_HOUR; }, get R() { return R; }, get toggleLandUse() { return toggleLandUse; }, get startFollow() { return startFollow; },
   get applyEdit() { return applyEdit; }, get checkpoint() { return checkpoint; },
   get doBulldoze() { return doBulldoze; }, get editing() { return editing; }, get editAppend() { return editAppend; }, set editAppend(v) { editAppend = v; showHint(); renderPanel(); }, get dropStopAt() { return dropStopAt; }, get esc() { return esc; },

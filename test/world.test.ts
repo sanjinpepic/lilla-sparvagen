@@ -3836,3 +3836,31 @@ describe("roads up on viaducts and down in tunnels", () => {
     expect(G.hasRoadLv(st, G.idx(mid[0], mid[1]), 1)).toBe(false);
   });
 });
+
+describe("building a station out", () => {
+  test("+ adds a platform beside it on a passing track; lines spread over them; − takes it away", () => {
+    const st: any = newGame();
+    st.money = 1e7;
+    expect(buildTrack(st, lPath(16, STREET_Y, 34, STREET_Y)).ok).toBe(true);
+    const a = placeStation(st, 17, STREET_Y).station, b = placeStation(st, 25, STREET_Y).station, c = placeStation(st, 33, STREET_Y).station;
+    const l1 = createLine(st, [a.id, b.id, c.id]).line, l2 = createLine(st, [a.id, b.id]).line;
+    expect(G.planPlatform(st, b.id).ok).toBe(true);
+    const r = G.addPlatform(st, b.id);
+    expect(r.ok).toBe(true);
+    expect(G.platformsOf(st, b.id).length).toBe(2);
+    expect(r.station.platform).toBe(2);
+    // two lines, two platforms: one each
+    expect(G.spreadLines(st, b.id).ok).toBe(true);
+    const plats = [l1, l2].map((l: any) => G.stationById(st, l.stations[1]).platform).sort();
+    expect(plats).toEqual([1, 2]);
+    expect(l1.broken || l2.broken).toBe(false);
+    // or one picked by hand, and back to the line's own choice
+    expect(G.setStopPlatform(st, l1.id, 1, r.station.id).ok).toBe(true);
+    expect(l1.stations[1]).toBe(r.station.id);
+    expect(G.setStopPlatform(st, l1.id, 1, null).ok).toBe(true);
+    // − takes the newest one away again, and the lines carry on
+    expect(G.removePlatform(st, b.id).ok).toBe(true);
+    expect(G.platformsOf(st, b.id).length).toBe(1);
+    expect(l1.broken || l2.broken).toBe(false);
+  });
+});

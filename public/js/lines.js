@@ -3,7 +3,7 @@
 import { H, W, ZONE } from "./map.js";
 import { vehicleLock } from "./council.js";
 import { isStreetJunction } from "./junctions.js";
-import { ABOVE, DIRS, E, HAS, HEIGHT, LEVELS, N, NEEDS_RAIL, PRICES, S, SURFACE, UNDER, VEHICLES, WEST, bitsAt, canPlaceStation, emit, groupOf, headOf, idx, inBounds, isLevelCrossing, levelOfStation, lineById, linePalette, linkOf, manhattan, placeStation, platformsOf, rampDir, rampUpDir, roadBfs, stationAt, stationById, stopMode, busCalls, depotRoute, depotRuleOn, streetTilesOn, trackKind, vehiclePosition, waterBfs } from "./world.js";
+import { ABOVE, DIRS, E, HAS, HEIGHT, LEVELS, N, NEEDS_RAIL, PRICES, S, SURFACE, UNDER, VEHICLES, WEST, bitsAt, buildTrack, bulldoze, planTrack, canPlaceStation, emit, groupOf, headOf, idx, inBounds, isLevelCrossing, levelOfStation, lineById, linePalette, linkOf, manhattan, placeStation, platformsOf, rampDir, rampUpDir, roadBfs, stationAt, stationById, stopMode, busCalls, depotRoute, depotRuleOn, streetTilesOn, trackKind, vehiclePosition, waterBfs } from "./world.js";
 
 // ---------------------------------------------------------------- lines
 /** A station's place in the track graph: its tile, on the tunnel level if it's underground. */
@@ -101,7 +101,7 @@ export const twinOf = (st, id) => siblingsOf(st, id)[0] ?? null;
  * Returns { ids, add }: add lists the new platforms needed, as { k, x, y, level }.
  */
 const FAR = 1e9, OTHER_PLATFORM = 1000, NEW_PLATFORM = 2000;
-function planLevels(st, ids, loop = false, pins = null) {
+function planLevels(st, ids, loop = false, pins = null, plats = null) {
   const opts = ids.map((id) => {
     const s = stationById(st, id);
     if (!s || s.bus || s.ferry || s.airport) return [{ id, s, pen: 0 }];
@@ -113,6 +113,9 @@ function planLevels(st, ids, loop = false, pins = null) {
       const c = canPlaceStation(st, s.x, s.y, lv);
       if (c.ok && c.level === lv && !c.at) out.push({ id: null, s: { x: s.x, y: s.y, under: lv === UNDER, high: lv === ABOVE }, level: lv, pen: NEW_PLATFORM });
     }
+    // a platform you picked for this stop: that one
+    const plat = plats?.[groupOf(st, id)];
+    if (plat != null) { const o = out.find((q) => q.id === plat); if (o) return [{ ...o, pen: 0 }]; }
     // a level you picked for this stop: only the platforms there (or a new one there)
     const pin = pins?.[groupOf(st, id)];
     if (pin != null) {
@@ -158,8 +161,8 @@ export function pickLevels(st, ids, loop = false) {
   return p.ids.map((id, k) => id ?? ids[k]);
 }
 /** Choose each stop's platform, building any new one the line needs. { ok, ids, added } or { ok: false, reason }. */
-function levelsFor(st, ids, loop, pins = null) {
-  const p = planLevels(st, ids, loop, pins);
+function levelsFor(st, ids, loop, pins = null, plats = null) {
+  const p = planLevels(st, ids, loop, pins, plats);
   const added = [];
   for (const a of p.add) {
     const r = placeStation(st, a.x, a.y, a.level);
@@ -221,7 +224,7 @@ export function updateLine(st, id, stationIds, loop) {
   if (given.length < 2) return { ok: false, reason: "A line needs at least two stations." };
   const mode = l.ferry ? "ferry" : l.bus ? "bus" : "rail";
   if (!l.bus && given.some((x) => stopMode(stationById(st, x)) !== mode)) return { ok: false, reason: l.ferry ? "Ferry lines only call at piers." : "Tram lines only stop at tram stations." };
-  const lv = l.bus ? busStops(st, given) : levelsFor(st, given, loop, l.pinLevel);
+  const lv = l.bus ? busStops(st, given) : levelsFor(st, given, loop, l.pinLevel, l.pinPlat);
   if (!lv.ok) return lv;
   const ids = lv.ids;
   if (!l.bus && ids.some((x) => stopMode(stationById(st, x)) !== mode)) return { ok: false, reason: l.ferry ? "Ferry lines only call at piers." : "Tram lines only stop at tram stations." };
@@ -591,3 +594,110 @@ export function linesThrough(st, x, y) {
   const n = (l) => st.vehicles.filter((v) => v.line === l.id).length;
   return st.lines.filter((l) => !l.intercity && !l.freight && l.path?.some((p) => p[0] === x && p[1] === y)).sort((a, b) => n(b) - n(a));
 }
+
+// ---------------------------------------------------------------- building a station out
+// More platforms at the click of a button: a passing track beside the outermost platform, joined to
+// the line's track a little way off at both ends, with a platform on it. It goes on the station's own
+// level (street, tunnel or viaduct), on the side where it costs least. Lines can then be spread over
+// the platforms, or each put on the one you choose.
+const trackModeOf = (lv) => (lv === UNDER ? "tunnel" : lv === ABOVE ? "elevated" : "surface");
+/** The platforms of station id's group on its level, and the axis of its track there. */
+function platformRow(st, id) {
+  const base = stationById(st, id);
+  if (!base || base.bus || base.ferry || base.airport) return null;
+  const lv = levelOfStation(base), m = bitsAt(st, idx(base.x, base.y), lv) & 15;
+  const axis = m === (N | S) ? "ns" : m === (E | WEST) ? "ew" : null;
+  const row = platformsOf(st, groupOf(st, id)).filter((q) => !q.bus && !q.ferry && levelOfStation(q) === lv);
+  return { base, lv, axis, row };
+}
+/** The way to add one more platform to station id: { ok, cost, tiles, at, level, mode } or { ok: false, reason }. */
+export function planPlatform(st, id) {
+  const r = platformRow(st, id);
+  if (!r) return { ok: false, reason: "That's not a station with track." };
+  const { base, lv, axis, row } = r;
+  if (!axis) return { ok: false, reason: "A new platform needs straight track through the station: not on a bend or a junction." };
+  // across the track: x for a north-south line, y for an east-west one
+  const across = (q) => (axis === "ns" ? q.x - base.x : q.y - base.y), along = (q) => (axis === "ns" ? q.y - base.y : q.x - base.x);
+  if (row.some((q) => along(q) !== 0)) return { ok: false, reason: "Its platforms aren't side by side: build the next one by hand." };
+  const offs = row.map(across), longest = Math.max(1, ...row.map((q) => q.plen ?? 1));
+  const tileAt = (a, o) => (axis === "ns" ? [base.x + o, base.y + a] : [base.x + a, base.y + o]);
+  const tries = [];
+  for (const o of [Math.max(...offs) + 1, Math.min(...offs) - 1]) {
+    const L = 1 + Math.abs(o) + longest; // far enough along that the new track joins beyond the platforms
+    const sgn = Math.sign(o);
+    // the line's own track must run on straight that far, both ways
+    const main = [-L, L].every((a) => { const [x, y] = tileAt(a, 0); return inBounds(x, y) && (bitsAt(st, idx(x, y), lv) & HAS); });
+    if (!main) { tries.push({ ok: false, reason: "The line's track doesn't run on straight far enough either side for a passing track." }); continue; }
+    const tiles = [];
+    for (let k = 0; k <= Math.abs(o); k++) tiles.push(tileAt(-L, k * sgn));
+    for (let a = -L + 1; a <= L; a++) tiles.push(tileAt(a, o));
+    for (let k = Math.abs(o) - 1; k >= 0; k--) tiles.push(tileAt(L, k * sgn));
+    const plan = planTrack(st, tiles, trackModeOf(lv));
+    if (!plan.ok) { tries.push(plan); continue; }
+    tries.push({ ok: true, cost: plan.cost + PRICES.station, tiles, at: tileAt(0, o), level: lv, mode: trackModeOf(lv), demolish: plan.demolish ?? 0 });
+  }
+  const good = tries.filter((t) => t.ok).sort((a, b) => a.cost - b.cost);
+  if (!good.length) return tries[0] ?? { ok: false, reason: "No room beside it." };
+  if (good[0].cost > st.money) return { ok: false, reason: "Not enough money.", cost: good[0].cost };
+  return good[0];
+}
+/** Add the platform planned above. Returns { ok, station, cost } or { ok: false, reason }. */
+export function addPlatform(st, id) {
+  const p = planPlatform(st, id);
+  if (!p.ok) return p;
+  const before = st.money;
+  // try it on a copy first: the track and the platform both have to work, or nothing is built
+  const trial = structuredClone(st);
+  const t0 = buildTrack(trial, p.tiles, p.mode);
+  const s0 = t0.ok && placeStation(trial, p.at[0], p.at[1], p.level);
+  if (!t0.ok || !s0?.ok) return { ok: false, reason: (t0.ok ? s0?.reason : t0.reason) ?? "No room for a platform there." };
+  buildTrack(st, p.tiles, p.mode);
+  const r = placeStation(st, p.at[0], p.at[1], p.level);
+  if (!r.ok) return r;
+  emit(st, { type: "news", text: `${headOf(st, id)?.name ?? "The station"} gets platform ${r.station.platform}: room for more lines, and fewer trams queueing behind each other.` });
+  return { ok: true, station: r.station, cost: before - st.money };
+}
+/** Take the station's newest platform on that level away (its track stays). */
+export function removePlatform(st, id) {
+  const r = platformRow(st, id);
+  if (!r || r.row.length < 2) return { ok: false, reason: "That's its only platform there." };
+  const last = [...r.row].sort((a, b) => (b.platform ?? 1) - (a.platform ?? 1))[0];
+  const res = bulldoze(st, last.x, last.y, r.lv === UNDER);
+  if (!res.ok) return res;
+  return { ok: true, n: r.row.length - 1 };
+}
+/** Put line lineId's stop k on a platform of your choosing (null: whichever suits the line). */
+export function setStopPlatform(st, lineId, k, platformId) {
+  const l = lineById(st, lineId);
+  if (!l || l.stations[k] == null) return { ok: false, reason: "No such stop." };
+  const g = groupOf(st, l.stations[k]);
+  const before = { ...(l.pinPlat ?? {}) };
+  l.pinPlat = { ...(l.pinPlat ?? {}) };
+  if (platformId == null) delete l.pinPlat[g]; else l.pinPlat[g] = platformId;
+  const r = updateLine(st, lineId, l.stations, l.loop);
+  const now = l.stations.find((q) => groupOf(st, q) === g);
+  if (!r.ok || (platformId != null && now !== platformId)) {
+    l.pinPlat = before;
+    updateLine(st, lineId, l.stations, l.loop);
+    return { ok: false, reason: r.ok ? `Line ${l.number} can't reach that platform: its track doesn't join the line's.` : r.reason };
+  }
+  return { ok: true };
+}
+/** Share the lines at station id out over its platforms on that level, one after another. */
+export function spreadLines(st, id) {
+  const r = platformRow(st, id);
+  if (!r || r.row.length < 2) return { ok: false, reason: "One platform: nothing to spread over." };
+  const plats = [...r.row].sort((a, b) => (a.platform ?? 1) - (b.platform ?? 1));
+  const here = st.lines.filter((l) => !l.bus && !l.ferry && l.stations.some((q) => plats.some((p) => p.id === q)));
+  if (!here.length) return { ok: false, reason: "No lines stop on these platforms." };
+  let moved = 0, k = 0;
+  for (const l of here) {
+    const stop = l.stations.findIndex((q) => groupOf(st, q) === groupOf(st, id));
+    for (let t = 0; t < plats.length; t++) {
+      const p = plats[(k + t) % plats.length];
+      if (setStopPlatform(st, l.id, stop, p.id).ok) { moved++; k = (k + t + 1) % plats.length; break; }
+    }
+  }
+  return { ok: true, moved, lines: here.length };
+}
+
