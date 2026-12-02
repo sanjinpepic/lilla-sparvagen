@@ -68,7 +68,11 @@ function helpCard() {
         ${row(k("V"), "A window seat")}
         ${row(k("Esc"), "Stop following")}
         ${row(k("P"), "Problems")}
+        ${row(k("N"), "Next problem")}
         ${row(k("T"), "Traffic")}
+        ${row(k("B"), "Underground")}
+        ${row(k("G"), "Signals")}
+        ${row(k("R"), "Metro under a full line")}
         ${row(k("U"), "Homes and shops")}
         ${row(k("K"), "Photo mode")}
       </dl></div>

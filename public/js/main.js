@@ -345,6 +345,19 @@ function setUnderground(on) {
   flashHint(on ? "Underground: track goes in tunnels, stations go below the street, and the Traffic tool sets signals where tunnels meet. Press B to come up again." : "Back up in the streets.");
 }
 
+/** Fly to the next problem on the map (or the one before), with what's wrong in the hint bar. */
+let probIdx = -1;
+function nextProblem(step = 1) {
+  const list = G.problemReport(st).list.filter((q) => q.x != null);
+  if (!list.length) { flashHint("All good! Nobody is stuck, full or forgotten."); return; }
+  probIdx = (probIdx + step + list.length) % list.length;
+  const q = list[probIdx];
+  R.flyTo(q.x, q.y, q.kind === "desire" ? 34 : 12);
+  if (q.kind === "station") { selected = q.id; setTab("info"); }
+  play("click");
+  flashHint(`${probIdx + 1} / ${list.length} · ${tr(q.text)}. ${tr(q.fix)}`);
+}
+
 /** The T-bana arrives: down to the tunnels, the Underground button lit for a while, and how to start. */
 function showUnderground() {
   if (!underground) setUnderground(true);
@@ -1105,6 +1118,13 @@ window.addEventListener("keydown", (e) => {
   else if (k === "t") toggleTrafficView();
   else if (k === "u") toggleLandUse();
   else if (k === "b") setUnderground(!underground);
+  else if (k === "n") nextProblem(e.shiftKey ? -1 : 1);
+  else if (k === "g") { if (!underground) setUnderground(true); menuLock = true; setTool("traffic"); closeCat(); menuLock = false; showHint(); }
+  else if (k === "r") {
+    // a metro under the fullest line that could have one
+    const q = G.problemReport(st).list.find((p) => p.relief);
+    if (q) startReliefDraft(q.line); else { play("error"); flashHint("No line is full enough to need a metro under it."); }
+  }
   else if (k === "k") photoMode(!extrasKit.photo);
   else if (k === "f3") { e.preventDefault(); settings.perf = !settings.perf; try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {} }
   else if (k === "/") { e.preventDefault(); uiKit.openSearch(); }
