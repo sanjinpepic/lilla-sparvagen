@@ -24,11 +24,13 @@ export * from "./carflow.js";
 export * from "./disruptions.js";
 export * from "./intercity.js";
 import { runDecline } from "./urban.js";
+import { hasLevelRoads, roadSteps } from "./roadlevels.js";
 export * from "./urban.js";
 export * from "./townhall.js";
 export * from "./relief.js";
 export * from "./creative.js";
 export * from "./linetools.js";
+export * from "./roadlevels.js";
 
 export const N = 1, E = 2, S = 4, WEST = 8, HAS = 16, TUNNEL = 32;
 export const DIRS = [
@@ -1435,7 +1437,7 @@ export function serialize(st) {
   const o = { ...st, events: [], format: SAVE_FORMAT };
   o.stations = st.stations.map((s) => (s.waiting?.length ? { ...s, waiting: s.waiting.map(packPassenger) } : s));
   o.vehicles = st.vehicles.map((v) => (v.load?.length ? { ...v, load: v.load.map(packPassenger) } : v));
-  for (const k of ["level", "variant", "use", "landmark", "track", "deep", "high", "zone", "road", "roadType", "roadDir", "fast", "streetRule", "streetSign", "grownLv"]) if (st[k]) o[k] = Array.from(st[k]);
+  for (const k of ["level", "variant", "use", "landmark", "track", "deep", "high", "zone", "road", "roadType", "roadDir", "fast", "streetRule", "streetSign", "grownLv", "roadUp", "roadDown"]) if (st[k]) o[k] = Array.from(st[k]);
   return JSON.stringify(o);
 }
 
@@ -1459,6 +1461,7 @@ export function deserialize(json) {
   o.streetRule = o.streetRule ? Uint8Array.from(o.streetRule) : new Uint8Array(W * H);
   o.streetSign = o.streetSign ? Uint8Array.from(o.streetSign) : new Uint8Array(W * H);
   o.grownLv = o.grownLv ? Uint8Array.from(o.grownLv) : new Uint8Array(W * H); // older saves: what grew before stays for good
+  for (const k of ["roadUp", "roadDown"]) if (o[k]) o[k] = Uint8Array.from(o[k]); // roads up on viaducts and down in tunnels
   if (o.mode === "free") { o.creative = true; topUp(o); } // free build is creative mode (older free saves too)
   o.junctionCtl ??= {};
   o.works ??= [];
@@ -1988,6 +1991,17 @@ export const busDrives = (st, i) => roadOk(st, i);
 export function roadBfs(st, a, b) {
   const start = idx(a.x, a.y), goal = idx(b.x, b.y);
   if (start === goal) return [start];
+  if (hasLevelRoads(st)) {
+    // roads up on viaducts and down in tunnels: the search takes all three layers (nodes as for track)
+    const prev = new Int32Array(W * H * 3).fill(-1);
+    prev[start] = start;
+    const q = [start], ok = (n) => n === goal || roadOk(st, n);
+    for (let h = 0; h < q.length && prev[goal] === -1; h++) for (const [n] of roadSteps(st, q[h], ok)) if (prev[n] === -1) { prev[n] = q[h]; q.push(n); }
+    if (prev[goal] === -1) return null;
+    const path = [goal];
+    while (path[path.length - 1] !== start) path.push(prev[path[path.length - 1]]);
+    return path.reverse();
+  }
   const prev = new Int32Array(W * H).fill(-1);
   prev[start] = start;
   const q = [start];

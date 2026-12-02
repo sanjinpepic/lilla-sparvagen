@@ -3,7 +3,7 @@
 import { CITY, DISTRICTS, H, W, ZONE } from "./map.js";
 import { freightRelief } from "./intercity.js";
 import { megaBoost, megaCarMult } from "./townhall.js";
-import { BIKE_CAP, BIKE_SHARE, CAR_BRIDGE, CAR_CO2, CAR_OWNERSHIP, CONGESTION, DISTRICT_CENTERS, GOODS_PER_JOB, KM_PER_TILE, LORRY_CO2, RAIN_BIKES, RAIN_WALK, SIGN_COST, STREET_CAP, TRAFFIC_EVERY, TRIPS_PER_HOME, TUNNEL, catchmentTiles, coverage, ctlAt, demandAt, districtBuilt, drivable, emit, eraDemand, groupOf, highwayPull, idx, isHead, isHighway, lineById, oilCrisis, oneWayOk, reachOf, roadTypeAt, routesNow, runningLines, stationById, timeOf, traffic, updateAutoLights, updateResidents, walkClose, HAS } from "./world.js";
+import { BIKE_CAP, BIKE_SHARE, CAR_BRIDGE, CAR_CO2, CAR_OWNERSHIP, CONGESTION, DISTRICT_CENTERS, GOODS_PER_JOB, KM_PER_TILE, LORRY_CO2, RAIN_BIKES, RAIN_WALK, SIGN_COST, STREET_CAP, TRAFFIC_EVERY, TRIPS_PER_HOME, TUNNEL, catchmentTiles, coverage, ctlAt, demandAt, districtBuilt, drivable, emit, eraDemand, hasLevelRoads, rampBlocks, roadSteps, roadLvType, lvOfLayer, ROAD_TYPES, groupOf, highwayPull, idx, isHead, isHighway, lineById, oilCrisis, oneWayOk, reachOf, roadTypeAt, routesNow, runningLines, stationById, timeOf, traffic, updateAutoLights, updateResidents, walkClose, HAS } from "./world.js";
 
 // ---------------------------------------------------------------- private traffic: who drives where, and how full the streets get
 /** Nearest street tile to (x, y), for cars (or bikes) to start and end at. */
@@ -85,7 +85,8 @@ export const trafficKey = (st) => `${(st.links ?? []).filter((l) => l.mode === "
 /** Work out trips and where the cars go. Cheap enough to redo every couple of game hours. */
 export function updateTraffic(st) {
   const pairs = tripMatrix(st);
-  const flow = new Float32Array(W * H), bikeFlow = new Float32Array(W * H);
+  // (with roads up on viaducts or down in tunnels, the flow has a layer for each: see roadlevels.js)
+  const flow = new Float32Array(W * H * (hasLevelRoads(st) ? 3 : 1)), bikeFlow = new Float32Array(W * H);
   routeFlows(st, pairs, (p) => p.car + p.goods, flow, false);
   routeFlows(st, pairs, (p) => p.bike, bikeFlow, true);
   const sum = (k) => pairs.reduce((a, p) => a + p[k], 0);
@@ -114,7 +115,8 @@ function routeFlows(st, pairs, amount, flow, bikes) {
     if (from < 0) continue;
     // one search over the streets from this district reaches all the others; cars weigh each
     // street (a 30 zone is slower, a "no through traffic" street is for its own residents)
-    const prev = new Int32Array(W * H).fill(-2), dist = new Int32Array(W * H).fill(1 << 30);
+    const levels = !bikes && hasLevelRoads(st), WH = W * H;
+    const prev = new Int32Array(WH * (levels ? 3 : 1)).fill(-2), dist = new Int32Array(WH * (levels ? 3 : 1)).fill(1 << 30);
     prev[from] = -1;
     dist[from] = 0;
     const buckets = [[from]];
@@ -124,6 +126,17 @@ function routeFlows(st, pairs, amount, flow, bikes) {
       for (let qi = 0; qi < bq.length; qi++) {
         const i = bq[qi];
         if (dist[i] !== d) continue;
+        if (levels) {
+          // up on a viaduct or down in a tunnel, or onto one from its ramp
+          const onLevel = i >= WH;
+          for (const [j] of roadSteps(st, i, (n) => drivable(st, n) && st.streetRule?.[n] !== 2)) {
+            if (!onLevel && j < WH) continue; // (along the street: below, as ever)
+            const t = j >= WH ? roadLvType(st, j % WH, lvOfLayer((j / WH) | 0)) : -1;
+            const nd = d + (t >= 0 ? ROAD_TYPES[t].step : roadTypeAt(st, j).step);
+            if (nd < dist[j]) { dist[j] = nd; prev[j] = i; (buckets[nd] ??= []).push(j); }
+          }
+          if (onLevel) continue;
+        }
         const x = i % W, y = (i / W) | 0;
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           // the next street tile; the city's own bridges carry cars over short stretches of water
@@ -134,6 +147,7 @@ function routeFlows(st, pairs, amount, flow, bikes) {
             if (nx < 0 || ny < 0 || nx >= W || ny >= H) break;
             const j = idx(nx, ny);
             if (drivable(st, j)) {
+              if (levels && k === 1 && rampBlocks(st, i, j, dx, dy)) break; // a ramp: up or down, not on along the street
               if (bikes ? !isHighway(st, j) : st.streetRule?.[j] !== 2 && oneWayOk(st, j, dx, dy)) {
                 // in half-tile steps: a highway is quick, so the traffic heads for it
                 const nd = d + k * (bikes ? 2 : roadTypeAt(st, j).step) + (bikes ? 0 : SIGN_COST[st.streetSign?.[j] ?? 0]);
@@ -151,7 +165,7 @@ function routeFlows(st, pairs, amount, flow, bikes) {
       let i = nearestStreet(st, d.x, d.y, bikes);
       if (i < 0 || prev[i] === -2) continue;
       const n0 = amount(p);
-      for (let n = 0; i >= 0 && n < W * H; n++) { flow[i] += n0; i = prev[i]; }
+      for (let n = 0; i >= 0 && n < W * H * 3; n++) { flow[i] += n0; i = prev[i]; }
     }
   }
 }

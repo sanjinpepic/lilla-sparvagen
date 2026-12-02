@@ -3790,3 +3790,45 @@ describe("one station for metro and buses", () => {
     expect(G.headOf(st, far.id).name).toBe(metro.name);
   });
 });
+
+describe("roads up on viaducts and down in tunnels", () => {
+  test("a road viaduct and a road tunnel: ramps on a straight street, buses and cars find them", () => {
+    const st: any = newGame();
+    st.money = 1e7;
+    const tryLevel = (lv: number) => {
+      for (let x = 10; x < 80; x++) {
+        const tiles = lPath(x, STREET_Y, x + 5, STREET_Y);
+        if (G.planRoadLevel(st, tiles, "street", lv).ok) return tiles;
+      }
+      return null;
+    };
+    const up = tryLevel(1);
+    expect(up).not.toBeNull();
+    const r = G.buildRoadLevel(st, up, "street", 1);
+    expect(r.ok).toBe(true);
+    const [sx, sy] = up![0], mid = up![2];
+    // the ends are ramps (the street stays), the tiles between are up on the deck
+    expect(G.hasRoadLv(st, G.idx(sx, sy), 1)).toBe(false);
+    expect(G.roadRampAt(st, G.idx(sx, sy))?.lv).toBe(1);
+    expect(G.hasRoadLv(st, G.idx(mid[0], mid[1]), 1)).toBe(true);
+    // from the ramp, the way on is up
+    const steps = G.roadSteps(st, G.idx(sx, sy), () => true);
+    expect(steps.some(([n]: number[]) => n >= W * H)).toBe(true);
+    // a bus finds its way along it, end to end
+    const p = G.roadBfs(st, { x: sx, y: sy }, { x: up![5][0], y: up![5][1] });
+    expect(p).not.toBeNull();
+    // car traffic is worked out over all three layers without trouble
+    expect(() => G.updateTraffic(st)).not.toThrow();
+    // a tunnel elsewhere along the same street, under it all
+    const down = tryLevel(-1);
+    if (down) expect(G.buildRoadLevel(st, down, "boulevard", -1).ok).toBe(true);
+    // and it saves and loads
+    const back = G.deserialize(G.serialize(st));
+    expect(G.hasRoadLv(back, G.idx(mid[0], mid[1]), 1)).toBe(true);
+    // the bulldozer takes a tile of it off, with half back
+    const before = st.money;
+    expect(G.removeRoadLevel(st, mid[0], mid[1], 1).ok).toBe(true);
+    expect(st.money).toBeGreaterThan(before);
+    expect(G.hasRoadLv(st, G.idx(mid[0], mid[1]), 1)).toBe(false);
+  });
+});
