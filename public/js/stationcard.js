@@ -1,6 +1,8 @@
-// The station card: a small card beside a station you click on the map, the way city builders do
-// it. The numbers that matter as icons, the lines that call there, the platform each line uses,
-// and the few things you do often (upgrade, plan a trip). "More" opens the full Station page.
+// The map cards: a small card beside what you click on the map, the way city builders do it.
+//   a station: the numbers that matter as icons, the lines that call there, the platform each line
+//     uses, and the few things you do often (upgrade, plan a trip); "More" opens the Station page
+//   a tram, bus or boat: its line, how full, where it's going, its condition; ride along, sell
+//   a line (click its track): how it's doing, its money, one more vehicle, open or edit it
 import * as G from "./world.js";
 import { icon } from "./icons.js";
 import { play } from "./audio.js";
@@ -9,13 +11,14 @@ import { play } from "./audio.js";
  * focusLine (the line you're working on, or null), checkpoint, history, updateUndoButtons, flashHint, deselect. */
 export function createStationCard(ctx) {
   let id = null, lastHtml = "", lastFill = 0;
+  let mode = "station", vid = null, lid = null, at = null; // what the card is about (and where, for a line)
   const card = document.createElement("div");
   card.className = "stCard board";
   card.hidden = true;
   card.setAttribute("role", "dialog");
   document.body.appendChild(card);
 
-  function html(s) {
+  function stationHtml(s) {
     const st = ctx.st, lvl = G.stationLevel(s), tier = s.tier ?? 0, next = G.STATION_LEVELS[tier + 1];
     const n = s.waiting.length, full = n / Math.max(1, lvl.cap);
     const grumpy = s.waiting.filter((p) => st.t - p.t0 > lvl.patience * 0.65).length;
@@ -98,16 +101,83 @@ export function createStationCard(ctx) {
     else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
     if (!card.hidden) fill(true);
   }
+  const meter = (f) => `<span class="meter${f > 0.9 ? " hot" : f > 0.7 ? " warm" : ""}"><i style="width:${Math.round(Math.min(1, f) * 100)}%"></i></span>`;
+  function vehicleHtml(v) {
+    const st = ctx.st, l = G.lineById(st, v.line), m = ctx.MODEL[v.type] ?? ctx.MODEL.tram;
+    const cap = G.VEHICLES[v.type]?.cap ?? m.cap, full = v.load.length / Math.max(1, cap), cond = Math.round((v.cond ?? 1) * 100);
+    const next = l && !v.depot ? ctx.nextStopOf(v, l) : null;
+    const state = v.broken > 0 ? `<span class="scStat bad">${icon("alert", 15)}<b>Broken down</b></span>` : v.depot ? `<span class="scStat">${icon("depot", 15)}<b>${v.trip ? "Leaving the depot" : "In the depot"}</b></span>` : "";
+    return `<button class="scX" type="button" data-sc="close" aria-label="Close">${icon("close", 15)}</button>
+      <div class="scHead">${l ? `<button type="button" class="chip" style="background:${l.color}" data-scline="${l.id}" title="Open line ${l.number}">${l.number}</button>` : ""}<b class="scName">${ctx.esc(m.short ?? m.name)}</b></div>
+      <small class="scSub">${ctx.esc(m.city ?? "")}${l ? ` · ${ctx.esc(ctx.lineSummary(l).name)}` : ""}</small>
+      <div class="scStats">
+        <span class="scStat wide" title="Aboard / room">${icon("people", 15)}<b>${v.load.length}<small>/${cap}</small></b>${meter(full)}</span>
+        <span class="scStat${cond < 50 ? " bad" : cond < 75 ? " warn" : ""}" title="Condition: worn vehicles break down more">${icon("wrench", 15)}<b>${cond}%</b></span>
+        ${state}
+      </div>
+      ${next ? `<div class="scNext"><small>Next stop</small><b>${ctx.esc(G.headOf(st, next.id)?.name ?? next.name)}</b></div>` : ""}
+      <div class="scBtns">
+        <button class="btn dark small" type="button" data-sc="follow">${icon("camera", 14)} Ride along</button>
+        <button class="btn ghost small" type="button" data-sc="cab" title="The driver's seat">${icon("tram", 14)} Cab</button>
+        <button class="btn danger small" type="button" data-sc="sell" title="Sell for ${ctx.kr((G.VEHICLES[v.type]?.cost ?? 0) / 2)}">Sell</button>
+      </div>`;
+  }
+  function lineHtml(l) {
+    const st = ctx.st, sum = ctx.lineSummary(l), b = sum.books, net = b.fares - b.run;
+    const ends = [l.stations[0], l.stations[l.stations.length - 1]].map((q) => ctx.esc(G.headOf(st, q)?.name ?? "?"));
+    const others = at ? G.linesThrough(st, at.x, at.y).filter((q) => q.id !== l.id) : [];
+    const every = sum.ls ? Math.max(1, Math.round(sum.ls.every)) : null;
+    const street = at && st.zone[G.idx(at.x, at.y)] === 1;
+    return `<button class="scX" type="button" data-sc="close" aria-label="Close">${icon("close", 15)}</button>
+      <div class="scHead"><span class="chip" style="background:${l.color}">${l.number}</span><b class="scName">${sum.name}</b><span class="lrStatus ${sum.status.cls}">${ctx.esc(sum.status.text)}</span></div>
+      <small class="scSub">${ends[0]} ${l.loop ? "↻" : "⇄"} ${ends[1]} · ${l.stations.length} stops</small>
+      <div class="scStats">
+        <span class="scStat" title="Vehicles">${icon(l.ferry ? "boat" : l.bus ? "bus" : "tram", 15)}<b>${sum.vs.length}</b></span>
+        ${every ? `<span class="scStat" title="A vehicle every … minutes">${icon("clock", 15)}<b>${every}<small> min</small></b></span>` : ""}
+        ${sum.ls ? `<span class="scStat wide" title="How full">${icon("people", 15)}<b>${Math.round(sum.ls.load * 100)}%</b>${meter(sum.ls.load)}</span>` : ""}
+        <span class="scStat${net < 0 ? " bad" : ""}" title="${b.week ? "Last week" : "This week so far"}: fares ${ctx.kr(b.fares)}, running ${ctx.kr(b.run)}">${icon("coin", 15)}<b>${net >= 0 ? "+" : "−"}${ctx.krShort(Math.abs(net))}</b></span>
+        <span class="scStat" title="Riders a week">${icon("ticket", 15)}<b>${sum.riders >= 10000 ? `${Math.round(sum.riders / 1000)}k` : sum.riders.toLocaleString("sv-SE")}</b></span>
+      </div>
+      ${others.length ? `<div class="scLine wrap"><small class="muted">Also here:</small>${others.map((q) => `<button type="button" class="chip" style="background:${q.color}" data-scswap="${q.id}" title="Line ${q.number}">${q.number}</button>`).join("")}</div>` : ""}
+      <div class="scBtns">
+        ${l.intercity || l.freight ? "" : `<button class="btn dark small" type="button" data-act="shop" data-line="${l.id}">${icon("cart", 14)} Add a vehicle</button>`}
+        <button class="btn ghost small" type="button" data-scline="${l.id}">Open</button>
+        ${l.intercity || l.freight ? "" : `<button class="btn ghost small" type="button" data-sc="edit">${icon("line", 14)} Edit</button>`}
+        ${street ? `<button class="btn ghost small" type="button" data-sc="street" title="What kind of street, how busy">${icon("road", 14)} Street</button>` : ""}
+      </div>`;
+  }
   function fill(force = false) {
-    const s = id != null && G.headOf(ctx.st, id);
-    if (!s) { hide(); return; }
-    const h = html(s);
+    let h;
+    if (mode === "vehicle") {
+      const v = ctx.st.vehicles.find((q) => q.id === vid);
+      if (!v) { hide(); return; }
+      h = vehicleHtml(v);
+    } else if (mode === "line") {
+      const l = G.lineById(ctx.st, lid);
+      if (!l) { hide(); return; }
+      h = lineHtml(l);
+    } else {
+      const s = id != null && G.headOf(ctx.st, id);
+      if (!s) { hide(); return; }
+      h = stationHtml(s);
+    }
     if (force || h !== lastHtml) { card.innerHTML = h; lastHtml = h; }
     lastFill = performance.now();
   }
   function show(sid) {
+    open("station");
     id = G.groupOf(ctx.st, sid);
+    reveal();
+  }
+  function showVehicle(v) { open("vehicle"); vid = v; reveal(); }
+  function showLine(l, tile) { open("line"); lid = l; at = tile ?? null; ctx.lineFocus(l); reveal(); }
+  function open(m) {
+    if (mode === "line" && lid != null) ctx.lineFocus(null);
+    mode = m; id = vid = lid = null;
+  }
+  function reveal() {
     card.hidden = false;
+    card.dataset.mode = mode;
     card.classList.remove("in");
     fill(true);
     place();
@@ -117,15 +187,25 @@ export function createStationCard(ctx) {
   function hide() {
     if (card.hidden) return;
     card.hidden = true;
-    id = null;
+    open("station");
   }
   /** Beside the station on screen, kept inside the window; hidden while the station is off screen. */
   function place() {
-    if (card.hidden || id == null) return;
-    const ps = G.platformsOf(ctx.st, id);
-    if (!ps.length) { hide(); return; }
-    const cx = ps.reduce((a, p) => a + p.x, 0) / ps.length, cy = ps.reduce((a, p) => a + p.y, 0) / ps.length;
-    const p = ctx.R.project(cx, cy, 0.4);
+    if (card.hidden) return;
+    let cx, cy, hgt = 0.4;
+    if (mode === "vehicle") {
+      const v = ctx.st.vehicles.find((q) => q.id === vid), pos = v && G.vehiclePosition(ctx.st, v);
+      if (!pos) { hide(); return; }
+      [cx, cy, hgt] = [pos.x, pos.y, 0.6];
+    } else if (mode === "line") {
+      if (!at) { card.style.visibility = ""; return; }
+      [cx, cy] = [at.x, at.y];
+    } else {
+      const ps = id != null ? G.platformsOf(ctx.st, id) : [];
+      if (!ps.length) { hide(); return; }
+      cx = ps.reduce((a, p) => a + p.x, 0) / ps.length; cy = ps.reduce((a, p) => a + p.y, 0) / ps.length;
+    }
+    const p = ctx.R.project(cx, cy, hgt);
     card.style.visibility = p.visible ? "" : "hidden";
     const w = card.offsetWidth, h = card.offsetHeight, pad = 12;
     const panel = ctx.$("panel").getBoundingClientRect();
@@ -146,8 +226,20 @@ export function createStationCard(ctx) {
 
   card.addEventListener("click", (e) => {
     const b = e.target.closest("button");
-    if (!b || id == null) return;
-    if (b.dataset.sc === "close") { play("click"); hide(); ctx.deselect(); return; }
+    if (!b || card.hidden) return;
+    if (b.dataset.sc === "close") { play("click"); const was = mode; hide(); if (was === "station") ctx.deselect(); return; }
+    // a vehicle's buttons
+    if (b.dataset.sc === "follow" || b.dataset.sc === "cab") { const v = vid; hide(); ctx.startFollow(v); if (b.dataset.sc === "cab") ctx.toggleCab("cab"); return; }
+    if (b.dataset.sc === "sell") {
+      ctx.checkpoint("sell vehicle");
+      const r = G.sellVehicle(ctx.st, vid);
+      if (r?.ok === false) { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); return; }
+      play("bulldoze"); hide(); ctx.renderPanel(); return;
+    }
+    // a line's
+    if (b.dataset.sc === "edit") { const l = lid; hide(); ctx.setTab("lines"); ctx.openLinePage(l); ctx.startEdit(l); return; }
+    if (b.dataset.sc === "street") { const t = at; hide(); ctx.roadInfo(t); return; }
+    if (b.dataset.scswap) { play("click"); showLine(Number(b.dataset.scswap), at); return; }
     if (b.dataset.sc === "more") { play("click"); ctx.setTab("info"); hide(); return; }
     if (b.dataset.sc === "drop") { dropFromLine(Number(b.dataset.line), id); return; }
     if (b.dataset.sc === "split") { splitAt(Number(b.dataset.line), id); return; }
@@ -165,5 +257,5 @@ export function createStationCard(ctx) {
     if (b.dataset.act) { ctx.runAct(b); fill(true); }
   });
 
-  return { show, hide, update, dropFromLine, splitAt, canSplitAt, get id() { return id; } };
+  return { show, showVehicle, showLine, hide, update, dropFromLine, splitAt, canSplitAt, get id() { return id; }, get open() { return !card.hidden; } };
 }

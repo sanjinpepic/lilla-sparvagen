@@ -1476,3 +1476,11 @@ button.chip:hover { transform: translateY(-1px); filter: brightness(1.08); }
   .tab-body.pageIn > *, .catPanel:not([hidden]), .ctxMenu, .stCard.in { animation: none; }
   .btn, .chip, .lineRow, .seg, .tab { transition: none; }
 }
+.scSub { display: block; margin-top: 2px; color: var(--muted); font-weight: 700; font-size: 12px; }
+.scStat.wide .meter { width: 46px; }
+.scNext { display: flex; flex-direction: column; margin-top: 8px; padding: 6px 9px; border-radius: 10px; background: var(--cream-2); }
+.scNext small { font: 800 10.5px var(--font-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.scNext b { font: 400 16px var(--font-display); color: var(--navy); }
+.stCard .scHead .lrStatus { margin-left: auto; }
+.stCard[data-mode="line"] .scHead { padding-right: 28px; }
+.scStat .meter { background: rgb(255 255 255 / 0.75); }

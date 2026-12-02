@@ -1146,6 +1146,7 @@ function runAct(b) {
     setTab,
     renderPanel,
     runAct,
+    lineSummary: (l) => { const vs = ctx.st.vehicles.filter((v) => v.line === l.id), ls = lineStats(l); return { vs, ls, status: lineStatus(l, vs, ls), books: booksOf(l), riders: riders(l), name: lineName(l) }; },
     setCollapsed,
     panelLine: () => openLine,
     whenOf,

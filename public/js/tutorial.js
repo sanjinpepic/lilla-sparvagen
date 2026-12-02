@@ -79,7 +79,7 @@ export const TUTORIAL = [
   },
   {
     title: "Let it run",
-    text: "Make sure the clock is running (<kbd>Space</kbd> pauses). Watch people board: every fare pops up as a coin. Click a tram to ride along, <kbd>C</kbd> for the driver's seat.",
+    text: "Make sure the clock is running (<kbd>Space</kbd> pauses). Watch people board: every fare pops up as a coin. Click a tram to see how it's doing, then <b>Ride along</b>: <kbd>C</kbd> for the driver's seat.",
     target: '.lever[data-speed="1"]',
     done: ({ st }) => own(st).vehicles.reduce((a, v) => a + (v.trips ?? 0), 0) >= 3,
   },

@@ -155,6 +155,9 @@ const stationCard = createStationCard({
   get updateUndoButtons() { return updateUndoButtons; }, get flashHint() { return flashHint; },
   deselect: () => { selected = null; syncLabels(true); renderPanel(); },
   get renderPanel() { return renderPanel; },
+  get startFollow() { return startFollow; }, get toggleCab() { return toggleCab; }, get roadInfo() { return roadInfo; }, get shopCard() { return shopCard; },
+  get lineSummary() { return lineSummary; }, get startEdit() { return startEdit; }, get nextStopOf() { return nextStopOf; }, get krShort() { return krShort; }, get MODEL() { return MODEL; },
+  lineFocus: (id) => { R.setLineView(id != null || tool === "line" || tool === "edit"); R.setLineFocus(id); },
   // the line you're working on: being edited, or open in the Lines tab
   focusLine: () => G.lineById(st, editing) ?? (tab === "lines" && panelLine() != null ? G.lineById(st, panelLine()) : null),
 });
@@ -332,9 +335,9 @@ const TRAFFIC_COLORS = { zone30: "#f2a516", nothrough: "#d0021b", nosign: "#8a9a
 const SUB_OF = { traffic: ["roads", "traffic"], track: ["transport", "train"], station: ["transport", "tram"], depot: ["transport", "tram"], tunnel: ["transport", "metro"], road: ["roads", "roads"], streets: ["roads", "rules"] };
 const STREET_COLORS = { lane: "#c2372b", carfree: "#d2a447", bike: "#3fa66b", cycle: "#2f7fd0", normal: "#7d8790" };
 const TOUCH = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
-const TOUCH_HINTS = { look: "Drag to move · two fingers to zoom and turn · tap a tram to ride along." };
+const TOUCH_HINTS = { look: "Drag to move · two fingers to zoom and turn · tap a tram or a line for its card." };
 const TOOL_HINTS = {
-  look: "Drag to move · right-drag to turn · scroll to zoom · click a tram to ride along. Press <kbd>?</kbd> for all controls.",
+  look: "Drag to move · right-drag to turn · scroll to zoom · click a tram, a stop or a line for its card. Press <kbd>?</kbd> for all controls.",
   track: "Draw track: it follows your mouse tile by tile. Hold <kbd>Shift</kbd> for a straight line, drag back to undo, right-click to cancel.",
   tunnel: "Draw a tunnel. The city above stays put, street track too: the tunnel passes under it. Start or end on street track to join it (leave one straight tile before the mouth for the ramp).",
   station: "Click track, a bend, a bridge or a tunnel. Right beside an existing station, across the track, it becomes another platform. Drag a station to move it.",
@@ -790,7 +793,7 @@ function previewFor(e, tile) {
     R.setPreview([], true);
     const vid = drag ? null : R.pickVehicle(e.clientX, e.clientY);
     const v = vid != null && st.vehicles.find((q) => q.id === vid);
-    if (v) { canvas.style.cursor = "pointer"; tipAt(e, `${(MODEL[v.type] ?? MODEL.tram).name} · line ${G.lineById(st, v.line)?.number} · click to ride along`); return; }
+    if (v) { canvas.style.cursor = "pointer"; tipAt(e, `${(MODEL[v.type] ?? MODEL.tram).name} · line ${G.lineById(st, v.line)?.number} · click for its card`); return; }
     const u = drag ? null : R.pickUnit(e.clientX, e.clientY, 12);
     if (u) { canvas.style.cursor = "pointer"; tipAt(e, { car: "A car: click to see where it's going", goods: "A delivery: click to see where it's going", bike: "A cyclist: click to see where they're going", rider: "Waiting to ride: click to see where they're going" }[u.kind]); return; }
     canvas.style.cursor = "";
@@ -963,7 +966,7 @@ canvas.addEventListener("pointerup", (e) => {
   } else if (tool === "look" && !d.moved) {
     if (R.following?.cab) return;
     const vid = R.pickVehicle(e.clientX, e.clientY);
-    if (vid != null) { closeUnit(); startFollow(vid); return; }
+    if (vid != null) { closeUnit(); stationCard.showVehicle(vid); play("click"); return; }
     const s = G.stationAt(st, tile.x, tile.y);
     // on a stop, the stop (its waiting riders only when you're zoomed right in on them)
     const close = R.camera.position.distanceTo(R.controls.target) < 5;
@@ -971,7 +974,9 @@ canvas.addEventListener("pointerup", (e) => {
     if (u) { showUnit(u); stationCard.hide(); return; }
     closeUnit();
     selected = s ? G.groupOf(st, s.id) : null;
+    const onTrack = s ? [] : G.linesThrough(st, tile.x, tile.y);
     if (s) { stationCard.show(s.id); play("click"); }
+    else if (onTrack.length) { stationCard.showLine(onTrack[0].id, tile); play("click"); } // a line's track: the line's card
     else { stationCard.hide(); if (st.zone[G.idx(tile.x, tile.y)] === ZONE.STREET) roadInfo(tile); } // a street: what kind, how busy, what it does
     syncLabels(true);
     renderPanel();
@@ -1205,7 +1210,7 @@ window.addEventListener("keydown", (e) => {
   else if (k === "f" && selected) { const s = G.stationById(st, selected); if (s) R.flyTo(s.x, s.y, 9); }
   else if (k === "tab") { e.preventDefault(); const tabs = ["goals", "lines", "info", "stats", "city"]; setTab(tabs[(tabs.indexOf(tab) + (e.shiftKey ? 4 : 1)) % 5]); }
   else if (k === "escape" && $("unitCard") && !$("unitCard").hidden) closeUnit();
-  else if (k === "escape" && stationCard.id != null) { stationCard.hide(); selected = null; syncLabels(true); renderPanel(); }
+  else if (k === "escape" && stationCard.open) { stationCard.hide(); selected = null; syncLabels(true); renderPanel(); }
   else if (k === "escape") { if (drag || (tool === "line" && lineDraft.length) || tool !== "look") cancelAction(); else menuCard(); }
 });
 window.addEventListener("keyup", (e) => held.delete(gameKey(e)));
@@ -1279,7 +1284,7 @@ $("problemBtn").addEventListener("click", () => toggleProblems());
 syncMute();
 
 // panels: see panels.js
-const { setTab, renderPanel, runAct, setCollapsed, panelLine, whenOf, toggleTrafficView, syncEventMarkers, openLinePage } = createPanels({
+const { setTab, renderPanel, runAct, setCollapsed, panelLine, lineSummary, whenOf, toggleTrafficView, syncEventMarkers, openLinePage } = createPanels({
   get $() { return $; }, get GAME_HOUR() { return GAME_HOUR; }, get R() { return R; }, get toggleLandUse() { return toggleLandUse; }, get startFollow() { return startFollow; },
   get applyEdit() { return applyEdit; }, get checkpoint() { return checkpoint; },
   get doBulldoze() { return doBulldoze; }, get editing() { return editing; }, get editAppend() { return editAppend; }, set editAppend(v) { editAppend = v; showHint(); renderPanel(); }, get dropStopAt() { return dropStopAt; }, get esc() { return esc; },

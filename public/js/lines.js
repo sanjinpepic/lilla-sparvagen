@@ -586,3 +586,8 @@ export function setStationLevel(st, id, level) {
   if (!done.length) return { ok: false, reason: `Line${failed.length > 1 ? "s" : ""} ${failed.join(", ")} can't reach that level here.` };
   return { ok: true, done, failed };
 }
+/** The lines whose route runs over tile (x, y), on any level: the busiest first. */
+export function linesThrough(st, x, y) {
+  const n = (l) => st.vehicles.filter((v) => v.line === l.id).length;
+  return st.lines.filter((l) => !l.intercity && !l.freight && l.path?.some((p) => p[0] === x && p[1] === y)).sort((a, b) => n(b) - n(a));
+}
