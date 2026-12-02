@@ -226,7 +226,21 @@ export function createCityscape(ctx) {
       if (modern || r(6) < 0.18) {
         out.push({ t: "flat", w: 1.0, d: 1.0, h: 0.05, y: h, color: modern ? "#7d878b" : "#5c6569" });
       } else {
-        out.push({ t: "pitch", w: 1.0, d: 1.0, h: 0.3, y: h, color: choose(ROOFS.city, r(5)), rot: facesNS ? Math.PI / 2 : 0 });
+        const roofCol = choose(ROOFS.city, r(5));
+        out.push({ t: "pitch", w: 1.0, d: 1.0, h: 0.3, y: h, color: roofCol, rot: facesNS ? Math.PI / 2 : 0 });
+        // dormers on the street side of the roof: a little gabled window each, poking out of the slope
+        const toward = facesNS ? (sides.includes("S") ? 1 : -1) : (sides.includes("E") ? 1 : -1);
+        const nDorm = r(12) < 0.7 ? 2 : 1;
+        for (let k = 0; k < nDorm; k++) {
+          const along = nDorm === 1 ? 0 : (k - 0.5) * 0.46, out_ = toward * 0.22;
+          const dx = facesNS ? along : out_, dz = facesNS ? out_ : along;
+          const facade = out[0].color;
+          out.push({ t: "body", style: "none", w: facesNS ? 0.13 : 0.12, d: facesNS ? 0.12 : 0.13, h: 0.11, y: h + 0.02, dx, dz, color: facade });
+          out.push({ t: "pitch", w: 0.15, d: 0.15, h: 0.06, y: h + 0.13, dx, dz, color: roofCol, rot: facesNS ? 0 : Math.PI / 2 });
+          // its window, on the face towards the street
+          const fx = facesNS ? 0 : toward * 0.062, fz = facesNS ? toward * 0.062 : 0;
+          out.push({ t: "flat", w: facesNS ? 0.065 : 0.006, d: facesNS ? 0.006 : 0.065, h: 0.06, y: h + 0.045, dx: dx + fx, dz: dz + fz, color: "#3b5266" });
+        }
         for (let k = 0; k < 1 + (r(8) < 0.5 ? 1 : 0); k++) {
           const off = (r(9 + k) - 0.5) * 0.6;
           out.push({ t: "body", style: "none", w: 0.08, d: 0.08, h: 0.22, y: h + 0.08, dx: facesNS ? off : 0.18, dz: facesNS ? 0.18 : off, color: "#8a4b3a" });
@@ -556,22 +570,63 @@ transformed.z += cos(windT * 0.9 + tph * 0.8) * tk * 0.5;`;
     if (bldGroup) ctx.world.remove(bldGroup);
     bldGroup = new THREE.Group();
     buildingIndex.clear();
-    const lists = { body: [], pitch: [], flat: [], trunk: [], crown: [], glass: [], frame: [] };
+    const lists = { body: [], pitch: [], flat: [], trunk: [], crown: [], glass: [], frame: [], trim: [], gable: [] };
     const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     const push = (kind, i, pos, rotY, scale, color) => lists[kind].push({ i, pos, rotY, scale, color });
+    // the trim that makes a house read as one: a cornice where the wall meets the roof, a plinth at
+    // its foot, a band over the ground floor, pilasters at the corners of the older houses, and a
+    // ridge along a pitched roof. Light mouldings on painted and brick houses, dark on modern ones.
+    const tc = new THREE.Color(), LIGHT = new THREE.Color("#f4efe4"), DARK = new THREE.Color("#34383b");
+    const shade = (col, to, f) => "#" + tc.set(col ?? "#cccccc").lerp(to, f).getHexString();
+    const trimsFor = (i, sp, p, rot) => {
+      const st = sp.style;
+      if (!["city", "old", "modern", "apt", "shop", "villa"].includes(st) || sp.h < 0.2) return;
+      const cosR = Math.cos(rot), sinR = Math.sin(rot);
+      const add = (lx, ly, lz, w, h, d, color) => push("trim", i, new THREE.Vector3(p.x + lx * cosR + lz * sinR, p.y + ly, p.z - lx * sinR + lz * cosR), rot, new THREE.Vector3(w, h, d), color);
+      const sober = st === "modern" || st === "apt" || st === "shop";
+      const T = sober ? shade(sp.color, DARK, 0.5) : shade(sp.color, LIGHT, 0.62);
+      // the cornice, standing out all round
+      const ch = st === "villa" ? 0.022 : st === "old" ? 0.032 : 0.038;
+      add(0, sp.h - ch, 0, sp.w + 0.04, ch, sp.d + 0.04, T);
+      if (st !== "villa" && !sober) add(0, sp.h - ch - 0.012, 0, sp.w + 0.018, 0.012, sp.d + 0.018, shade(sp.color, DARK, 0.25)); // its shadow line
+      // the plinth: darker stone at the foot
+      add(0, 0, 0, sp.w + 0.016, st === "villa" ? 0.025 : st === "old" || st === "city" ? 0.05 : 0.035, sp.d + 0.016, shade(sp.color, DARK, 0.4));
+      // a band over the ground floor
+      const g = st === "city" || st === "modern" ? 0.18 : st === "old" || st === "shop" ? 0.2 : st === "apt" ? 0.15 : 0;
+      if (g && sp.h > g + 0.15) add(0, g - 0.006, 0, sp.w + 0.014, 0.014, sp.d + 0.014, T);
+      // and on the older houses a band at every floor and pilasters at the corners
+      if (st === "city" || st === "old") {
+        const fh = st === "old" ? 0.22 : 0.24;
+        for (let y = g + fh; y < sp.h - ch - 0.08; y += fh) add(0, y - 0.008, 0, sp.w + 0.016, 0.016, sp.d + 0.016, T);
+        for (const [cx, cz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) add(cx * (sp.w / 2), 0.04, cz * (sp.d / 2), 0.034, sp.h - ch - 0.04, 0.034, T);
+      }
+    };
+    const ridgeFor = (i, sp, p, rot, wall) => {
+      // a pitched roof: a slim darker ridge along its top
+      push("trim", i, new THREE.Vector3(p.x, p.y + sp.h - 0.008, p.z), rot, new THREE.Vector3(0.016, 0.011, sp.d + 0.006), shade(sp.color, DARK, 0.4));
+      // and its gable ends are wall, in the wall's colour, not roof
+      if (!wall) return;
+      const cosR = Math.cos(rot), sinR = Math.sin(rot);
+      for (const e of [-1, 1]) {
+        const lz = e * (sp.d / 2 - 0.004);
+        push("gable", i, new THREE.Vector3(p.x + lz * sinR, p.y, p.z + lz * cosR), rot, new THREE.Vector3(sp.w * 0.955, sp.h * 2 * 0.955, 0.012), wall);
+      }
+    };
 
     for (let i = 0; i < W * H; i++) {
       const specs = underViaduct(specsFor(i), i);
       if (!specs.length) continue;
       const [wx, wz] = toWorld(i % W, (i / W) | 0);
+      let wall = null; // the colour of the wall under the next roof
       for (const s of specs) {
         const rot = s.rot ?? 0;
+        if (s.t === "body" && s.style !== "none") wall = s.color;
         const p = new THREE.Vector3(wx + (s.dx ?? 0), LAND_TOP + (s.y ?? 0), wz + (s.dz ?? 0));
         if (s.t === "body") {
           push("body", i, p, rot, new THREE.Vector3(s.w, s.h, s.d), s.color);
-          if (s.style !== "none") windowsFor(i, s, p, rot, lists);
+          if (s.style !== "none") { windowsFor(i, s, p, rot, lists); trimsFor(i, s, p, rot); }
         } else if (s.t === "flat") push("flat", i, p, rot, new THREE.Vector3(s.w, s.h, s.d), roofColor(s.color));
-        else if (s.t === "pitch") push("pitch", i, p, rot, new THREE.Vector3(s.w, s.h * 2, s.d), roofColor(s.color));
+        else if (s.t === "pitch") { push("pitch", i, p, rot, new THREE.Vector3(s.w, s.h * 2, s.d), roofColor(s.color)); ridgeFor(i, s, p, rot, wall); }
         else if (s.t === "tree") {
           const tp = new THREE.Vector3(wx + s.dx, LAND_TOP + (s.y ?? 0), wz + s.dz);
           push("trunk", i, tp, 0, new THREE.Vector3(s.s, s.s, s.s), null);
@@ -588,6 +643,8 @@ transformed.z += cos(windT * 0.9 + tph * 0.8) * tk * 0.5;`;
       crown: new THREE.InstancedMesh(crownGeo, treeMats.crown, Math.max(1, lists.crown.length)),
       frame: new THREE.InstancedMesh(paneGeo, ctx.plainMat("#f7f4ec", { flatShading: false }), Math.max(1, lists.frame.length)),
       glass: new THREE.InstancedMesh(paneGeo.clone(), ctx.windowMat, Math.max(1, lists.glass.length)),
+      trim: new THREE.InstancedMesh(unitBox, ctx.plainMat("#ffffff"), Math.max(1, lists.trim.length)),
+      gable: new THREE.InstancedMesh(prism, ctx.plainMat("#ffffff"), Math.max(1, lists.gable.length)),
     };
     meshes.trunk.customDepthMaterial = meshes.crown.customDepthMaterial = treeMats.depth; // their shadows sway too
     {
@@ -613,7 +670,7 @@ transformed.z += cos(windT * 0.9 + tph * 0.8) * tk * 0.5;`;
       });
       mesh.count = list.length;
       const solid = kind !== "glass" && kind !== "frame";
-      mesh.castShadow = solid;
+      mesh.castShadow = solid && kind !== "trim" && kind !== "gable"; // (too fine to cast a shadow worth its cost)
       mesh.receiveShadow = solid;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       bldGroup.add(mesh);
