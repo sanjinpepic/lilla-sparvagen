@@ -1453,3 +1453,26 @@ body.underground .catTiles[data-sub="traffic"] .tool:not(.active) { opacity: 0.4
 .scFocus .btn.ghost.small { background: var(--cream); }
 .stCard .btn { white-space: nowrap; }
 .scFocus { flex-wrap: wrap; }
+
+/* ---------------------------------------------------------------- motion: pages slide in, things you can press respond */
+.tab-body.pageIn > * { animation: pageIn 0.2s ease-out both; }
+.tab-body.pageIn > :nth-child(2) { animation-delay: 0.02s; } .tab-body.pageIn > :nth-child(3) { animation-delay: 0.04s; } .tab-body.pageIn > :nth-child(4) { animation-delay: 0.06s; } .tab-body.pageIn > :nth-child(n + 5) { animation-delay: 0.08s; }
+.tab-body.pageFwd > * { --from: 14px; } .tab-body.pageBack > * { --from: -14px; } .tab-body.pageTab > * { --from: 0px; }
+@keyframes pageIn { from { opacity: 0; transform: translate(var(--from, 0px), 4px); } }
+.btn { transition: transform 0.08s, box-shadow 0.08s, filter 0.12s, background-color 0.12s; }
+.btn:not(:disabled):hover { transform: translateY(-1px); }
+.btn:not(:disabled):active { transform: translateY(2px) scale(0.98); }
+.chip { transition: transform 0.1s, filter 0.1s; }
+button.chip:hover { transform: translateY(-1px); filter: brightness(1.08); }
+.lineRow { transition: border-color 0.12s, background 0.12s, transform 0.12s; }
+.lineRow:hover { transform: translateX(2px); }
+.seg { transition: background 0.12s, color 0.12s; }
+.tab { transition: background 0.15s, color 0.15s; }
+.catPanel:not([hidden]) { animation: catIn 0.16s ease-out; }
+@keyframes catIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.ctxMenu { animation: scIn 0.12s ease-out; }
+.stat b, #money, #riders { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  .tab-body.pageIn > *, .catPanel:not([hidden]), .ctxMenu, .stCard.in { animation: none; }
+  .btn, .chip, .lineRow, .seg, .tab { transition: none; }
+}

@@ -9,7 +9,18 @@ import { play } from "./audio.js";
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
 export function createPanels(ctx) {
 // ---------------------------------------------------------------- panels
+/** A page change in the panel slides in (the once-a-second refresh doesn't). dir: 1 deeper, -1 back, 0 another tab. */
+function animateBody(dir = 0) {
+  const body = ctx.$("tabBody");
+  const all = ["pageIn", "pageFwd", "pageBack", "pageTab"];
+  body.classList.remove(...all);
+  void body.offsetWidth;
+  body.classList.add("pageIn", dir > 0 ? "pageFwd" : dir < 0 ? "pageBack" : "pageTab");
+  clearTimeout(animateBody.t);
+  animateBody.t = setTimeout(() => body.classList.remove(...all), 400); // (or the refresh would replay it)
+}
 function setTab(t) {
+  if (ctx.tab !== t) animateBody(0);
   ctx.tab = t;
   document.querySelectorAll(".tab[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === t));
   ctx.$("panel").classList.remove("collapsed");
@@ -298,7 +309,7 @@ function linesHtml() {
   return parts.join("");
 }
 /** Open a line's page in the Lines tab (or the overview, with null). */
-function openLinePage(id) { openLine = id; renderPanel(); }
+function openLinePage(id) { if (openLine !== id) animateBody(1); openLine = id; renderPanel(); }
 
 /** Which platform a stop uses (street, tunnel or viaduct), when it has a choice: Auto, or one of them. */
 function levelSelect(l, k, s, attr = `data-stoplevel="${k}"`) {
@@ -896,8 +907,8 @@ function runAct(b) {
     renderPanel();
     return;
   }
-  if (act === "openLine") { openLine = Number(b.dataset.line); play("click"); renderPanel(); return; }
-  if (act === "backLines") { openLine = null; if (ctx.tool === "edit") ctx.setTool("look"); play("click"); renderPanel(); return; }
+  if (act === "openLine") { openLine = Number(b.dataset.line); play("click"); animateBody(1); renderPanel(); return; }
+  if (act === "backLines") { openLine = null; animateBody(-1); if (ctx.tool === "edit") ctx.setTool("look"); play("click"); renderPanel(); return; }
   if (act === "newLine") { ctx.setTool("line"); return; }
   if (act === "followVeh") { ctx.startFollow(Number(b.dataset.veh)); return; }
   if (act === "create") ctx.finishLine(false);

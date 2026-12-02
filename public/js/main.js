@@ -1700,15 +1700,22 @@ function syncFloaters() {
 
 // ---------------------------------------------------------------- HUD
 let lastMoney = null, shownSeason = null;
+// the bank and riders count up and down to their new values, rather than jumping
+let moneyShown = null, ridersShown = null, lastHudFrame = 0;
+const ease = (shown, to, k) => (shown == null || Math.abs(to - shown) < 1 ? to : shown + (to - shown) * k);
 function updateHud(force = false) {
   if (!st) return;
-  const m = Math.round(st.money);
+  const now = performance.now(), k = force ? 1 : Math.min(1, ((now - lastHudFrame) / 1000) * 9);
+  lastHudFrame = now;
+  moneyShown = force ? st.money : ease(moneyShown, st.money, k);
+  ridersShown = force ? st.delivered : ease(ridersShown, st.delivered, k);
+  const m = Math.round(moneyShown);
   if (st.creative) {
     // creative mode: money without end
     if (force || lastMoney !== "creative") { $("money").textContent = "∞"; $("moneyStat").title = tr("Creative mode: money without end."); $("moneyStat").classList.remove("debt"); $("trend").textContent = tr("creative"); $("trend").className = "up"; lastMoney = "creative"; }
   } else if (force || m !== lastMoney) {
     $("money").textContent = krShort(m);
-    $("moneyStat").title = `Bank balance: ${kr(m)}. Below it, the change over the last game hour.`;
+    $("moneyStat").title = `Bank balance: ${kr(st.money)}. Below it, the change over the last game hour.`;
     $("moneyStat").classList.toggle("debt", m < 0);
     if (lastMoney !== null && m > lastMoney + 50) {
       $("moneyStat").classList.remove("bump");
@@ -1738,7 +1745,8 @@ function updateHud(force = false) {
   const phase = $("phase");
   phase.textContent = ph.label;
   phase.className = "phase" + (ph.rush ? " rush" : c.hour < 5 || c.hour >= 22 ? " night" : "");
-  $("riders").textContent = st.delivered.toLocaleString("sv-SE");
+  const rs = Math.round(ridersShown).toLocaleString("sv-SE");
+  if ($("riders").textContent !== rs) $("riders").textContent = rs;
   const r = G.rating(st);
   const face = r >= 0.75 ? "smile" : r >= 0.5 ? "meh" : "frown";
   if ($("moodIcon")._f !== face) { $("moodIcon").innerHTML = icon(face, 20); $("moodIcon")._f = face; $("moodStat").dataset.mood = face; }
