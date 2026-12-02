@@ -1514,3 +1514,4 @@ button.chip:hover { transform: translateY(-1px); filter: brightness(1.08); }
 @keyframes sheetIn { from { opacity: 0; transform: translateY(16px); } }
 /* on a phone a folded board keeps its tab row just above the tools */
 @media (max-width: 720px) { .panel.collapsed { top: auto; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); } }
+.scJoin { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; } .scJoin .btn { justify-content: flex-start; }

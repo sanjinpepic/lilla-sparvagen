@@ -679,6 +679,12 @@ const MEGA_SV = {
   "fewer people keep a car, all over town": "har färre folk bil, i hela staden",
 };
 const SV_PATTERNS = [
+  [/^Join (.+) as one station$/, "Slå ihop med $1 till en station"],
+  [/^part of (.+)$/, "del av $1"],
+  [/^One station now: (.+)\.$/, "En station nu: $1."],
+  [/^One station, called (.+): people change between them on the spot$/, "En station, som heter $1: folk byter mellan dem på plats"],
+  [/^(.+) and (.+) are one station now: (.+)\. People change between them on the spot\.$/, "$1 och $2 är en station nu: $3. Folk byter mellan dem på plats."],
+  [/^(.+) is too far from (.+): one station's platforms stand within a couple of tiles\.$/, "$1 ligger för långt från $2: en stations plattformar står inom ett par rutor."],
   [/^Enough for (\d+) tiles?$/, (_, n) => `Räcker till ${n} ${n === "1" ? "ruta" : "rutor"}`],
   [/^Enough for (\d+)$/, "Räcker till $1"],
   [/^Join (\d+)$/, "Slå ihop med $1"],

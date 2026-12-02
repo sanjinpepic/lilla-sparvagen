@@ -670,7 +670,7 @@ export function placeStation(st, x, y, want) {
   const i = idx(x, y);
   const d = districtNear(st, x, y);
   // the other level of this tile, or right next to an existing station: then this is another platform of it
-  const neighbour = c.other ?? stationNextTo(st, x, y);
+  const neighbour = c.other ?? stationNextTo(st, x, y) ?? busStopBeside(st, x, y);
   const head = neighbour ? headOf(st, neighbour.id) : null;
   const used = new Set(st.stations.map((s) => s.name));
   const name = head ? head.name : (STATION_NAMES[d] || []).find((n) => !used.has(n)) ?? `${DISTRICTS[d].name} ${st.stations.filter((s) => s.d === d).length + 1}`;
@@ -841,6 +841,10 @@ export const isHead = (s) => (s.group ?? s.id) === s.id;
  * A station on a parallel track right beside (x, y): the tile across the track, not one
  * joined to this tile by track (that's the next stop along the same line).
  */
+/** A bus stop right beside (x, y), diagonals too: a station built there takes it in. */
+function busStopBeside(st, x, y) {
+  return st.stations.find((q) => q.bus && Math.max(Math.abs(q.x - x), Math.abs(q.y - y)) === 1) ?? null;
+}
 export function stationNextTo(st, x, y) {
   const here = st.track[idx(x, y)];
   for (const [dx, dy, bit] of DIRS) {
@@ -1912,14 +1916,52 @@ onCity((c) => {
 export function canPlaceBusStop(st, x, y) {
   if (!inBounds(x, y)) return { ok: false, reason: "That's off the map." };
   const i = idx(x, y);
-  const here = stationAt(st, x, y);
+  const here = stationAt(st, x, y, SURFACE); // (a station below or above is fine: the bus stop joins it)
   if (here) return { ok: false, reason: !here.bus && busCalls(st, here) ? `${headOf(st, here.id)?.name ?? here.name} is a tram stop on the street: bus lines can call at it already, no bus stop needed.` : "There's already a stop here." };
   if (depotAt(st, x, y)) return { ok: false, reason: "That's a depot." };
   if (!isOpenTile(st, i)) return { ok: false, reason: closedReason(st, i) };
   if (isWater(st, i) || st.zone[i] !== ZONE.STREET) return { ok: false, reason: "Bus stops go on a street." };
   if (isHighway(st, i)) return { ok: false, reason: "No stops on a highway: put it on a street beside it." };
   if (PRICES.busStop > st.money) return { ok: false, reason: "Not enough money." };
-  return { ok: true, cost: PRICES.busStop };
+  const join = stopToJoin(st, x, y);
+  return { ok: true, cost: PRICES.busStop, join: join ? headOf(st, join.id)?.name ?? join.name : null };
+}
+/**
+ * The station a new stop at (x, y) becomes part of: one on another level of the same tile (a bus
+ * stop on the street over the T-bana), else one right beside it, diagonals too. One name, one
+ * station, people change on the spot (Gullmarsplan: metro, trams and buses, all one place).
+ */
+export function stopToJoin(st, x, y) {
+  const other = st.stations.find((q) => q.x === x && q.y === y && !q.ferry);
+  if (other) return other;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    const q = st.stations.find((p) => p.x === x + dx && p.y === y + dy && !p.ferry && !p.airport);
+    if (q) return q;
+  }
+  return null;
+}
+/** Can station b's group join station a's as one station? (they stand within a couple of tiles) */
+export function canJoinStations(st, aId, bId) {
+  const A = headOf(st, aId), B = headOf(st, bId);
+  if (!A || !B) return { ok: false, reason: "Pick two stations." };
+  if (A.id === B.id) return { ok: false, reason: "That's the same station already." };
+  if (A.ferry || B.ferry || A.airport || B.airport) return { ok: false, reason: "Piers and airports stay on their own." };
+  const near = platformsOf(st, A.id).some((p) => platformsOf(st, B.id).some((q) => Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y)) <= 2));
+  if (!near) return { ok: false, reason: `${B.name} is too far from ${A.name}: one station's platforms stand within a couple of tiles.` };
+  return { ok: true };
+}
+/** Make station b (all its platforms) part of station a: a's name, one station, changes on the spot. */
+export function joinStations(st, aId, bId) {
+  const c = canJoinStations(st, aId, bId);
+  if (!c.ok) return c;
+  const A = headOf(st, aId), B = headOf(st, bId);
+  let n = platformsOf(st, A.id).length;
+  for (const p of platformsOf(st, B.id)) { p.group = A.id; p.name = A.name; p.d = A.d; p.platform = ++n; }
+  A.served = (A.served ?? 0) + (B.served ?? 0);
+  A.waiting.push(...B.waiting.splice(0));
+  recomputeLines(st);
+  emit(st, { type: "news", text: `${B.name} and ${A.name} are one station now: ${A.name}. People change between them on the spot.` });
+  return { ok: true, station: A };
 }
 export function placeBusStop(st, x, y) {
   const c = canPlaceBusStop(st, x, y);
@@ -1927,8 +1969,10 @@ export function placeBusStop(st, x, y) {
   const d = st.grid[idx(x, y)];
   const used = new Set(st.stations.map((q) => q.name));
   const name = (STATION_NAMES[d] || []).find((n) => !used.has(n)) ?? `${DISTRICTS[d].name} ${st.stations.filter((q) => q.d === d).length + 1}`;
-  const s = { id: st.nextId++, x, y, name, d, waiting: [], acc: 0, res: 0, jobs: 0, fun: 0, served: 0, under: false, group: null, platform: 1, bus: true };
-  s.group = s.id;
+  // over or beside a station: part of it (its name, its platforms, changes on the spot)
+  const near = stopToJoin(st, x, y), head = near ? headOf(st, near.id) : null;
+  const s = { id: st.nextId++, x, y, name: head ? head.name : name, d: head ? head.d : d, waiting: [], acc: 0, res: 0, jobs: 0, fun: 0, served: 0, under: false, group: null, platform: head ? platformsOf(st, head.id).length + 1 : 1, bus: true };
+  s.group = head ? head.id : s.id;
   st.stations.push(s);
   st.money -= c.cost;
   st.spent += c.cost;

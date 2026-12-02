@@ -780,7 +780,7 @@ function previewFor(e, tile) {
     const pier = stopMode === "pier";
     const c = pier ? G.canPlacePier(st, x, y) : G.canPlaceBusStop(st, x, y);
     R.setPreview([[x, y]], c.ok, true);
-    tipAt(e, c.ok ? `${pier ? "Ferry pier" : "Bus stop"} · ${kr(c.cost)}` : c.reason, !c.ok);
+    tipAt(e, c.ok ? `${pier ? "Ferry pier" : "Bus stop"} · ${kr(c.cost)}${c.join ? ` · ${tr(`part of ${c.join}`)}` : ""}` : c.reason, !c.ok);
   } else if (tool === "depot") {
     const c = G.canPlaceDepot(st, x, y);
     R.setPreview([[x, y]], c.ok, true);

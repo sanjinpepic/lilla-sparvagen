@@ -49,6 +49,7 @@ export function createStationCard(ctx) {
         return picks.filter(([, p]) => p).map(([q, p]) => `<div class="scLine">${chip(q.l)}${p}</div>`).join("") + (plain ? `<div class="scLine wrap">${plain}</div>` : "");
       })() : `<span class="muted">No lines yet: draw one with the Line tool.</span>`}</div>
       ${focusHtml(s)}
+      ${joinHtml(s)}
       <div class="scBtns">
         ${next ? `<button class="btn dark small" type="button" data-act="upgrade" data-station="${s.id}" ${lock || st.money < next.cost ? "disabled" : ""} title="${ctx.esc(lock ?? next.perks[0] ?? "")}">${icon("star", 14)} ${ctx.esc(next.name)} · ${ctx.kr(next.cost)}</button>` : ""}
         <button class="btn ghost small" type="button" data-act="planFrom" data-station="${s.id}" title="Click another stop: the way a rider would go">${icon("route", 14)} Trip</button>
@@ -64,6 +65,12 @@ export function createStationCard(ctx) {
     if (k < 0) return `<div class="scFocus"><span class="chip" style="background:${l.color}">${l.number}</span><button class="btn ghost small" type="button" data-sc="add" data-line="${l.id}">${icon("line", 14)} Add to line ${l.number}</button></div>`;
     const split = canSplitAt(l, k);
     return `<div class="scFocus"><span class="chip" style="background:${l.color}">${l.number}</span><button class="btn ghost small" type="button" data-sc="drop" data-line="${l.id}" ${l.stations.length <= 2 ? "disabled" : ""}>${icon("close", 14)} Remove stop</button>${split ? `<button class="btn ghost small" type="button" data-sc="split" data-line="${l.id}" title="A new line runs on from this stop">✂ Split here</button>` : ""}</div>`;
+  }
+  /** Stations standing right by this one but apart from it: offer to make them one (one name, changes on the spot). */
+  function joinHtml(s) {
+    const near = ctx.st.stations.filter((q) => G.isHead(q) && q.id !== s.id && G.canJoinStations(ctx.st, s.id, q.id).ok);
+    if (!near.length) return "";
+    return `<div class="scJoin">${near.slice(0, 3).map((q) => `<button class="btn ghost small" type="button" data-sc="join" data-with="${q.id}" title="One station, called ${ctx.esc(s.name)}: people change between them on the spot">${icon("route", 14)} Join ${ctx.esc(q.name)} as one station</button>`).join("")}</div>`;
   }
   const canSplitAt = (l, k) => !l.loop && !l.intercity && !l.freight && k > 0 && k < l.stations.length - 1;
   /** Take station sid out of line lid (everywhere it calls). */
@@ -250,6 +257,14 @@ export function createStationCard(ctx) {
     if (b.dataset.sc === "more") { play("click"); foldedForCard = false; ctx.setTab("info"); hide(); return; }
     if (b.dataset.sc === "drop") { dropFromLine(Number(b.dataset.line), id); return; }
     if (b.dataset.sc === "split") { splitAt(Number(b.dataset.line), id); return; }
+    if (b.dataset.sc === "join") {
+      ctx.checkpoint("join stations");
+      const r = G.joinStations(ctx.st, id, Number(b.dataset.with));
+      if (r.ok) { play("build"); ctx.R.rebuildStations(); ctx.syncLabels(true); ctx.renderPanel(); ctx.flashHint(`One station now: ${r.station.name}.`); }
+      else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
+      fill(true);
+      return;
+    }
     if (b.dataset.sc === "add") { addToLine(Number(b.dataset.line), id); return; }
     if (b.dataset.scline) { play("click"); if (narrow()) { foldedForCard = false; hide(); } ctx.setTab("lines"); ctx.openLinePage(Number(b.dataset.scline)); return; }
     if (b.dataset.sclevel) {

@@ -3767,3 +3767,26 @@ describe("where buses drive", () => {
     expect(G.busDrives(st, G.idx(SLUSSEN_X, 39))).toBe(true);
   });
 });
+
+describe("one station for metro and buses", () => {
+  test("a bus stop over a metro station, or beside a stop, is part of it; two near stations can be joined", () => {
+    const st: any = newGame();
+    st.money = 1e7;
+    // an underground station under a street, and a bus stop on the street right above it
+    expect(buildTrack(st, lPath(30, STREET_Y, 40, STREET_Y), "tunnel").ok).toBe(true);
+    const metro = placeStation(st, 35, STREET_Y, G.UNDER).station;
+    expect(G.canPlaceBusStop(st, 35, STREET_Y).ok).toBe(true);
+    const bus = G.placeBusStop(st, 35, STREET_Y).station;
+    expect(bus.group).toBe(metro.id);
+    expect(bus.name).toBe(metro.name);
+    // one beside it joins too
+    const beside = G.placeBusStop(st, 36, STREET_Y).station;
+    expect(G.groupOf(st, beside.id)).toBe(metro.id);
+    // two apart, then joined by hand
+    const far = G.placeBusStop(st, 38, STREET_Y).station;
+    expect(G.groupOf(st, far.id)).not.toBe(metro.id);
+    expect(G.joinStations(st, metro.id, far.id).ok).toBe(true);
+    expect(G.groupOf(st, far.id)).toBe(metro.id);
+    expect(G.headOf(st, far.id).name).toBe(metro.name);
+  });
+});
