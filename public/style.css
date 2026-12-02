@@ -1499,3 +1499,7 @@ button.chip:hover { transform: translateY(-1px); filter: brightness(1.08); }
 .lpSec > summary:hover { background: #e8dcc0; }
 .lpSecBody { display: flex; flex-direction: column; gap: 8px; padding: 2px 10px 10px; }
 .tab-body select.vrMove { font-size: 11px; padding: 3px 18px 3px 6px; background-position: right 5px center; background-size: 9px; max-width: 76px; }
+.hintTool { display: inline-flex; align-items: center; gap: 6px; }
+.hintTool .ic { color: var(--brass, #d2a447); }
+.hintAfford { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: rgb(255 255 255 / 0.12); font: 700 12px var(--font-body); }
+.hintAfford.none { background: var(--signal); color: #fff; }

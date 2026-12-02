@@ -79,12 +79,13 @@ let affordMoney = null;
 function markAfford() {
   if (!ctx.st) return;
   const m = Math.floor(ctx.st.money / 100);
-  if (m === affordMoney) return;
+  if (m === affordMoney) return false;
   affordMoney = m;
   document.querySelectorAll(".catPanel .tool.tile").forEach((b) => {
     const cost = unitCost(b.querySelector(".price")?.dataset.price);
     b.classList.toggle("dear", cost > 0 && ctx.st.money < cost);
   });
+  return true;
 }
 /** A tutorial step pointing at a tool inside a build menu: open the menu there, and light up its button. */
 function revealTutTarget() {
@@ -104,5 +105,6 @@ function revealTutTarget() {
     syncToolButtons,
     revealTutTarget,
     markAfford,
+    unitCost,
   };
 }

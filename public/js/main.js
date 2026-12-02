@@ -530,7 +530,12 @@ function tabHint(h) {
   const help = tileHelp(tool, cur.dataset.mode);
   // on a touch screen there are no keys to press: no Shift, no number keys
   const helpText = TOUCH ? tr(help).replace(/\s*(Hold|Håll) <kbd>Shift<\/kbd>[^.]*\./, "") : tr(help);
-  h.innerHTML = `<b>${esc(name)}</b>${price ? ` · ${esc(price)}` : ""}<br><small>${esc(tip.charAt(0).toUpperCase() + tip.slice(1))}.${help ? ` ${helpText}` : ""}${key && more && !TOUCH ? ` ${tr(`Press <kbd>${key}</kbd> to switch.`)}` : ""}</small>`;
+  // how far the bank goes with it (when that's worth saying)
+  const unit = unitCost(cur.querySelector(".price")?.dataset.price), perTile = /\/tile/.test(price);
+  const n = unit > 0 && !st.creative ? Math.floor(st.money / unit) : null;
+  const afford = n == null || n >= 100 ? "" : n === 0 ? `<span class="hintAfford none">${tr("Not enough money")}</span>` : `<span class="hintAfford">${tr(perTile ? `Enough for ${n} tile${n === 1 ? "" : "s"}` : `Enough for ${n}`)}</span>`;
+  h.innerHTML = `<span class="hintTool">${cur.dataset.icon ? icon(cur.dataset.icon, 18) : ""}<b>${esc(name)}</b>${price ? ` · ${esc(price)}` : ""}${afford}</span><br><small>${esc(tip.charAt(0).toUpperCase() + tip.slice(1))}.${help ? ` ${helpText}` : ""}${key && more && !TOUCH ? ` ${tr(`Press <kbd>${key}</kbd> to switch.`)}` : ""}</small><div class="hintBtns"><button type="button" data-hint="done">${tr("Done")}${TOUCH ? "" : " <kbd>Esc</kbd>"}</button></div>`;
+  h.querySelector('[data-hint="done"]').addEventListener("click", () => setTool("look"));
   return true;
 }
 
@@ -1736,7 +1741,7 @@ function updateHud(force = false) {
     lastMoney = m;
   }
   // trend: change over the last game hour
-  markAfford();
+  if (markAfford() && BUILD_TOOLS.has(tool) && !drag && !moveFrom) showHint(); // (the hint says how far the bank goes)
   if (!st.creative) {
   moneyTrail.push([st.t, st.money]);
   while (moneyTrail.length > 2 && moneyTrail[0][0] < st.t - GAME_HOUR) moneyTrail.shift();
@@ -2270,7 +2275,7 @@ const extrasKit = createExtras({
 });
 const { photoMode, whatsNew, showUnit, closeUnit } = extrasKit;
 // build menus: see buildMenus.js
-const { openCat, closeCat, showSub, homeOf, syncToolButtons, revealTutTarget, markAfford } = createBuildMenus({
+const { openCat, closeCat, showSub, homeOf, syncToolButtons, revealTutTarget, markAfford, unitCost } = createBuildMenus({
   get $() { return $; }, get SUB_OF() { return SUB_OF; },
   get catOpen() { return catOpen; }, set catOpen(v) { catOpen = v; }, get kr() { return kr; },
   get menuLock() { return menuLock; }, get st() { return st; }, get stopMode() { return stopMode; }, get tunnelMode() { return tunnelMode; }, get stationLevel() { return stationLevel; }, get trackLevel() { return trackLevel; }, get roadMode() { return roadMode; },

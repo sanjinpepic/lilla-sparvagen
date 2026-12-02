@@ -308,6 +308,7 @@ const SV = {
   "driverless": "förarlös",
   "museum line": "museilinje",
   "all day": "hela dygnet",
+  "Not enough money": "Inte tillräckligt med pengar",
   "Underground": "Under jord", "Signals": "Signaler", "Move stop": "Flytta hållplatsen",
   "Pick the stop up and put it a tile or two away from the junction": "Plocka upp hållplatsen och sätt den en ruta eller två från korsningen",
   "Go down to the tunnels with the Traffic tool to set the signals here": "Gå ner till tunnlarna med Trafik-verktyget och ställ signalerna här",
@@ -676,6 +677,8 @@ const MEGA_SV = {
   "fewer people keep a car, all over town": "har färre folk bil, i hela staden",
 };
 const SV_PATTERNS = [
+  [/^Enough for (\d+) tiles?$/, (_, n) => `Räcker till ${n} ${n === "1" ? "ruta" : "rutor"}`],
+  [/^Enough for (\d+)$/, "Räcker till $1"],
   [/^Join (\d+)$/, "Slå ihop med $1"],
   [/^every (\d+) min$/, "var $1:e min"],
   [/^rush every (\d+) min$/, "rusning var $1:e min"],
