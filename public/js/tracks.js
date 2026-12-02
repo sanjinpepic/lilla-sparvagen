@@ -1,6 +1,6 @@
 // track geometry (double track)
 import * as THREE from "three";
-import { parts, LANE, colored, PITCH, DROP, toWorld, WATER_Y, LAND_TOP, ELEV, PITCH_UP, hash, CURB } from "./geo.js";
+import { parts, LANE, colored, DROP, toWorld, WATER_Y, LAND_TOP, ELEV, hash, CURB, rampEase, RAMP_SEG } from "./geo.js";
 import { N, E, S, WEST, HAS, TUNNEL, isWater, idx, stationAt, bitsAt, linkOf, isLevelCrossing, crossingsBusy } from "./world.js";
 import { W, H, ZONE } from "./map.js";
 
@@ -54,6 +54,8 @@ export function createTracks(ctx) {
   }
   // high-speed: pale granite ballast and concrete sleepers
   [BAL, SLP] = ["#aaa79f", "#c8c4ba"];
+  // an eighth of a tile of railway (and of catenary, below): ramps are laid in these along an S-curve
+  GEO.ballastSeg = (() => { const p = parts(); for (const z of [-LANE, LANE]) laneStraight(p, 0, RAMP_SEG, z, false); return p.merge(); })();
   GEO.fastHalf = (() => { const p = parts(); for (const z of [-LANE, LANE]) laneStraight(p, 0, 0.5, z, false); return p.merge(); })();
   GEO.fastArc = (() => { const p = parts(); laneArc(p, 0.5 - LANE, false); laneArc(p, 0.5 + LANE, false); return p.merge(); })();
   [BAL, SLP] = [BALLAST, SLEEPER];
@@ -119,8 +121,11 @@ export function createTracks(ctx) {
   // open cutting where track ramps down to a tunnel mouth; local +X points at the mouth
   GEO.trough = (() => {
     const p = parts();
-    const run = 1 / Math.cos(PITCH);
-    p.add(new THREE.BoxGeometry(run, 0.04, 0.9), "#9b958a", { y: -DROP / 2 - 0.02, rz: -PITCH });
+    // the floor dips along the same S-curve as the track (local +X towards the mouth)
+    for (let k = 0; k < 1 / RAMP_SEG; k++) {
+      const f0 = k * RAMP_SEG, f1 = f0 + RAMP_SEG, h0 = -DROP * rampEase(f0), h1 = -DROP * rampEase(f1);
+      p.add(new THREE.BoxGeometry(Math.hypot(RAMP_SEG, h1 - h0) + 0.01, 0.04, 0.9), "#9b958a", { x: (f0 + f1) / 2 - 0.5, y: (h0 + h1) / 2 - 0.02, rz: Math.atan2(h1 - h0, RAMP_SEG) });
+    }
     for (const z of [-0.47, 0.47]) {
       p.add(new THREE.BoxGeometry(1.0, DROP + 0.05, 0.05), "#cfc9bd", { y: (-DROP + 0.05) / 2, z });
       p.add(new THREE.BoxGeometry(1.0, 0.03, 0.09), "#e4dfd5", { y: 0.04, z });
@@ -134,11 +139,12 @@ export function createTracks(ctx) {
   // the ramp up to a viaduct: a concrete embankment that climbs the whole tile; local +X points up the ramp
   GEO.rampUp = (() => {
     const p = parts();
-    for (let k = 0; k < 4; k++) {
-      const h = ELEV * (k + 0.5) / 4 - 0.04;
-      p.add(new THREE.BoxGeometry(0.25, h, 0.66), "#cfc9bd", { x: -0.5 + (k + 0.5) * 0.25, y: h / 2 });
+    // an embankment and its top along the S-curve: it leaves the street level and meets the deck level
+    for (let k = 0; k < 1 / RAMP_SEG; k++) {
+      const f0 = k * RAMP_SEG, f1 = f0 + RAMP_SEG, h0 = ELEV * rampEase(f0), h1 = ELEV * rampEase(f1), hm = Math.max(0.01, (h0 + h1) / 2 - 0.04);
+      p.add(new THREE.BoxGeometry(RAMP_SEG, hm, 0.66), "#cfc9bd", { x: (f0 + f1) / 2 - 0.5, y: hm / 2 });
+      p.add(new THREE.BoxGeometry(Math.hypot(RAMP_SEG, h1 - h0) + 0.01, 0.05, 0.74), "#bdb7ab", { x: (f0 + f1) / 2 - 0.5, y: (h0 + h1) / 2 - 0.035, rz: Math.atan2(h1 - h0, RAMP_SEG) });
     }
-    p.add(new THREE.BoxGeometry(1 / Math.cos(PITCH_UP), 0.05, 0.74), "#bdb7ab", { y: ELEV / 2 - 0.035, rz: PITCH_UP });
     return p.merge();
   })();
   // ---------------------------------------------------------------- overhead wires
@@ -160,6 +166,11 @@ export function createTracks(ctx) {
     }
   }
   GEO.wireHalf = (() => { const p = parts(); for (const z of [-LANE, LANE]) wire(p, 0.5, 0.25, z); return p.merge(); })();
+  GEO.catSeg = (() => {
+    const p = parts();
+    for (const z of [-LANE, LANE]) { wire(p, RAMP_SEG, RAMP_SEG / 2, z); wire(p, RAMP_SEG, RAMP_SEG / 2, z, 0, MSG); }
+    return p.merge();
+  })();
   GEO.catHalf = (() => {
     const p = parts();
     for (const z of [-LANE, LANE]) {
@@ -357,6 +368,18 @@ export function createTracks(ctx) {
     const lists = {};
     // o: { ry, sy, sx, pitch }
     const add = (key, x, y, z, ry = 0, o = {}) => (lists[key] ??= []).push([x, y, z, ry, o.sy ?? 1, o.sx ?? 1, o.pitch ?? 0]);
+    // a ramp's track (and wires), an eighth of a tile at a time along the S-curve: from the street
+    // edge (f 0) to the edge where it meets the tunnel or the viaduct (f 1), rising (or dropping) h
+    const layRamp = (to, wx, y, wz, h, wires) => {
+      const [ux, uz] = STEP[to];
+      for (let k = 0; k < 1 / RAMP_SEG; k++) {
+        const f0 = k * RAMP_SEG, h0 = h * rampEase(f0), h1 = h * rampEase(f0 + RAMP_SEG);
+        const sx = Math.hypot(RAMP_SEG, h1 - h0) / RAMP_SEG, pitch = Math.atan2(h1 - h0, RAMP_SEG);
+        const x = wx + ux * (f0 - 0.5), z = wz + uz * (f0 - 0.5);
+        add("ballastSeg", x, y + h0, z, ROT[to], { pitch, sx });
+        if (wires) add("catSeg", x, y + h0 + CAT_Y, z, ROT[to], { pitch, sx });
+      }
+    };
     const OPP = { N: "S", S: "N", E: "W", W: "E" };
     const STEP = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
     /** Is the neighbour towards d street track (on the ground, in a street)? */
@@ -482,20 +505,14 @@ export function createTracks(ctx) {
         // straight ramp up onto the viaduct
         const to = Object.keys(BIT).find((d) => BIT[d] === ctx.rampsUp.get(i));
         add("rampUp", wx, y, wz, ROT[to]);
-        const sx = 1 / Math.cos(PITCH_UP);
-        add("ballastHalf", wx, y + ELEV / 2, wz, ROT[to], { pitch: PITCH_UP, sx });
-        add("ballastHalf", wx, y + ELEV / 2, wz, ROT[OPP[to]], { pitch: -PITCH_UP, sx });
-        add("catHalf", wx, y + ELEV / 2 + CAT_Y, wz, ROT[to], { pitch: PITCH_UP, sx });
-        add("catHalf", wx, y + ELEV / 2 + CAT_Y, wz, ROT[OPP[to]], { pitch: -PITCH_UP, sx });
+        layRamp(to, wx, y, wz, ELEV, true);
         continue;
       }
       if (ctx.ramps.has(i)) {
         // straight ramp down to the tunnel mouth
         const to = Object.keys(BIT).find((d) => BIT[d] === ctx.ramps.get(i));
         add("trough", wx, y, wz, ROT[to]);
-        const sx = 1 / Math.cos(PITCH);
-        add("ballastHalf", wx, y - DROP / 2, wz, ROT[to], { pitch: -PITCH, sx });
-        add("ballastHalf", wx, y - DROP / 2, wz, ROT[OPP[to]], { pitch: PITCH, sx });
+        layRamp(to, wx, y, wz, -DROP, false);
         continue;
       }
       if (dirs.length === 2 && !straightNS && !straightEW) {

@@ -11,6 +11,10 @@ export const UNDER = 0.95; // how deep tunnels go
 export const MOUTH = 0.6; // depth (0..1) at a tunnel mouth, reached at the end of the ramp tile
 export const DROP = UNDER * MOUTH; // how far the ramp floor drops across its tile
 export const PITCH = Math.atan2(DROP, 1);
+/** Ramps (up to a viaduct, down to a tunnel mouth) follow an S-curve across their tile: level with the
+ * street at one end and with the deck (or the mouth) at the other, so nothing kinks at either end. */
+export const rampEase = (f) => f * f * (3 - 2 * f);
+export const RAMP_SEG = 0.125; // they're drawn in eighths of a tile
 export const ELEV = 0.62; // how high viaducts carry the track over the street
 export const PITCH_UP = Math.atan2(ELEV, 1); // the ramp up climbs the whole height in one tile
 export const CURB = 0.014; // how high town sidewalks stand over the road

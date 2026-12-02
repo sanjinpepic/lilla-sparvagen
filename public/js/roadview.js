@@ -9,6 +9,8 @@ import { idx, N, E, S, WEST, HAS, roadLvBits, roadRampAt, trafficLevels, ROAD_UP
 
 const ARMS = [[N, 0, -1], [E, 1, 0], [S, 0, 1], [WEST, -1, 0]];
 const DECK_W = 0.74, ASPHALT = "#6a7074", CONCRETE = "#cfc9bc", RAIL = "#b9bec2", LINE = "#efe9d8";
+/** The ramp's S-curve: 0 at the street, 1 at the deck, flat at both ends. */
+const ease = (f) => f * f * (3 - 2 * f);
 const CAR_COLORS = ["#c0392b", "#2c6fb5", "#e8e4da", "#2f3a40", "#d7a72c", "#5c8f4e", "#8b8f94"];
 
 /** Built once by the renderer; `ctx`: st, world, vcMat. */
@@ -70,13 +72,25 @@ export function createRoadView(ctx) {
       if (ramp) {
         n++;
         const arm = ARMS.find((a) => a[0] === ramp.bit), [, dx, dz] = arm;
-        const rise = ramp.lv > 0 ? top - LAND_TOP : low - LAND_TOP, len = Math.hypot(1, rise), ang = Math.atan2(rise, 1);
+        const rise = ramp.lv > 0 ? top - LAND_TOP : low - LAND_TOP;
         if (ramp.lv > 0) {
-          // the slope, tilted along the way it goes
-          const g = new THREE.BoxGeometry(len, 0.06, DECK_W);
-          g.rotateZ(ang);
-          g.rotateY(-Math.atan2(dz, dx));
-          p.add(g, ASPHALT, { x: wx, y: LAND_TOP + rise / 2 + 0.01, z: wz });
+          // the slope, in short pieces along an S-curve: it leaves the street level and arrives level
+          // with the deck, so there's no kink at either end
+          const SEG = 10, ry = -Math.atan2(dz, dx);
+          for (let k = 0; k < SEG; k++) {
+            const f0 = k / SEG, f1 = (k + 1) / SEG, h0 = rise * ease(f0), h1 = rise * ease(f1);
+            const sl = Math.hypot(1 / SEG, h1 - h0) + 0.004, a = Math.atan2(h1 - h0, 1 / SEG), fm = (f0 + f1) / 2 - 0.5;
+            const g = new THREE.BoxGeometry(sl, 0.07, DECK_W);
+            g.rotateZ(a);
+            g.rotateY(ry);
+            p.add(g, ASPHALT, { x: wx + dx * fm, y: LAND_TOP + (h0 + h1) / 2 - 0.025, z: wz + dz * fm });
+            for (const sd of [-1, 1]) {
+              const rg = new THREE.BoxGeometry(sl, 0.05, 0.025);
+              rg.rotateZ(a);
+              rg.rotateY(ry);
+              p.add(rg, RAIL, { x: wx + dx * fm + (dx ? 0 : sd * (DECK_W / 2)), y: LAND_TOP + (h0 + h1) / 2 + 0.025, z: wz + dz * fm + (dz ? 0 : sd * (DECK_W / 2)) });
+            }
+          }
         } else {
           // the cutting down to the mouth, seen from above: darker the deeper it goes
           for (let s = 0; s < 4; s++) {
@@ -88,13 +102,7 @@ export function createRoadView(ctx) {
         // its side walls: an embankment going up, a concrete cutting going down
         for (const s of [-1, 1]) {
           const ox = dx ? 0 : s * (DECK_W / 2 + 0.02), oz = dz ? 0 : s * (DECK_W / 2 + 0.02);
-          if (ramp.lv > 0) {
-            // a low parapet along the slope
-            const wg = new THREE.BoxGeometry(len, 0.05, 0.025);
-            wg.rotateZ(ang);
-            wg.rotateY(-Math.atan2(dz, dx));
-            p.add(wg, RAIL, { x: wx + ox, y: LAND_TOP + rise / 2 + 0.04, z: wz + oz });
-          } else p.add(new THREE.BoxGeometry(dx ? 1 : 0.05, 0.1, dx ? 0.05 : 1), CONCRETE, { x: wx + ox, y: LAND_TOP + 0.05, z: wz + oz });
+          if (ramp.lv < 0) p.add(new THREE.BoxGeometry(dx ? 1 : 0.05, 0.1, dx ? 0.05 : 1), CONCRETE, { x: wx + ox, y: LAND_TOP + 0.05, z: wz + oz });
         }
         if (ramp.lv < 0) {
           // the tunnel mouth at the far edge: a concrete frame round a dark opening
@@ -140,7 +148,7 @@ export function createRoadView(ctx) {
         const u = ((t * 0.35 + hash(s.i, lane + 9)) % 1) - 0.5, a = u * lane;
         const off = lane * 0.16;
         const x = s.wx + (s.ns ? off : a), z = s.wz + (s.ns ? a : -off);
-        const yy = s.slope ? s.y + s.slope * (0.5 + a * (s.dir ?? 1)) : s.y;
+        const yy = s.slope ? s.y + s.slope * ease(0.5 + a * (s.dir ?? 1)) : s.y;
         q.setFromAxisAngle(yAxis, s.ns ? (lane > 0 ? Math.PI / 2 : -Math.PI / 2) : lane > 0 ? 0 : Math.PI);
         m4.compose(v.set(x, yy, z), q, one);
         cars.setMatrixAt(k++, m4);

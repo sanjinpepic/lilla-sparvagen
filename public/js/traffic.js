@@ -1164,14 +1164,32 @@ export function createTraffic(ctx) {
     if (ha || hb) return isRampUp(ha ? b : a) ? UP : 0;
     return 0;
   }
-  const busPaths = new WeakSet(); // bus routes stay on the street, even over a tunnel
+  const busPaths = new WeakSet(); // bus routes: on the street, or up and down roads of their own (not the track's tunnels)
+  const BUS_DEEP = 0.78; // a road tunnel's deck, as a depth
+  const busDepth = (p) => (p[2] === 1 ? UP : p[2] === -1 ? BUS_DEEP : 0);
+  /** Which side of ramp tile j of the path is the tunnel or the viaduct: 1 ahead, -1 behind, 0 not a ramp. */
+  function rampSide(path, j, bus) {
+    const P = path[j];
+    if (!P || P[2] || (!bus && !isRamp(P) && !isRampUp(P))) return 0;
+    const on = (q) => !!q && (bus ? !!q[2] : isTunnel(q) || isHigh(q));
+    return on(path[j + 1]) ? 1 : on(path[j - 1]) ? -1 : 0;
+  }
   function depthAt(path, s) {
-    if (busPaths.has(path)) return 0;
+    const bus = busPaths.has(path);
+    if (bus && !path.levels) return 0;
     const L = path.length - 1;
     const c = Math.max(0, Math.min(L, s));
+    // on a ramp tile: along the S-curve, level with the street at one edge and the deck (or the mouth) at the other
+    const j = Math.round(c), side = rampSide(path, j, bus);
+    if (side) {
+      const full = bus ? busDepth(path[j + side]) : edgeDepth(path[j], path[j + side]);
+      const u = Math.max(0, Math.min(1, side > 0 ? c - (j - 0.5) : j + 0.5 - c));
+      return full * u * u * (3 - 2 * u);
+    }
     const k = Math.min(Math.max(0, L - 1), Math.floor(c));
     const f = c - k;
     const A = path[k], B = path[k + 1] ?? path[k];
+    if (bus) return busDepth(A) + (busDepth(B) - busDepth(A)) * f;
     const edge = edgeDepth(A, B);
     return f < 0.5 ? centreDepth(A) + (edge - centreDepth(A)) * f * 2 : edge + (centreDepth(B) - edge) * (f - 0.5) * 2;
   }
@@ -1303,7 +1321,7 @@ export function createTraffic(ctx) {
     for (const v of ctx.st.vehicles) {
       const l = lineById(ctx.st, v.line);
       if (!l?.path || (v.depot && !v.trip)) continue; // in the depot: out of sight (on its way out of it: drawn on its way)
-      if (l.bus) busPaths.add(l.path);
+      if (l.bus) { busPaths.add(l.path); l.path.levels = l.path.some((p) => p[2]); } // (a bus up on a viaduct or down a road tunnel)
       alive.add(v.id);
       let g = vehicleMeshes.get(v.id);
       // an intercity train away beyond the edge of the map
