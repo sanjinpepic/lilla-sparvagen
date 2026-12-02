@@ -3864,3 +3864,21 @@ describe("building a station out", () => {
     expect(l1.broken || l2.broken).toBe(false);
   });
 });
+
+describe("joining levels from the middle of a line", () => {
+  test("a tunnel or a viaduct branching off a street line, and street track up out of a tunnel's middle, all join up", () => {
+    const tryIt = (build: (st: any) => [number[], number[], number]) => {
+      const st: any = newGame();
+      st.money = 1e8;
+      const [a, b, lv] = build(st);
+      const s1 = placeStation(st, a[0], a[1]).station, s2 = placeStation(st, b[0], b[1], lv).station;
+      return createLine(st, [s1.id, s2.id]);
+    };
+    // a tunnel branching off the middle of a street line: the ramp goes on the next tile
+    expect(tryIt((st) => { buildTrack(st, lPath(20, STREET_Y, 32, STREET_Y)); expect(buildTrack(st, lPath(26, STREET_Y, 26, STREET_Y + 6), "tunnel").ok).toBe(true); return [[21, STREET_Y], [26, STREET_Y + 5], G.UNDER]; }).ok).toBe(true);
+    // a viaduct branching off the middle of a line
+    expect(tryIt((st) => { buildTrack(st, lPath(20, STREET_Y, 32, STREET_Y)); expect(buildTrack(st, lPath(26, STREET_Y, 26, STREET_Y - 8), "elevated").ok).toBe(true); return [[21, STREET_Y], [26, STREET_Y - 7], G.ABOVE]; }).ok).toBe(true);
+    // street track coming up out of the middle of a tunnel
+    expect(tryIt((st) => { buildTrack(st, lPath(30, STREET_Y, 44, STREET_Y), "tunnel"); expect(buildTrack(st, lPath(36, STREET_Y, 36, STREET_Y - 8)).ok).toBe(true); return [[36, STREET_Y - 7], [31, STREET_Y], G.UNDER]; }).ok).toBe(true);
+  });
+});

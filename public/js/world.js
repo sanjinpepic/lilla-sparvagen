@@ -393,7 +393,7 @@ export function lPath(ax, ay, bx, by) {
  */
 function dragLevels(st, tiles, mode) {
   const want = mode === "tunnel" ? UNDER : mode === "elevated" ? ABOVE : SURFACE;
-  return tiles.map(([x, y], k) => {
+  const out = tiles.map(([x, y], k) => {
     if (!inBounds(x, y)) return want;
     const i = idx(x, y);
     const end = k === 0 || k === tiles.length - 1;
@@ -405,9 +405,19 @@ function dragLevels(st, tiles, mode) {
       if (!dir) return true; // a single click on the other level: it's that track
       if (stationAt(st, x, y, o)) return false; // stations don't go on ramps
       const m = bitsAt(st, i, o) & 15;
-      return (m & (m - 1)) === 0; // a dead end: carry on into it (the ramp, which has to be straight)
+      // a dead end: carry on into it (the ramp, which has to be straight); or the middle of a line:
+      // a branch off it onto the new level (as long as that line isn't already heading this way)
+      return (m & (m - 1)) === 0 || !(m & dir[2]);
     }) ?? want;
   });
+  // a branch off the middle of a street line (that tile becomes a junction, and a junction can't
+  // ramp): the next tile stays on the street too, and that's where the ramp goes down or up
+  if (tiles.length >= 3) for (const [k, n] of [[0, 1], [tiles.length - 1, tiles.length - 2]]) {
+    if (out[k] !== SURFACE || want === SURFACE || !inBounds(tiles[k][0], tiles[k][1])) continue;
+    const m = bitsAt(st, idx(tiles[k][0], tiles[k][1]), SURFACE) & 15;
+    if (m & (m - 1)) out[n] = SURFACE;
+  }
+  return out;
 }
 /** Price a stretch of track. mode: "surface" or "tunnel". Existing track is reused for free. */
 export function planTrack(st, tiles, mode = "surface") {
