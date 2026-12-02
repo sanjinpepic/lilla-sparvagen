@@ -1,7 +1,21 @@
 // stations
 import { parts, LANE, toWorld, LAND_TOP, WATER_Y } from "./geo.js";
 import * as THREE from "three";
-import { WEST, S, N, E, idx, AIRCRAFT, AIR_DEST, garageStreet } from "./world.js";
+import { WEST, S, N, E, idx, AIRCRAFT, AIR_DEST, garageStreet, bitsAt, isStreetJunction } from "./world.js";
+
+/** How a station's platform lies on its tile: { m (track bits), vertical, corner (a rotation, or
+ * null), crossing }. A stop on a street crossing keeps the cross street open whatever the track does
+ * there; a bend gets the curved platform only where the track just bends (no branch or crossing). */
+export function platformLayout(st, s) {
+  const i = idx(s.x, s.y);
+  const m = bitsAt(st, i, s.high ? 2 : s.under ? 1 : 0) & 15;
+  const vertical = !!((m & N && m & S) || ((m & (N | S)) && !(m & (E | WEST))));
+  const crossing = !s.high && !s.under && st.zone[i] === ZONE.STREET && isStreetJunction(st, i);
+  const pairs = [[WEST, S, 0], [N, WEST, -Math.PI / 2], [E, N, -Math.PI], [S, E, Math.PI / 2]];
+  const bend = !s.under && !crossing && [N, S, E, WEST].filter((b) => m & b).length === 2;
+  const corner = bend ? pairs.find(([a, b]) => m & a && m & b)?.[2] ?? null : null;
+  return { m, vertical, corner, crossing };
+}
 import { W, ZONE, CITY, CITIES } from "./map.js";
 
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
@@ -107,11 +121,6 @@ export function createStations(ctx) {
     p.add(new THREE.BoxGeometry(0.02, 0.09, 0.16), "#1f5fae", { x: sgn.x + 0.12, y: 0.62, z: sgn.z - 0.12, ry: Math.PI / 4 });
     return p.merge();
   })();
-  const cornerOf = (m) => {
-    const has = (b) => (m & b) !== 0;
-    const pairs = [[WEST, S, 0], [N, WEST, -Math.PI / 2], [E, N, -Math.PI], [S, E, Math.PI / 2]];
-    return pairs.find(([a, b]) => has(a) && has(b))?.[2] ?? null;
-  };
 
   // Upgraded stations look the part, in the local style: copper and brick in Gamla stan,
   // steel and glass downtown, timber in the new districts, red wood out in the villas.
@@ -590,7 +599,6 @@ export function createStations(ctx) {
     crossingPlatformGeo,
     OUTER,
     curvePlatformGeo,
-    cornerOf,
     STATION_STYLE,
     glassMat,
     straightTier,

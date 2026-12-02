@@ -2,8 +2,9 @@
 import * as THREE from "three";
 import { toWorld, LAND_TOP, hash } from "./geo.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { idx, N, S, E, WEST, PATIENCE, roofFits } from "./world.js";
+import { idx, PATIENCE, roofFits } from "./world.js";
 import { ZONE } from "./map.js";
+import { platformLayout } from "./stations.js";
 
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
 export function createPassengers(ctx) {
@@ -32,15 +33,12 @@ export function createPassengers(ctx) {
     const rain = ctx.eventsKit.rainAmt;
     for (const s of ctx.st.stations) {
       const [wx, wz] = toWorld(s.x, s.y);
-      const i = idx(s.x, s.y);
-      const m4 = ctx.st.track[i] & 15;
-      const vertical = (m4 & (N | S)) && !(m4 & (E | WEST));
+      const { vertical, corner } = platformLayout(ctx.st, s);
       const shown = Math.min(s.waiting.length, 24);
       const fits = roofFits(s);
       for (let j = 0; j < shown && k < MAX_PEOPLE; j++) {
         const p = s.waiting[j];
         let lx, lz, y = LAND_TOP + 0.1;
-        const corner = !s.under ? ctx.cornerOf(m4) : null;
         if (corner !== null) {
           // along the outer platform of a bend, rotated with the corner
           const a = -Math.PI / 2 + (((j % 10) + 0.5) / 10) * (Math.PI / 2);

@@ -6,6 +6,7 @@ import { trafficLevels, drivable, idx, roadTypeAt, HAS as TRACK_HAS, drivesRight
 import { W, H, ZONE, DISTRICTS } from "./map.js";
 import { MODEL } from "./fleet.js";
 import { boatGeo, sectionGeo, jointGeo } from "./vehicleGeo.js";
+import { platformLayout } from "./stations.js";
 
 /** Built once by the renderer; `ctx` reads the renderer's live state. */
 export function createTraffic(ctx) {
@@ -895,9 +896,7 @@ export function createTraffic(ctx) {
     for (const s of ctx.st.stations) {
       const i = idx(s.x, s.y);
       const [wx, wz] = toWorld(s.x, s.y);
-      const m = bitsAt(ctx.st, i, s.high ? 2 : s.under ? 1 : 0) & 15;
-      const vertical = (m & (N | S)) && !(m & (E | WEST));
-      const corner = !s.under ? ctx.cornerOf(m) : null;
+      const { vertical, corner, crossing } = platformLayout(ctx.st, s);
       const head = ctx.st.stations.find((q) => q.id === (s.group ?? s.id)) ?? s;
       const tier = Math.min(2, Math.max(head.id === ctx.st.central ? 2 : 0, head.tier ?? 0)); // Centralen always gets the big hall
       if (s.id === head.id && (head.tier ?? 0) >= 3) grandCentral(s);
@@ -982,7 +981,7 @@ export function createTraffic(ctx) {
             ctx.entranceAt.set(head.id, [wx + side[0] * 0.8, wz + side[1] * 0.8]);
           }
         }
-      } else if (!s.high && ctx.st.zone[i] === ZONE.STREET && isStreetJunction(ctx.st, i)) {
+      } else if (crossing) {
         // a stop right on a street crossing: painted waiting areas level with the road, so the cross
         // street stays open (no walls, canopy or hall across it)
         g.add(new THREE.Mesh(ctx.crossingPlatformGeo, ctx.vcMat), ctx.glowPoints([[0.47, 0.5, 0.48]], ctx.stationGlowMat));

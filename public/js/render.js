@@ -301,7 +301,7 @@ export function createRenderer(canvas) {
     get glowPoints() { return glowPoints; }, get scene() { return scene; }, get st() { return st; },
     get stationGlowMat() { return stationGlowMat; }, get vcMat() { return vcMat; }
   });
-  const { grandHall, kioskGeo, portalGeo, crossingPlatformGeo, OUTER, curvePlatformGeo, cornerOf, STATION_STYLE, glassMat, straightTier, kioskTier, curveTier, buildDepots, pierModel, busStopModel, busRoutes, airportModel, updatePlanes } = stationsKit;
+  const { grandHall, kioskGeo, portalGeo, crossingPlatformGeo, OUTER, curvePlatformGeo, STATION_STYLE, glassMat, straightTier, kioskTier, curveTier, buildDepots, pierModel, busStopModel, busRoutes, airportModel, updatePlanes } = stationsKit;
   // private traffic: see traffic.js
   const trafficKit = createTraffic({
     get carHeadMat() { return carHeadMat; }, get carTailMat() { return carTailMat; }, get poolMat() { return poolMat; },
@@ -312,7 +312,7 @@ export function createRenderer(canvas) {
     get buildTrafficControls() { return buildTrafficControls; }, get busRoutes() { return busRoutes; },
     get busStopModel() { return busStopModel; }, get cabinMat() { return cabinMat; },
     get camera() { return camera; }, get canvas() { return canvas; }, get cityscapeKit() { return cityscapeKit; },
-    get controls() { return controls; }, get cornerOf() { return cornerOf; },
+    get controls() { return controls; },
     get curvePlatformGeo() { return curvePlatformGeo; }, get curveTier() { return curveTier; },
     get entranceAt() { return entranceAt; }, get entranceTiles() { return entranceTiles; },
     get festTiles() { return festTiles; }, get follow() { return followKit.follow; }, get glassMat() { return glassMat; },
@@ -342,7 +342,7 @@ export function createRenderer(canvas) {
   // passengers: see passengers.js
   const { people, riderAt, updatePeople } = createPassengers({
     get eventsKit() { return eventsKit; },
-    get OUTER() { return OUTER; }, get cornerOf() { return cornerOf; }, get entranceAt() { return entranceAt; },
+    get OUTER() { return OUTER; }, get entranceAt() { return entranceAt; },
     get plainMat() { return plainMat; }, get scene() { return scene; }, get st() { return st; }
   });
   // city events: decorations, crowds and snow: see events.js
