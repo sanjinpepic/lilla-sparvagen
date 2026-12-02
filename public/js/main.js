@@ -345,6 +345,51 @@ function setUnderground(on) {
   flashHint(on ? "Underground: track goes in tunnels, stations go below the street, and the Traffic tool sets signals where tunnels meet. Press B to come up again." : "Back up in the streets.");
 }
 
+// ---- the journey planner: from a stop, click another; the way a rider would go, drawn on the map
+let journey = null; // { from, plan } : from is the stop it starts at, plan the last one worked out
+function planFrom(id) {
+  if (tool !== "look") setTool("look");
+  journey = { from: id, plan: null };
+  R.setPreview([], true);
+  play("click");
+  showHint();
+}
+function planTo(id) {
+  const plan = G.planJourney(st, journey.from, id);
+  journey.plan = plan;
+  if (!plan.ok) { play("error"); R.setPreview([], true); showHint(); return; }
+  // the stretches of line it rides, on the map
+  const tiles = [];
+  for (const leg of plan.legs) {
+    if (leg.walk) continue;
+    const l = leg.line, ks = l.stations.map((sid, k) => [G.groupOf(st, sid), k]);
+    const ka = ks.find(([g]) => g === leg.from)?.[1], kb = ks.find(([g]) => g === leg.to)?.[1];
+    if (ka == null || kb == null || !l.path) continue;
+    const a = l.stops[ka], b = l.stops[kb];
+    const part = a <= b ? l.path.slice(a, b + 1) : l.loop ? [...l.path.slice(a), ...l.path.slice(0, b + 1)] : l.path.slice(b, a + 1);
+    for (const p of part) tiles.push([p[0], p[1]]);
+  }
+  R.setPreview(tiles, true, false, "#ff4fd8");
+  play("click");
+  showHint();
+}
+function journeyHint(h) {
+  const from = G.stationById(st, journey.from);
+  const btns = `<div class="hintBtns"><button type="button" data-hint="jdone">${esc(tr("Done"))}</button></div>`;
+  if (!journey.plan) {
+    h.innerHTML = `${esc(tr("A trip from"))} ${esc(from?.name ?? "")}<br><small>${esc(tr("Click the stop to go to. Esc when you're done."))}</small>${btns}`;
+  } else if (!journey.plan.ok) {
+    h.innerHTML = `${esc(tr("A trip from"))} ${esc(from?.name ?? "")}<br><small>${esc(tr(journey.plan.reason))} ${esc(tr("Click another stop, or Esc."))}</small>${btns}`;
+  } else {
+    const p = journey.plan, name = (g) => esc(G.headOf(st, g)?.name ?? G.stationById(st, g)?.name ?? "");
+    const legs = p.walk ? [esc(tr("A short walk"))] : p.legs.map((q) => q.walk ? `${esc(tr("walk to"))} ${name(q.to)}` : `<span class="chip" style="background:${q.line.color}">${q.line.number}</span> ${esc(tr("to"))} ${name(q.to)} <span class="muted">(${q.stops} ${tr(q.stops === 1 ? "stop" : "stops")}, ~${q.wait} + ${q.ride} min)</span>`);
+    const hm = (m) => (m >= 90 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`);
+    h.innerHTML = `${esc(p.from.name)} → ${esc(p.to.name)} · ~${hm(p.minutes)}${p.changes ? ` · ${p.changes} ${tr(p.changes === 1 ? "change" : "changes")}` : ""}<br><small class="jLegs">${legs.join(" → ")}</small>${btns}`;
+  }
+  h.querySelector('[data-hint="jdone"]').addEventListener("click", () => endJourney());
+}
+function endJourney() { journey = null; R.setPreview([], true); showHint(); }
+
 /** Fly to the next problem on the map (or the one before), with what's wrong in the hint bar. */
 let probIdx = -1;
 function nextProblem(step = 1) {
@@ -379,6 +424,7 @@ const MOVE_TOOLS = new Set(["station", "busstop", "depot"]);
 const movableAt = (x, y) => { const s = G.stationAt(st, x, y); return s && !s.airport ? s : G.depotAt(st, x, y) ?? null; };
 function setTool(t) {
   if (reliefDraft) endReliefDraft(false); // picking up a tool puts a drafted metro away
+  if (journey && t !== "look") { journey = null; R.setPreview([], true); }
   // underground, track is tunnel
   if (underground && t === "track") { t = "tunnel"; tunnelMode = "new"; }
   tool = t;
@@ -468,7 +514,9 @@ function tabHint(h) {
 function showHint() {
   const h = $("hint");
   if (!st) { h.hidden = true; return; }
-  if (reliefDraft) {
+  if (journey) {
+    journeyHint(h);
+  } else if (reliefDraft) {
     reliefHint(h);
   } else if (moveFrom) {
     const what = G.stationAt(st, moveFrom.x, moveFrom.y)?.name ?? "the depot";
@@ -492,7 +540,7 @@ function showHint() {
   }
   h.hidden = false;
   clearTimeout(showHint.t);
-  if (tool === "look" && !reliefDraft) showHint.t = setTimeout(() => (h.hidden = true), 6000);
+  if (tool === "look" && !reliefDraft && !journey) showHint.t = setTimeout(() => (h.hidden = true), 6000);
 }
 
 /** The Road tool's plan: a road of the kind picked, or for a tram street the street and its track. */
@@ -625,7 +673,7 @@ function drawnTiles(e) {
 }
 
 function previewFor(e, tile) {
-  if (reliefDraft) return; // the drafted metro stays drawn
+  if (reliefDraft || journey?.plan?.ok) return; // the drafted metro, or the trip, stays drawn
   if (!tile || !st) { R.setPreview([], true); tipAt(e, null); return; }
   const { x, y } = tile;
   if (tool === "traffic" && SIGN_MODES.has(trafficMode)) {
@@ -769,7 +817,7 @@ canvas.addEventListener("pointermove", (e) => {
   previewFor(e, tile);
 });
 
-canvas.addEventListener("pointerleave", () => { if (!reliefDraft) R.setPreview([], true); $("tip").hidden = true; });
+canvas.addEventListener("pointerleave", () => { if (!reliefDraft && !journey?.plan?.ok) R.setPreview([], true); $("tip").hidden = true; });
 
 const liftTouch = (e) => { if (e.pointerType === "touch") touches.delete(e.pointerId); };
 canvas.addEventListener("pointercancel", (e) => { liftTouch(e); drag = null; R.setPreview([], true); });
@@ -890,6 +938,8 @@ canvas.addEventListener("pointerup", (e) => {
   } else if (tool === "edit") {
     const s = G.stationAt(st, tile.x, tile.y);
     if (s) { if (editAppend || e.shiftKey) appendToLine(s.id); else toggleInLine(s.id); }
+  } else if (tool === "look" && !d.moved && journey && G.stationAt(st, tile.x, tile.y)) {
+    planTo(G.stationAt(st, tile.x, tile.y).id); // planning a trip: this is where to
   } else if (tool === "look" && !d.moved) {
     if (R.following?.cab) return;
     const vid = R.pickVehicle(e.clientX, e.clientY);
@@ -1096,6 +1146,7 @@ window.addEventListener("keydown", (e) => {
   if (R.following && k === "c") { toggleCab("cab"); return; }
   if (R.following && k === "v") { toggleCab("seat"); return; }
   if (reliefDraft && k === "escape") { endReliefDraft(false); return; }
+  if (journey && k === "escape") { endJourney(); return; }
   if (extrasKit.photo && k === "escape") { photoMode(false); return; }
   if (k === "escape" && catOpen && tool === "look") { openCat(null); return; }
   if (R.following && k === "escape") { if (R.following.cab) toggleCab(R.following.mode ?? "cab"); else stopFollow(); return; }
@@ -1214,7 +1265,7 @@ const { setTab, renderPanel, whenOf, toggleTrafficView, syncEventMarkers, openLi
   get lineDraft() { return lineDraft; }, set lineDraft(v) { lineDraft = v; },
   get longGoalsHtml() { return longGoalsHtml; }, get markBuildings() { return markBuildings; },
   get news() { return news; }, get save() { return save; }, get selected() { return selected; },
-  get setTool() { return setTool; }, get shopCard() { return shopCard; }, get st() { return st; }, get krShort() { return krShort; }, selectStation: (id) => { selected = G.groupOf(st, id); syncLabels(true); renderPanel(); }, get airRoutesCard() { return airRoutesCard; }, get aircraftCard() { return aircraftCard; }, get trainCard() { return trainCard; }, get netMap() { return netMap; },
+  get setTool() { return setTool; }, get shopCard() { return shopCard; }, get st() { return st; }, get krShort() { return krShort; }, get planFrom() { return planFrom; }, selectStation: (id) => { selected = G.groupOf(st, id); syncLabels(true); renderPanel(); }, get airRoutesCard() { return airRoutesCard; }, get aircraftCard() { return aircraftCard; }, get trainCard() { return trainCard; }, get netMap() { return netMap; },
   get startEdit() { return startEdit; }, get startGame() { return startGame; }, get startMove() { return startMove; },
   get syncLabels() { return syncLabels; }, get tab() { return tab; }, set tab(v) { tab = v; },
   get toast() { return toast; }, get toggleInLine() { return toggleInLine; }, get tool() { return tool; },
@@ -2166,6 +2217,7 @@ const uiKit = createInterface({
   roadInfo: (tile) => roadInfo(tile), setTool: (t) => setTool(t),
   selectStation: (s) => { selected = G.groupOf(st, s.id); setTab("info"); syncLabels(true); renderPanel(); },
   lineFrom: (s) => { setTool("line"); lineDraft = [s.id]; showHint(); renderPanel(); },
+  planFrom: (s) => planFrom(s.id),
   placeBusStop: (tile) => { if (G.canPlaceBusStop(st, tile.x, tile.y).ok) checkpoint("bus stop"); const res = G.placeBusStop(st, tile.x, tile.y); if (res.ok) { play("station"); R.rebuildStations(); markBuildings(true); syncLabels(true); renderPanel(); } else { play("error"); flashHint(res.reason); } },
   placeStation: (tile) => buildStation(tile),
 });

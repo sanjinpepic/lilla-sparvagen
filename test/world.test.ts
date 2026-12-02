@@ -3673,3 +3673,22 @@ describe("each line's books", () => {
     expect(line.fareNow).toBe(0);
   });
 });
+
+describe("journey planner", () => {
+  test("the way a rider goes: the line, where to change, and roughly how long", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    const [a, b] = starter(st, 24, 36);
+    buildTrack(st, lPath(36, STREET_Y, 36, 50));
+    const c = placeStation(st, 36, 50).station;
+    const l1 = createLine(st, [a.id, b.id]).line, l2 = createLine(st, [b.id, c.id]).line;
+    for (let k = 0; k < 2; k++) { buyVehicle(st, l1.id); buyVehicle(st, l2.id); }
+    run(st, 5);
+    const j: any = G.planJourney(st, a.id, c.id);
+    expect(j.ok).toBe(true);
+    expect(j.legs.filter((q: any) => !q.walk).map((q: any) => q.line.id)).toEqual([l1.id, l2.id]);
+    expect(j.changes).toBe(1);
+    expect(j.minutes).toBeGreaterThan(0);
+    expect(G.planJourney(st, a.id, a.id).ok).toBe(false);
+  });
+});

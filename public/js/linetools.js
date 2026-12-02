@@ -2,7 +2,7 @@
 // one as the start of another, and reroute a stretch by dragging it onto other track (the line then
 // goes through the tile you dragged it to, on the way between those two stops).
 // Part of the rules (no graphics); world.js re-exports all of it.
-import { createLine, deleteLine, emit, lineById, recomputeLine, stationById, transferVehicle } from "./world.js";
+import { MINUTE, createLine, deleteLine, emit, groupOf, headOf, lineById, recomputeLine, roundTrip, routesNow, runningLines, stationById, transferVehicle, walkClose } from "./world.js";
 
 const kindOf = (l) => (l.ferry ? "ferry" : l.bus ? "bus" : l.freight ? "freight" : l.intercity ? "intercity" : "rail");
 
@@ -111,4 +111,42 @@ export function joinCandidates(st, l) {
   const same = (x, y) => x === y || (stationById(st, x)?.group != null && stationById(st, x)?.group === stationById(st, y)?.group);
   const ends = (q) => [q.stations[0], q.stations[q.stations.length - 1]];
   return st.lines.filter((q) => q !== l && !q.loop && kindOf(q) === kindOf(l) && ends(l).some((a) => ends(q).some((b) => same(a, b))));
+}
+
+// ---------------------------------------------------------------- journey planner
+// The way a rider would go from one stop to another: the same route table the riders use (where
+// to get on, where to change, where to get off), with a rough time for each part: waiting about half
+// a line's interval, riding, a few minutes to change, a short walk where they walk.
+const CHANGE_MINUTES = 5, WALK_MINUTES = 4;
+export function planJourney(st, aId, bId) {
+  const A = headOf(st, aId), B = headOf(st, bId);
+  if (!A || !B) return { ok: false, reason: "Pick two stops." };
+  const ga = groupOf(st, A.id), gb = groupOf(st, B.id);
+  if (ga === gb) return { ok: false, reason: "That's the same stop." };
+  if (walkClose(st, ga, gb)) return { ok: true, walk: true, legs: [], minutes: WALK_MINUTES, changes: 0, from: A, to: B };
+  const table = routesNow(st);
+  const legs = [];
+  let at = ga, minutes = 0;
+  for (let guard = 0; at !== gb && guard < 6; guard++) {
+    const r = table.get(at)?.get(gb);
+    if (!r) return { ok: false, reason: legs.length ? "The way on from there is gone." : `No line takes you from ${A.name} to ${B.name} (with at most two changes).` };
+    if (r.board !== at) { legs.push({ walk: true, from: at, to: r.board, minutes: WALK_MINUTES }); minutes += WALK_MINUTES; }
+    // the line that runs between where you get on and where you get off (the one with most vehicles)
+    const calls = (l, g) => l.stations.some((id) => groupOf(st, id) === g);
+    const running = runningLines(st).filter((l) => calls(l, r.board) && calls(l, r.hop));
+    const line = running.sort((p, q) => st.vehicles.filter((v) => v.line === q.id).length - st.vehicles.filter((v) => v.line === p.id).length)[0];
+    if (!line) return { ok: false, reason: "No line runs that way right now." };
+    const n = Math.max(1, st.vehicles.filter((v) => v.line === line.id && !v.depot).length);
+    const trip = roundTrip(st, line) / MINUTE; // minutes for the whole way round
+    const hops = line.loop ? line.stations.length : (line.stations.length - 1) * 2;
+    const ia = line.stations.findIndex((id) => groupOf(st, id) === r.board), ib = line.stations.findIndex((id) => groupOf(st, id) === r.hop);
+    const stops = line.loop ? (ib - ia + line.stations.length) % line.stations.length : Math.abs(ib - ia);
+    const ride = (trip / hops) * stops, wait = trip / n / 2;
+    if (legs.some((q) => !q.walk)) minutes += CHANGE_MINUTES;
+    legs.push({ line, from: r.board, to: r.hop, stops, ride: Math.round(ride), wait: Math.round(wait) });
+    minutes += ride + wait;
+    at = r.hop;
+  }
+  if (at !== gb) return { ok: false, reason: "No line takes you all the way." };
+  return { ok: true, legs, minutes: Math.round(minutes), changes: Math.max(0, legs.filter((q) => !q.walk).length - 1), from: A, to: B };
 }

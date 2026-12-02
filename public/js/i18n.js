@@ -254,6 +254,11 @@ const SV = {
   "Next problem": "Nästa problem", "Signals (underground)": "Signaler (under jord)", "Metro under a full line": "Tunnelbana under en full linje",
   "No line is full enough to need a metro under it.": "Ingen linje är så full att den behöver en tunnelbana under sig.", "All good! Nobody is stuck, full or forgotten.": "Allt bra! Ingen sitter fast, är full eller bortglömd.",
   "Sort by": "Sortera efter", "Number": "Nummer", "Last week": "Förra veckan", "This week so far": "Hittills i veckan", "fares": "biljetter", "running": "drift",
+  "Plan a trip": "Planera en resa", "Plan a trip from here": "Planera en resa härifrån", "A trip from": "En resa från",
+  "Click the stop to go to. Esc when you're done.": "Klicka på hållplatsen dit du vill. Esc när du är klar.", "Click another stop, or Esc.": "Klicka på en annan hållplats, eller Esc.",
+  "A short walk": "En kort promenad", "walk to": "gå till", "to": "till", "stop": "hållplats", "stops": "hållplatser", "change": "byte", "changes": "byten",
+  "Click another stop on the map: the way a rider would go, and how long it takes": "Klicka på en annan hållplats på kartan: vägen en resenär skulle ta, och hur lång tid det tar",
+  "That's the same stop.": "Det är samma hållplats.", "No line runs that way right now.": "Ingen linje går den vägen just nu.", "No line takes you all the way.": "Ingen linje tar dig hela vägen.",
   "Underground": "Under jord", "Signals": "Signaler", "Move stop": "Flytta hållplatsen",
   "Pick the stop up and put it a tile or two away from the junction": "Plocka upp hållplatsen och sätt den en ruta eller två från korsningen",
   "Go down to the tunnels with the Traffic tool to set the signals here": "Gå ner till tunnlarna med Trafik-verktyget och ställ signalerna här",
@@ -622,6 +627,7 @@ const MEGA_SV = {
   "fewer people keep a car, all over town": "har färre folk bil, i hela staden",
 };
 const SV_PATTERNS = [
+  [/^No line takes you from (.+) to (.+) \(with at most two changes\)\.$/, "Ingen linje tar dig från $1 till $2 (med högst två byten)."],
   [/^(Last week|This week so far): fares (.+), running (.+)$/, (_, w, f, r) => `${w === "Last week" ? "Förra veckan" : "Hittills i veckan"}: biljetter ${f}, drift ${r}`],
   [/^([\d\s\u00a0\u202f]+) so far this week$/, "$1 hittills i veckan"],
   [/^Last week ([\d\s\u00a0\u202f]+), best ([\d\s\u00a0\u202f]+)$/, "Förra veckan $1, bäst $2"],

@@ -54,6 +54,7 @@ export function createInterface(ctx) {
       const lines = st.lines.filter((l) => l.stations.includes(s.id));
       for (const l of lines.slice(0, 3)) items.push([`Open line ${l.number}`, "line", () => { ctx.setTab("lines"); ctx.openLinePage(l.id); }]);
       items.push(["New line from here", "line", () => ctx.lineFrom(s)]);
+      items.push(["Plan a trip from here", "route", () => ctx.planFrom(s)]);
     } else if (st.zone[i] === ZONE.STREET && !G.isWater(st, i)) {
       items.push(["Street info", "route", () => ctx.roadInfo(tile)]);
       if (G.canPlaceBusStop(st, tile.x, tile.y).ok) items.push(["Bus stop here", "bus", () => ctx.placeBusStop(tile)]);

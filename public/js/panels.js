@@ -356,7 +356,7 @@ function infoHtml() {
     <div class="platforms">${platforms.map((p) => { const len = G.platformLen(ctx.st, p), more = len < G.MAX_PLATFORM && G.platformTiles(ctx.st, p, len + 1).length > len; return `<div class="platform"><b>Platform ${p.platform ?? 1}</b>${twoLevels ? `<small class="lvl">${p.under ? "Underground" : p.high ? "Viaduct" : "Street level"}</small>` : ""}${lineChips(p.id)}<small class="plen" title="Vehicles up to ${(len + G.PLATFORM_SLACK).toFixed(1)} tiles long fit">${len} tile${len === 1 ? "" : "s"} long</small>${more ? `<button class="btn ghost small" data-act="lengthen" data-station="${p.id}" type="button" title="Room for longer trams and trains" ${ctx.st.money < G.PRICES.platform ? "disabled" : ""}>+1 tile · ${ctx.kr(G.PRICES.platform)}</button>` : ""}</div>`; }).join("")}</div>
     ${twoLevels ? `<div class="tip-note">${icon("route", 14)} On several levels: passengers change between them here, without going outside.</div>` : ""}
     <div class="tip-note">Busy station? Build a second track alongside and put a station on it right beside this one. It becomes another platform, so lines stop queueing behind each other.</div>
-    <div class="row"><button class="btn ghost" data-act="focusStation" data-station="${s.id}">${icon("search", 16)} Show</button>${s.airport ? "" : `<button class="btn ghost" data-act="moveStation" data-station="${s.id}" title="Pick it up and click where it should go. Lines follow it over the track.">${icon("route", 16)} Move</button>`}<button class="btn danger" data-act="demolish" data-station="${s.id}">Bulldoze station</button></div>`;
+    <div class="row"><button class="btn ghost" data-act="focusStation" data-station="${s.id}">${icon("search", 16)} Show</button><button class="btn ghost" data-act="planFrom" data-station="${s.id}" type="button" title="Click another stop on the map: the way a rider would go, and how long it takes">${icon("route", 16)} Plan a trip</button>${s.airport ? "" : `<button class="btn ghost" data-act="moveStation" data-station="${s.id}" title="Pick it up and click where it should go. Lines follow it over the track.">${icon("route", 16)} Move</button>`}<button class="btn danger" data-act="demolish" data-station="${s.id}">Bulldoze station</button></div>`;
 }
 
 function statsHtml() {
@@ -916,6 +916,8 @@ ctx.$("tabBody").addEventListener("click", (e) => {
       const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
       ctx.R.flyTo((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, Math.max(10, span * 1.4));
     }
+  } else if (act === "planFrom") {
+    ctx.planFrom(Number(b.dataset.station));
   } else if (act === "lineSort") {
     lineSort = b.dataset.sort; play("click"); renderPanel();
   } else if (act === "flowTo") {
