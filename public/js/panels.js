@@ -16,6 +16,11 @@ function setTab(t) {
   renderPanel();
 }
 document.querySelectorAll(".tab[data-tab]").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+// the panel's tips (the longer explanations): hidden unless asked for, and remembered
+const TIPS_KEY = "lilla.panelTips";
+const setTips = (on) => { ctx.$("panel").classList.toggle("tips", on); ctx.$("tipsBtn").setAttribute("aria-pressed", String(on)); try { localStorage.setItem(TIPS_KEY, on ? "1" : "0"); } catch {} };
+try { setTips(localStorage.getItem(TIPS_KEY) === "1"); } catch { setTips(false); }
+ctx.$("tipsBtn").addEventListener("click", () => { setTips(!ctx.$("panel").classList.contains("tips")); play("click"); });
 ctx.$("collapseBtn").addEventListener("click", () => {
   const p = ctx.$("panel");
   p.classList.toggle("collapsed");
@@ -885,8 +890,9 @@ ctx.$("tabBody").addEventListener("click", (e) => {
     return;
   }
 }, true);
-ctx.$("tabBody").addEventListener("click", (e) => {
-  const b = e.target.closest("button[data-act]");
+ctx.$("tabBody").addEventListener("click", (e) => runAct(e.target.closest("button[data-act]")));
+/** A panel button's action (also used by the floating station card, with its own buttons). */
+function runAct(b) {
   if (!b || !ctx.st) return;
   const act = b.dataset.act;
   if (act === "openLine") { openLine = Number(b.dataset.line); play("click"); renderPanel(); return; }
@@ -1116,11 +1122,12 @@ ctx.$("tabBody").addEventListener("click", (e) => {
   }
   renderPanel();
   ctx.updateHud(true);
-});
+}
 
   return {
     setTab,
     renderPanel,
+    runAct,
     whenOf,
     toggleTrafficView,
     openLinePage,

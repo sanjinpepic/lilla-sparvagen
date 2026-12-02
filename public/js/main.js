@@ -22,6 +22,7 @@ import { createExtras } from "./extras.js";
 import { createBuildMenus } from "./buildMenus.js";
 import { createInterface, keyRemap } from "./interface.js";
 import { createTips } from "./tips.js";
+import { createStationCard } from "./stationcard.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -146,6 +147,15 @@ function historyCard(id, extra = null) {
   }
   renderPanel();
 }
+// the card beside a clicked station: see stationcard.js
+const stationCard = createStationCard({
+  get $() { return $; }, get st() { return st; }, get R() { return R; }, get esc() { return esc; }, get kr() { return kr; },
+  get runAct() { return runAct; }, get setTab() { return setTab; }, get openLinePage() { return openLinePage; },
+  get syncLabels() { return syncLabels; }, get checkpoint() { return checkpoint; }, get history() { return history; },
+  get updateUndoButtons() { return updateUndoButtons; }, get flashHint() { return flashHint; },
+  deselect: () => { selected = null; syncLabels(true); renderPanel(); },
+});
+
 function startGame(state, fresh, quiet = false) {
   G.useCity(state.city ?? "stockholm");
   G.fitLandmarks(state);
@@ -158,6 +168,7 @@ function startGame(state, fresh, quiet = false) {
   if (!quiet) lastHud = 0;
   R.setState(st);
   selected = null;
+  stationCard.hide();
   lineDraft = [];
   editing = null;
   history.length = 0;
@@ -429,6 +440,7 @@ function setTool(t) {
   if (underground && t === "track") { t = "tunnel"; tunnelMode = "new"; }
   tool = t;
   moveFrom = null;
+  if (t !== "look") stationCard.hide();
   if (t !== "look" && R.following) stopFollow();
   if (t !== "line") lineDraft = [];
   if (t !== "edit") editing = null;
@@ -944,13 +956,15 @@ canvas.addEventListener("pointerup", (e) => {
     if (R.following?.cab) return;
     const vid = R.pickVehicle(e.clientX, e.clientY);
     if (vid != null) { closeUnit(); startFollow(vid); return; }
-    const u = R.pickUnit(e.clientX, e.clientY);
-    if (u) { showUnit(u); return; }
-    closeUnit();
     const s = G.stationAt(st, tile.x, tile.y);
+    // on a stop, the stop (its waiting riders only when you're zoomed right in on them)
+    const close = R.camera.position.distanceTo(R.controls.target) < 5;
+    const u = !s || close ? R.pickUnit(e.clientX, e.clientY) : null;
+    if (u) { showUnit(u); stationCard.hide(); return; }
+    closeUnit();
     selected = s ? G.groupOf(st, s.id) : null;
-    if (s) { setTab("info"); play("click"); }
-    else if (st.zone[G.idx(tile.x, tile.y)] === ZONE.STREET) roadInfo(tile); // a street: what kind, how busy, what it does
+    if (s) { stationCard.show(s.id); play("click"); }
+    else { stationCard.hide(); if (st.zone[G.idx(tile.x, tile.y)] === ZONE.STREET) roadInfo(tile); } // a street: what kind, how busy, what it does
     syncLabels(true);
     renderPanel();
   }
@@ -1182,6 +1196,7 @@ window.addEventListener("keydown", (e) => {
   else if (k === "f" && selected) { const s = G.stationById(st, selected); if (s) R.flyTo(s.x, s.y, 9); }
   else if (k === "tab") { e.preventDefault(); const tabs = ["goals", "lines", "info", "stats", "city"]; setTab(tabs[(tabs.indexOf(tab) + (e.shiftKey ? 4 : 1)) % 5]); }
   else if (k === "escape" && $("unitCard") && !$("unitCard").hidden) closeUnit();
+  else if (k === "escape" && stationCard.id != null) { stationCard.hide(); selected = null; syncLabels(true); renderPanel(); }
   else if (k === "escape") { if (drag || (tool === "line" && lineDraft.length) || tool !== "look") cancelAction(); else menuCard(); }
 });
 window.addEventListener("keyup", (e) => held.delete(gameKey(e)));
@@ -1255,7 +1270,7 @@ $("problemBtn").addEventListener("click", () => toggleProblems());
 syncMute();
 
 // panels: see panels.js
-const { setTab, renderPanel, whenOf, toggleTrafficView, syncEventMarkers, openLinePage } = createPanels({
+const { setTab, renderPanel, runAct, whenOf, toggleTrafficView, syncEventMarkers, openLinePage } = createPanels({
   get $() { return $; }, get GAME_HOUR() { return GAME_HOUR; }, get R() { return R; }, get toggleLandUse() { return toggleLandUse; }, get startFollow() { return startFollow; },
   get applyEdit() { return applyEdit; }, get checkpoint() { return checkpoint; },
   get doBulldoze() { return doBulldoze; }, get editing() { return editing; }, get editAppend() { return editAppend; }, set editAppend(v) { editAppend = v; showHint(); renderPanel(); }, get dropStopAt() { return dropStopAt; }, get esc() { return esc; },
@@ -2189,6 +2204,7 @@ function frame(ts) {
     }
     updateHud();
     syncLabels();
+    stationCard.update();
     syncEventMarkers();
     refreshProblems();
     syncModeBar();
@@ -2299,7 +2315,7 @@ function replayGrowth() {
 // ---------------------------------------------------------------- boot (last, once every piece above exists)
 R.setWorksSound((name) => play(name, 120)); // boings, poofs and toots from the building sites
 // read-only handle for poking at the game from the browser console
-window.__lilla = { get st() { return st; }, G, get R() { return R; }, select: (id) => { selected = G.groupOf(st, id); setTab("info"); syncLabels(true); renderPanel(); } };
+window.__lilla = { get st() { return st; }, G, get R() { return R; }, get selected() { return selected; }, select: (id) => { selected = G.groupOf(st, id); setTab("info"); syncLabels(true); renderPanel(); } };
 
 setSpeed(1);
 welcomeCard();

@@ -1396,3 +1396,32 @@ body.underground .catTiles[data-sub="traffic"] .tool:not(.active) { opacity: 0.4
 .lvlRow .lineStops { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lvlRow b { flex: 1; }
 .lvlRow .lvlSel { max-width: 11em; }
+
+/* ---------------------------------------------------------------- the station card (beside a clicked station) */
+.stCard { position: fixed; z-index: 25; width: 268px; padding: 10px 12px 12px; border-radius: 14px; background: var(--cream); color: var(--ink); border: 1px solid #d8cba8; box-shadow: 0 10px 30px rgb(10 25 40 / 0.28), inset 0 1px 0 #fffaf0; zoom: var(--uiz, 1); }
+.stCard.in { animation: scIn 0.16s ease-out; }
+@keyframes scIn { from { opacity: 0; transform: translateY(6px) scale(0.97); } to { opacity: 1; transform: none; } }
+.stCard .scX { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; display: grid; place-items: center; }
+.stCard .scX:hover { background: var(--cream-2); color: var(--navy); }
+.scHead { display: flex; align-items: center; gap: 6px; padding-right: 26px; }
+.scName { font: 400 19px/1.1 var(--font-display); color: var(--navy); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scStats { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.scStat { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 8px; background: var(--cream-2); color: var(--navy); font: 800 13px var(--font-body); }
+.scStat small { font-weight: 700; opacity: 0.6; }
+.scStat.warn { background: #f7e3b0; color: #8a5a00; }
+.scStat.bad { background: #f6d0cc; color: #a3241c; }
+.scLines { display: grid; gap: 4px; margin-top: 8px; }
+.scLine { display: flex; align-items: center; gap: 6px; }
+.scLine .chip { border: 0; cursor: pointer; }
+.scBtns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.scBtns .btn.ghost.small { background: var(--cream-2); }
+.segs { display: inline-flex; padding: 2px; gap: 2px; border-radius: 8px; background: var(--cream-2); }
+.seg { border: 0; border-radius: 6px; padding: 2px 7px; font: 800 11.5px var(--font-body); color: var(--muted); background: none; cursor: pointer; }
+.seg:hover { color: var(--navy); background: rgb(255 255 255 / 0.6); }
+.seg.on { background: var(--navy); color: var(--cream); }
+
+/* panel tips: tucked away behind the ? in the tab row, shown on ask */
+#panel:not(.tips) .tab-body .tip-note { display: none; }
+.tab.tipsBtn { flex: 0 0 30px; justify-content: center; font: 800 14px var(--font-body); }
+#panel.tips .tab.tipsBtn { color: var(--brass, #d2a447); }
+.scLine.wrap { flex-wrap: wrap; gap: 4px; }
