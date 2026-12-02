@@ -171,7 +171,7 @@ function linePageHtml(l) {
   const stops = l.stations.map((id) => G.stationById(ctx.st, id));
   const name = (s) => `${ctx.esc(s?.name ?? "?")}${s && G.platformsOf(ctx.st, G.groupOf(ctx.st, s.id)).length > 1 ? ` <small>(${s.platform})</small>` : ""}`;
   const stopsHtml = isEditing
-    ? `<div class="stopList">${stops.map((s, k) => `<span class="stopChip">${name(s)}<button data-act="dropStop" data-k="${k}" title="Remove this stop from the line" aria-label="Remove ${ctx.esc(s?.name ?? "")} from the line">✕</button></span>${k < stops.length - 1 ? '<span class="arrow">→</span>' : ""}`).join("")}</div>`
+    ? `<div class="stopList">${stops.map((s, k) => `<span class="stopChip">${name(s)}${!l.loop && k > 0 && k < stops.length - 1 ? `<button data-act="splitAt" data-k="${k}" title="Split the line here: a new line runs on from this stop" aria-label="Split the line at ${ctx.esc(s?.name ?? "")}">✂</button>` : ""}<button data-act="dropStop" data-k="${k}" title="Remove this stop from the line" aria-label="Remove ${ctx.esc(s?.name ?? "")} from the line">✕</button></span>${k < stops.length - 1 ? '<span class="arrow">→</span>' : ""}`).join("")}</div>`
     : `<div class="lineStops">${stops.map(name).join(l.loop ? " ↻ " : " ⇄ ")}</div>`;
   const ls = lineStats(l);
   const need = G.fleetNeeded(ctx.st, l);
@@ -194,7 +194,8 @@ function linePageHtml(l) {
       ${isEditing ? `<button class="btn dark" data-act="doneEdit">Done</button>` : `<button class="btn ghost" data-act="edit" data-line="${l.id}">Edit</button>`}
       <button class="btn danger" data-act="del" data-line="${l.id}" title="Delete line (half of the vehicles' price back)" aria-label="Delete line">✕</button></div>
     ${stopsHtml}
-    ${isEditing ? `<div class="row"><button class="btn ghost" data-act="toggleLoop" ${l.stations.length < 3 ? "disabled" : ""}>${l.loop ? "Make it end-to-end" : "Make it a loop"}</button><button class="btn ghost" data-act="reverse">Reverse order</button><button class="btn ghost${ctx.editAppend ? " on" : ""}" data-act="appendMode" aria-pressed="${!!ctx.editAppend}" title="Click stations in order to add them at the end, as when drawing a line: a station can come round again, and the first one again closes the loop (or Shift+click)">${ctx.editAppend ? "Adding at the end" : "Add stops at the end"}</button></div><div class="lineStops">${ctx.editAppend ? "Click stations in the order the line should go on to them. The first station again makes it a loop." : "Click stations on the map to add or remove them. Shift+click adds one at the end, even one the line visits already."}</div>` : ""}
+    ${isEditing ? `<div class="row"><button class="btn ghost" data-act="toggleLoop" ${l.stations.length < 3 ? "disabled" : ""}>${l.loop ? "Make it end-to-end" : "Make it a loop"}</button><button class="btn ghost" data-act="reverse">Reverse order</button>${l.via && Object.keys(l.via).length ? `<button class="btn ghost" data-act="clearVia" type="button" title="Forget the stretches you dragged: the shortest way between every two stops">Shortest way again</button>` : ""}<button class="btn ghost${ctx.editAppend ? " on" : ""}" data-act="appendMode" aria-pressed="${!!ctx.editAppend}" title="Click stations in order to add them at the end, as when drawing a line: a station can come round again, and the first one again closes the loop (or Shift+click)">${ctx.editAppend ? "Adding at the end" : "Add stops at the end"}</button></div><div class="lineStops">${ctx.editAppend ? "Click stations in the order the line should go on to them. The first station again makes it a loop." : "Click stations on the map to add or remove them. Shift+click adds one at the end, even one the line visits already. Drag the line between two stops onto other track to send it that way."}</div>` : ""}
+    ${!isEditing && !l.intercity && !l.freight ? `<div class="row lineTools"><button class="btn ghost small" data-act="copyLine" data-line="${l.id}" type="button" title="A new line calling at the same stops, to change into a variant">Copy</button>${G.joinCandidates(ctx.st, l).map((q) => `<button class="btn ghost small" data-act="joinLine" data-line="${l.id}" data-with="${q.id}" type="button" title="Run line ${q.number} on from this line's end as one line (its vehicles join this one)">Join with line ${q.number}</button>`).join("")}</div>` : ""}
     ${l.broken ? `<div class="broken">${icon("alert", 15)} Track is missing between these stations</div>` : ""}
     ${(() => {
       // vehicles roll out of a depot: say so if it's a long way off, or if one's on its way now
@@ -815,6 +816,26 @@ ctx.$("tabBody").addEventListener("click", (e) => {
   else if (act === "doneEdit") ctx.setTool("look");
   else if (act === "dropStop") ctx.dropStopAt(Number(b.dataset.k));
   else if (act === "appendMode") ctx.editAppend = !ctx.editAppend;
+  else if (act === "splitAt") {
+    ctx.checkpoint("split a line");
+    const r = G.splitLine(ctx.st, ctx.editing, Number(b.dataset.k));
+    if (r.ok) { play("build"); ctx.R.rebuildStations(); ctx.setTool("look"); openLinePage(r.line.id); ctx.flashHint(`Line ${r.line.number} runs on from there.`); }
+    else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
+  } else if (act === "clearVia") {
+    ctx.checkpoint("shortest way");
+    if (G.clearReroutes(ctx.st, ctx.editing).ok) { play("click"); renderPanel(); } else { ctx.history.pop(); ctx.updateUndoButtons(); }
+  }
+  else if (act === "copyLine") {
+    ctx.checkpoint("copy a line");
+    const r = G.copyLine(ctx.st, Number(b.dataset.line));
+    if (r.ok) { play("build"); openLinePage(r.line.id); ctx.flashHint(`Line ${r.line.number}: a copy, with no vehicles yet. Edit it into a variant.`); }
+    else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
+  } else if (act === "joinLine") {
+    ctx.checkpoint("join lines");
+    const r = G.joinLines(ctx.st, Number(b.dataset.line), Number(b.dataset.with));
+    if (r.ok) { play("build"); ctx.R.rebuildStations(); openLinePage(r.line.id); }
+    else { ctx.history.pop(); ctx.updateUndoButtons(); play("error"); ctx.flashHint(r.reason); }
+  }
   else if (act === "toggleLoop") { const l = G.lineById(ctx.st, ctx.editing); if (l) ctx.applyEdit(l.stations, !l.loop, "loop change"); }
   else if (act === "reverse") { const l = G.lineById(ctx.st, ctx.editing); if (l) ctx.applyEdit([...l.stations].reverse(), l.loop, "reverse line"); }
   else if (act === "swap") {

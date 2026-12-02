@@ -28,6 +28,7 @@ export * from "./urban.js";
 export * from "./townhall.js";
 export * from "./relief.js";
 export * from "./creative.js";
+export * from "./linetools.js";
 
 export const N = 1, E = 2, S = 4, WEST = 8, HAS = 16, TUNNEL = 32;
 export const DIRS = [

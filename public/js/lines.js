@@ -49,7 +49,16 @@ export function recomputeLine(st, line) {
     if (!s) { line.broken = true; line.path = null; return; }
     if (k === 0) { tiles.push(line.ferry ? s.berth ?? idx(s.x, s.y) : line.bus ? idx(s.x, s.y) : nodeOf(s)); stops.push(0); continue; }
     const from = stationById(st, seq[k - 1]);
-    const p = line.ferry ? waterBfs(st, from, s) : line.bus ? roadBfs(st, from, s) : (line.rail && bfs(st, from, s, true)) || bfs(st, from, s);
+    const leg = (a, b) => (line.ferry ? waterBfs(st, a, b) : line.bus ? roadBfs(st, a, b) : (line.rail && bfs(st, a, b, true)) || bfs(st, a, b));
+    // a stretch rerouted through a tile you dragged it to: from here to there, then on to the stop
+    const via = !line.ferry ? line.via?.[`${from.id}>${s.id}`] : null;
+    let p = null;
+    if (via) {
+      const at = { x: via[0], y: via[1], under: via[2] === -1, high: via[2] === 1 };
+      const p1 = leg(from, at), p2 = p1 && leg(at, s);
+      p = p1 && p2 ? [...p1, ...p2.slice(1)] : null;
+    }
+    p ??= leg(from, s);
     if (!p) { line.broken = true; line.path = null; return; }
     tiles.push(...p.slice(1));
     stops.push(tiles.length - 1);

@@ -325,7 +325,7 @@ const TOOL_HINTS = {
   tunnel: "Draw a tunnel. The city above stays put, street track too: the tunnel passes under it. Start or end on street track to join it (leave one straight tile before the mouth for the ramp).",
   station: "Click track, a bend, a bridge or a tunnel. Right beside an existing station, across the track, it becomes another platform. Drag a station to move it.",
   line: "Click stations in the order trams should visit them, then <kbd>Enter</kbd>.",
-  edit: "Click stations to add them (they slot in where they fit best) or to remove them. <kbd>Shift</kbd>+click adds one at the end.",
+  edit: "Click stations to add them (they slot in where they fit best) or to remove them. <kbd>Shift</kbd>+click adds one at the end. Drag the line onto other track to send it that way.",
   bulldoze: "Click or drag over track and stations to remove them. You get half your money back.",
   road: "Draw a road: it follows your mouse like track. On a lot it buys out the house, over water it becomes a road bridge. Buses use roads and bridges.",
   streets: "Drag along streets.",
@@ -672,6 +672,9 @@ function previewFor(e, tile) {
     const blocks = c.ok && stationPref() === G.SURFACE && !c.under && !c.high && G.junctionBeside(st, px, py) != null;
     if (c.ok && c.share) { tipAt(e, `${tr("Make it one stop for trams and buses")}: ${c.share} · ${kr(c.cost)}`); return; }
     tipAt(e, c.ok ? `${kind}${d && !next ? ` in ${d.name}` : ""} · ${kr(c.cost)}${c.demolish ? " (buys out a house)" : ""}${c.moved ? " · goes beside the junction" : c.dir === "x" ? " · in the junction hall: every branch stops" : ""}${blocks ? ` · ${tr("⚠ trams standing here block the junction: a tile or two away is better")}` : ""}` : c.reason, !c.ok);
+  } else if (tool === "edit" && drag?.moved && routeGrab(drag.start) != null) {
+    R.setPreview([[x, y]], true, false, "#ff4fd8");
+    tipAt(e, `Send line ${G.lineById(st, editing)?.number ?? ""} through here`);
   } else if (tool === "line" || tool === "edit") {
     const s = G.stationAt(st, x, y);
     R.setPreview([[x, y]], !!s);
@@ -862,6 +865,15 @@ canvas.addEventListener("pointerup", (e) => {
     play("click");
     showHint();
     renderPanel();
+  } else if (tool === "edit" && d.moved && routeGrab(d.start) != null) {
+    // dragged the line between two stops onto other track: it goes that way now
+    const l = G.lineById(st, editing), k = routeGrab(d.start);
+    if (tile.x !== d.start.x || tile.y !== d.start.y) {
+      checkpoint("reroute a line");
+      const r = G.rerouteLine(st, editing, k, tile.x, tile.y, l.path[k][2] ?? 0);
+      if (r.ok) { play("build"); renderPanel(); flashHint(`Line ${l.number} goes that way now.`); }
+      else { history.pop(); updateUndoButtons(); play("error"); flashHint(r.reason); }
+    }
   } else if (tool === "edit") {
     const s = G.stationAt(st, tile.x, tile.y);
     if (s) { if (editAppend || e.shiftKey) appendToLine(s.id); else toggleInLine(s.id); }
@@ -1010,6 +1022,13 @@ function applyEdit(stations, loop, label = "line edit") {
   return true;
 }
 
+/** Where on the edited line's route a drag started: its index there (between two stops), or null. */
+function routeGrab(tile) {
+  const l = editing != null ? G.lineById(st, editing) : null;
+  if (!tile || !l?.path || G.stationAt(st, tile.x, tile.y)) return null;
+  const k = l.path.findIndex(([x, y]) => x === tile.x && y === tile.y);
+  return k > 0 && G.stretchAt(l, k) ? k : null;
+}
 /** Adding at the end, in order (like drawing the line): stations can come round again, and the
  * first one again closes the loop. Shift+click, or the "Add stops at the end" button. */
 let editAppend = false;

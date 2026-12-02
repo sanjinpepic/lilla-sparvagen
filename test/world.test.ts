@@ -3571,3 +3571,63 @@ describe("express metros", () => {
     expect(r.line.name).toMatch(/Express/);
   });
 });
+
+describe("line tools", () => {
+  const grid = () => {
+    const st: any = newGame();
+    st.money = 1e7;
+    expect(buildTrack(st, lPath(24, STREET_Y, 48, STREET_Y)).ok).toBe(true);
+    const ss = [24, 30, 36, 42, 48].map((x) => placeStation(st, x, STREET_Y).station);
+    return { st, ss };
+  };
+  test("split at a stop: the line keeps its first half, a new one runs on, and half the vehicles go with it", () => {
+    const { st, ss } = grid();
+    const l = createLine(st, ss.map((s: any) => s.id)).line;
+    for (let k = 0; k < 4; k++) buyVehicle(st, l.id);
+    const r: any = G.splitLine(st, l.id, 2);
+    expect(r.ok).toBe(true);
+    expect(l.stations).toEqual([ss[0].id, ss[1].id, ss[2].id]);
+    expect(r.line.stations).toEqual([ss[2].id, ss[3].id, ss[4].id]);
+    expect(st.vehicles.filter((v: any) => v.line === l.id).length).toBe(2);
+    expect(st.vehicles.filter((v: any) => v.line === r.line.id).length).toBe(2);
+    expect(G.splitLine(st, l.id, 0).ok).toBe(false);
+  });
+  test("join two lines that meet end to end, in any direction", () => {
+    const { st, ss } = grid();
+    const a = createLine(st, [ss[0].id, ss[1].id, ss[2].id]).line, b = createLine(st, [ss[4].id, ss[3].id, ss[2].id]).line;
+    buyVehicle(st, b.id);
+    const r: any = G.joinLines(st, a.id, b.id);
+    expect(r.ok).toBe(true);
+    expect(a.stations).toEqual(ss.map((s: any) => s.id));
+    expect(st.lines.some((l: any) => l.id === b.id)).toBe(false);
+    expect(st.vehicles.filter((v: any) => v.line === a.id).length).toBe(1);
+    const c = createLine(st, [ss[1].id, ss[3].id]).line;
+    expect(G.joinLines(st, a.id, c.id).ok).toBe(false); // they don't meet at an end
+  });
+  test("copy a line, and reroute a stretch through another street", () => {
+    const st: any = newGame();
+    st.money = 1e7;
+    // a square of track: two ways round from (30,44) to (36,44)
+    expect(buildTrack(st, lPath(30, STREET_Y, 36, STREET_Y)).ok).toBe(true);
+    const a = placeStation(st, 30, STREET_Y).station, b = placeStation(st, 36, STREET_Y).station;
+    const l = createLine(st, [a.id, b.id]).line;
+    const c: any = G.copyLine(st, l.id);
+    expect(c.ok && c.line.stations).toEqual(l.stations);
+    expect(G.stretchAt(l, 0)).toBe(null); // at a stop
+    expect(G.stretchAt(l, 3)).toEqual([a.id, b.id]);
+    // through a tile with no track: refused, the route stays as it was
+    const len = l.length;
+    expect(G.rerouteLine(st, l.id, 3, 33, STREET_Y + 5).ok).toBe(false);
+    expect(l.length).toBe(len);
+    expect(G.clearReroutes(st, l.id).ok).toBe(false);
+    // a detour round the block to the south, and the line dragged onto it
+    for (const [x0, y0, x1, y1] of [[30, STREET_Y, 30, STREET_Y + 3], [30, STREET_Y + 3, 36, STREET_Y + 3], [36, STREET_Y + 3, 36, STREET_Y]]) expect(buildTrack(st, lPath(x0, y0, x1, y1)).ok).toBe(true);
+    const r: any = G.rerouteLine(st, l.id, 3, 33, STREET_Y + 3);
+    expect(r.reason ?? "ok").toBe("ok");
+    expect(l.path.some((p: any) => p[0] === 33 && p[1] === STREET_Y + 3)).toBe(true);
+    expect(l.length).toBeGreaterThan(len);
+    expect(l.stops.length).toBe(2);
+    expect(G.clearReroutes(st, l.id).ok).toBe(true);
+    expect(l.length).toBe(len);
+  });
+});
