@@ -609,8 +609,9 @@ export function canPlaceStation(st, x, y, want) {
   if (level === SURFACE && rampUpDir(st, i)) return { ok: false, reason: "That's the ramp up to the viaduct. Put the station one tile further out, or up on the viaduct." };
   const m = bitsAt(st, i, level) & 15;
   const conns = [N, E, S, WEST].filter((b) => m & b).length;
-  if (conns > 2 && level === SURFACE && !other) {
-    // a street junction has no room for platforms: the station goes on the track just beside it
+  if (conns > 2 && level === SURFACE && !other && !streetCrossing(st, i)) {
+    // a junction of track has no room for platforms: the station goes on the track just beside it
+    // (on a street crossing the stop is painted on the road, so it can go right on it)
     const alt = besideJunction(st, x, y);
     if (alt) return { ...canPlaceStation(st, alt[0], alt[1], SURFACE), at: alt, moved: true };
     return { ok: false, reason: "No room for platforms on a street junction, nor beside it. Put the junction in a tunnel and the station can go right on it." };

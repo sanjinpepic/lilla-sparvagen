@@ -732,7 +732,7 @@ function previewFor(e, tile) {
     // a stop on a track junction or right beside it: a tram standing there blocks the junction
     const blocks = c.ok && stationPref() === G.SURFACE && !c.under && !c.high && G.junctionBeside(st, px, py) != null;
     if (c.ok && c.share) { tipAt(e, `${tr("Make it one stop for trams and buses")}: ${c.share} · ${kr(c.cost)}`); return; }
-    tipAt(e, c.ok ? `${kind}${d && !next ? ` in ${d.name}` : ""} · ${kr(c.cost)}${c.demolish ? " (buys out a house)" : ""}${c.moved ? " · goes beside the junction" : c.dir === "x" ? " · in the junction hall: every branch stops" : ""}${blocks ? ` · ${tr("⚠ trams standing here block the junction: a tile or two away is better")}` : ""}` : c.reason, !c.ok);
+    tipAt(e, c.ok ? `${kind}${d && !next ? ` in ${d.name}` : ""} · ${kr(c.cost)}${c.demolish ? " (buys out a house)" : ""}${c.moved ? " · goes beside the junction" : c.dir === "x" ? (c.under ? " · in the junction hall: every branch stops" : " · on the crossing: every branch stops") : ""}${blocks ? ` · ${tr("⚠ trams standing here block the junction: a tile or two away is better")}` : ""}` : c.reason, !c.ok);
   } else if (tool === "edit" && drag?.moved && routeGrab(drag.start) != null) {
     R.setPreview([[x, y]], true, false, "#ff4fd8");
     tipAt(e, `Send line ${G.lineById(st, editing)?.number ?? ""} through here`);

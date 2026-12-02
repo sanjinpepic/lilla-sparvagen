@@ -2188,6 +2188,27 @@ describe("moving vehicles between lines", () => {
 });
 
 describe("stations at junctions", () => {
+  test("on a street crossing the stop goes right on it, whatever branches the track has there", () => {
+    const st: any = newGame();
+    st.money = 1e6;
+    const street = (x: number, y: number) => st.zone[G.idx(x, y)] === ZONE.STREET;
+    let J: number[] | null = null;
+    for (let y = 30; y < 60 && !J; y++) for (let x = 20; x < 60 && !J; x++)
+      if (G.isStreetJunction(st, G.idx(x, y)) && isOpenTile(st, G.idx(x, y)) && [[0, -1], [0, 1], [1, 0]].every(([dx, dy]) => [1, 2, 3].every((k) => street(x + dx * k, y + dy * k)))) J = [x, y];
+    expect(J).not.toBeNull();
+    const [x, y] = J!;
+    expect(buildTrack(st, lPath(x, y - 3, x, y + 3)).ok).toBe(true);
+    expect(buildTrack(st, lPath(x, y, x + 3, y)).ok).toBe(true); // a branch off at the crossing
+    const c = canPlaceStation(st, x, y);
+    expect(c.ok).toBe(true);
+    expect(c.moved).toBeFalsy();
+    expect(c.dir).toBe("x");
+    const s = placeStation(st, x, y).station;
+    expect([s.x, s.y]).toEqual([x, y]);
+    const a = placeStation(st, x, y - 3).station, b = placeStation(st, x + 3, y).station;
+    const l = createLine(st, [a.id, s.id, b.id]).line;
+    expect(l.broken).toBe(false);
+  });
   test("on a street junction the station goes beside it; in a tunnel it goes right in the hall", () => {
     const st: any = newGame();
     st.money = 1e6;

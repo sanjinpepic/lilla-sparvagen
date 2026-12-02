@@ -1038,7 +1038,7 @@ const SV_LONG = {
   "Tidier menus.": "Prydligare menyer.",
   "The pause menu in groups, settings with switches, clearer stats and goals, a proper controls sheet, and one icon set throughout.": "Pausmenyn i grupper, inställningar med reglage, tydligare statistik och mål, en ordentlig kontrollista och samma ikoner överallt.",
   "Stations at junctions.": "Stationer vid korsningar.",
-  "Underground, right in the junction hall; on the street, just beside it.": "Under jord mitt i korsningshallen; på gatan precis bredvid.",
+  "Underground, right in the junction hall; on a street crossing, right on it (painted on the road, so the cross street stays open); elsewhere on the street, just beside it.": "Under jord mitt i korsningshallen; i en gatukorsning mitt i den (målad på vägen, så tvärgatan hålls öppen); annars på gatan precis bredvid.",
   "Rain.": "Regn.",
   "Grey skies, wet shiny streets and umbrellas. Cyclists take the tram instead, and whoever doesn't fit under a stop's roof gives up sooner: a good day for station upgrades.": "Grå himmel, blanka våta gator och paraplyer. Cyklisterna tar spårvagnen i stället, och den som inte får plats under hållplatsens tak ger upp fortare: en bra dag att bygga ut stationer.",
   "Ride as a passenger.": "Åk som passagerare.",
