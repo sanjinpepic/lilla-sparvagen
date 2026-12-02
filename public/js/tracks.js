@@ -147,6 +147,16 @@ export function createTracks(ctx) {
     }
     return p.merge();
   })();
+  // the same ramp over water: no embankment in the canal, a deck on two piers
+  GEO.rampUpDeck = (() => {
+    const p = parts();
+    for (let k = 0; k < 1 / RAMP_SEG; k++) {
+      const f0 = k * RAMP_SEG, f1 = f0 + RAMP_SEG, h0 = ELEV * rampEase(f0), h1 = ELEV * rampEase(f1);
+      p.add(new THREE.BoxGeometry(Math.hypot(RAMP_SEG, h1 - h0) + 0.01, 0.06, 0.74), "#bdb7ab", { x: (f0 + f1) / 2 - 0.5, y: (h0 + h1) / 2 - 0.04, rz: Math.atan2(h1 - h0, RAMP_SEG) });
+    }
+    for (const f of [0.35, 0.8]) { const h = ELEV * rampEase(f) - 0.07 + 0.45; p.add(new THREE.CylinderGeometry(0.08, 0.1, h, 8), "#cfc9bd", { x: f - 0.5, y: ELEV * rampEase(f) - 0.07 - h / 2 }); }
+    return p.merge();
+  })();
   // ---------------------------------------------------------------- overhead wires
   // A contact wire over each lane, just where the pantographs reach. Street track hangs it from
   // span wires between two poles at the kerbs; railway gets proper catenary, a messenger wire
@@ -504,7 +514,7 @@ export function createTracks(ctx) {
       if (ctx.rampsUp.has(i)) {
         // straight ramp up onto the viaduct
         const to = Object.keys(BIT).find((d) => BIT[d] === ctx.rampsUp.get(i));
-        add("rampUp", wx, y, wz, ROT[to]);
+        add(wet ? "rampUpDeck" : "rampUp", wx, y, wz, ROT[to]);
         layRamp(to, wx, y, wz, ELEV, true);
         continue;
       }
