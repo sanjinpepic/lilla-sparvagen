@@ -851,6 +851,7 @@ const liftTouch = (e) => { if (e.pointerType === "touch") touches.delete(e.point
 canvas.addEventListener("pointercancel", (e) => { liftTouch(e); drag = null; R.setPreview([], true); });
 canvas.addEventListener("pointerup", (e) => {
   liftTouch(e);
+  if (BUILD_TOOLS.has(tool) || tool === "bulldoze") { const t = R.pick(e.clientX, e.clientY); if (t) lastBuildAt = { x: t.x, y: t.y, t: performance.now() }; } // (for the cost rising off it)
   if (e.pointerType === "touch" && multiTouch) { drag = null; if (!touches.size) multiTouch = false; R.setPreview([], true); return; }
   if (e.button === 2) {
     // a right click (not a drag) cancels whatever you were doing
@@ -1089,6 +1090,8 @@ function finishLine(loop = false) {
   play("goal");
   lineDraft = [];
   R.rebuildStations();
+  // every stop on it pops, one after another along the line
+  [...new Set(res.line.stations.map((id) => G.groupOf(st, id)))].forEach((g, k) => setTimeout(() => { R.popStation(g); floatAt(g, "coin change", "★"); }, 90 * k));
   setTool("look");
   setTab("lines");
   openLinePage(res.line.id); // straight to its page, to buy a vehicle
@@ -1680,7 +1683,7 @@ function syncLabels(force = false) {
     el.classList.toggle("tier1", (s.tier ?? 0) === 1);
     el.classList.toggle("tier2", (s.tier ?? 0) === 2);
     const n = s.waiting.length, cap = G.stationLevel(s).cap;
-    const html = `${s.under ? '<span class="t">T</span>' : ""}${esc(s.name)}${platforms.length > 1 ? `<span class="p">${platforms.length} pl</span>` : ""}<span class="w${n > cap * 0.55 ? " hot" : ""}">${n}</span>`;
+    const html = `${s.under ? '<span class="t">T</span>' : ""}${esc(s.name)}${platforms.length > 1 ? `<span class="p">${platforms.length} pl</span>` : ""}<span class="w${n >= cap ? " hot full" : n > cap * 0.55 ? " hot" : ""}">${n}</span>`;
     if (el._html !== html) { el.innerHTML = html; el._html = html; }
   }
 }
@@ -1703,6 +1706,17 @@ function floatAt(stationId, cls, text, at = null) {
   const f = { el, x: s.x, y: s.y };
   floaters.add(f);
   setTimeout(() => { el.remove(); floaters.delete(f); }, cls.startsWith("coin") ? 1500 : 2700);
+}
+// what you spend while building rises off the spot, the way fares do
+let lastSpent = null, lastBuildAt = null;
+function spendFloat() {
+  if (!st) return;
+  const spent = st.spent ?? 0;
+  if (lastSpent == null || spent < lastSpent) { lastSpent = spent; return; }
+  const d = spent - lastSpent;
+  lastSpent = spent;
+  if (d < 1 || !lastBuildAt || performance.now() - lastBuildAt.t > 1500) return;
+  floatAt(null, "coin spend", `−${kr(d)}`, [lastBuildAt.x, lastBuildAt.y]);
 }
 function syncFloaters() {
   for (const f of floaters) {
@@ -2232,6 +2246,7 @@ function frame(ts) {
     }
     updateHud();
     syncLabels();
+    spendFloat();
     stationCard.update();
     syncEventMarkers();
     refreshProblems();

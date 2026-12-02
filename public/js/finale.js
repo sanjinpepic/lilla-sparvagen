@@ -190,7 +190,7 @@ function drainEvents() {
       ctx.news(`Breakdown on line ${l?.number ?? "?"}! A worn-out vehicle blocks the track. Passengers sigh in unison.`);
       const v = ctx.st.vehicles.find((q) => q.id === ev.vehicle);
       const p = v && G.vehiclePosition(ctx.st, v);
-      if (p) ctx.floatAt(G.stationAt(ctx.st, Math.round(p.x), Math.round(p.y))?.id ?? null, "bubble angry", "💥");
+      if (p) ctx.floatAt(null, "bubble angry", "💥", [p.x, p.y]); // where it stands, stop or no stop
     } else if (ev.type === "service") {
       if (ev.missed) ctx.news(`${ev.missed} worn vehicle${ev.missed === 1 ? "" : "s"} couldn't be serviced tonight: no depot in reach, or the depots are full.`);
       else if (Math.random() < 0.4) ctx.news(`The night crew serviced ${ev.n} vehicle${ev.n === 1 ? "" : "s"} for ${ctx.kr(ev.cost)}. Fresh oil, shiny bells.`);
