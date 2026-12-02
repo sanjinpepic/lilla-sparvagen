@@ -259,6 +259,7 @@ const SV = {
   "A short walk": "En kort promenad", "walk to": "gå till", "to": "till", "stop": "hållplats", "stops": "hållplatser", "change": "byte", "changes": "byten",
   "Click another stop on the map: the way a rider would go, and how long it takes": "Klicka på en annan hållplats på kartan: vägen en resenär skulle ta, och hur lång tid det tar",
   "That's the same stop.": "Det är samma hållplats.", "No line runs that way right now.": "Ingen linje går den vägen just nu.", "No line takes you all the way.": "Ingen linje tar dig hela vägen.",
+  "Line numbers": "Linjenummer", "Each line's number along its route, in its colour.": "Varje linjes nummer längs sträckan, i dess färg.",
   "Underground": "Under jord", "Signals": "Signaler", "Move stop": "Flytta hållplatsen",
   "Pick the stop up and put it a tile or two away from the junction": "Plocka upp hållplatsen och sätt den en ruta eller två från korsningen",
   "Go down to the tunnels with the Traffic tool to set the signals here": "Gå ner till tunnlarna med Trafik-verktyget och ställ signalerna här",

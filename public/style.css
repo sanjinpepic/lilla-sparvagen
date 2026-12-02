@@ -1386,3 +1386,6 @@ body.underground .catTiles[data-sub="traffic"] .tool:not(.active) { opacity: 0.4
 .lineSort small { font-weight: 800; color: var(--muted); margin-right: 2px; }
 .lineSort .btn.small { background: var(--cream-2, #efe6d2); color: var(--navy, #16324f); box-shadow: none; }
 .lineSort .btn.small.on { background: var(--navy, #16324f); color: #fff; }
+/* line numbers along their routes */
+#lineTags { position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
+.lineTag { position: absolute; left: 0; top: 0; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 5px; color: #fff; font: 800 11px/18px var(--font-sign, sans-serif); text-align: center; box-shadow: 0 1px 3px rgb(0 0 0 / 0.4); border: 1.5px solid rgb(255 255 255 / 0.85); opacity: 0.92; }

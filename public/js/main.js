@@ -1821,7 +1821,7 @@ const cardsKit = createCards({
 const { showCard, HOW, helpCard, homeCard, welcomeCard, startChallenge, weekIntroCard, introCard } = cardsKit;
 // ---------------------------------------------------------------- settings
 const SETTINGS_KEY = "lilla.settings";
-const DEFAULT_SETTINGS = { shadows: true, scale: 1, labels: true, ui: "auto", streetLife: 1, trafficSound: 1, citySound: 1, announce: true, lang: "en", palette: "classic", nature: 1, wires: true };
+const DEFAULT_SETTINGS = { shadows: true, scale: 1, labels: true, lineTags: true, ui: "auto", streetLife: 1, trafficSound: 1, citySound: 1, announce: true, lang: "en", palette: "classic", nature: 1, wires: true };
 let settings = { ...DEFAULT_SETTINGS };
 try { settings = { ...DEFAULT_SETTINGS, ...(JSON.parse(localStorage.getItem(SETTINGS_KEY)) ?? {}) }; } catch {}
 // the interface size was Normal for everyone before it could fit the screen: Normal becomes Auto once
@@ -1864,6 +1864,7 @@ function settingsCard() {
       row("Nature", "Grass, flowers, falling leaves, fireflies and morning mist. Less is faster.", sel("nature", [[1, "Full"], [0.5, "Light"], [0, "Off"]])),
       row("Overhead wires", "The wires and poles over street track and railway.", chk("wires")),
       row("Station signs", "Names and waiting counts over the map.", chk("labels")),
+      row("Line numbers", "Each line's number along its route, in its colour.", chk("lineTags")),
       row("Interface size", "Bigger or smaller buttons and text.", sel("ui", [["auto", "Auto (fits the screen)"], [0.9, "Small"], [1, "Normal"], [1.12, "Large"], [1.3, "Larger"], [1.6, "Huge"]])),
       row("Hint text", "The tips at the bottom of the screen and over buttons.", sel("hintSize", [[1, "Normal"], [1.2, "Large"], [1.45, "Larger"]])),
       row("Calmer motion", "Fewer bounces and wobbles in the interface.", chk("calm")),
@@ -2116,9 +2117,38 @@ function updateOrderBadges() {
   }
 }
 
+// ---- line numbers along their routes: a small tag in each line's colour, every 16 tiles or so
+let tagKey = "", tagAnchors = [];
+function updateLineTags() {
+  const box = $("lineTags");
+  const on = settings.lineTags !== false && !st.backdrop && !extrasKit.photo && !R.following?.cab;
+  box.hidden = !on;
+  if (!on) return;
+  const key = st.lines.map((l) => `${l.id}:${l.number}:${l.color}:${l.path?.length ?? 0}`).join("|");
+  if (key !== tagKey) {
+    tagKey = key;
+    tagAnchors = [];
+    for (const l of st.lines) {
+      if (!l.path?.length || l.heritage || l.intercity) continue;
+      const n = Math.max(1, Math.round(l.path.length / 16));
+      for (let k = 0; k < n; k++) {
+        const p = l.path[Math.floor(((k + 0.5) / n) * (l.path.length - 1))];
+        tagAnchors.push({ x: p[0], y: p[1], h: p[2] === 1 ? 0.75 : 0.15 });
+      }
+    }
+    box.innerHTML = st.lines.filter((l) => l.path?.length && !l.heritage && !l.intercity).flatMap((l) => Array.from({ length: Math.max(1, Math.round(l.path.length / 16)) }, () => `<span class="lineTag" style="background:${l.color}">${l.number}</span>`)).join("");
+  }
+  const els = box.children;
+  for (let k = 0; k < els.length; k++) {
+    const a = tagAnchors[k], p = a && R.project(a.x, a.y, a.h);
+    els[k].style.display = p?.visible ? "" : "none";
+    if (p?.visible) els[k].style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -50%)`;
+  }
+}
+
 function frame(ts) {
   const t0 = performance.now();
-  if (st) updateOrderBadges();
+  if (st) { updateOrderBadges(); updateLineTags(); }
   const dt = Math.min(0.1, (ts - (lastTs || ts)) / 1000);
   lastTs = ts;
   if (st && ts - achievementsKit.achAt > 3000) { achievementsKit.achAt = ts; checkAchievements(); }
