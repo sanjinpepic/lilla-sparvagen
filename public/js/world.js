@@ -1936,8 +1936,9 @@ export function placeBusStop(st, x, y) {
   emit(st, { type: "station", station: s.id });
   return { ok: true, station: s };
 }
-/** Can a bus drive on this tile? Streets, and surface track (bridges included). */
-const roadOk = (st, i) => drivable(st, i) || ((st.track[i] & HAS) && !(st.track[i] & TUNNEL));
+/** Can a bus drive on this tile? Streets (road bridges included), and track bridges over water. Not
+ * a tram's own track through the blocks, not a ramp, never a tunnel or a viaduct. */
+const roadOk = (st, i) => drivable(st, i) || (isWater(st, i) && (st.track[i] & HAS) && !(st.track[i] & TUNNEL) && !rampDir(st, i) && !rampUpDir(st, i));
 /** Can a bus drive on tile i? (the same rule bus routes use) */
 export const busDrives = (st, i) => roadOk(st, i);
 export function roadBfs(st, a, b) {

@@ -309,6 +309,8 @@ const SV = {
   "museum line": "museilinje",
   "all day": "hela dygnet",
   "Not enough money": "Inte tillräckligt med pengar",
+  "No road": "Ingen väg",
+  "No street joins these stops: buses keep to streets and bridges (not tram track through the blocks, tunnels or viaducts)": "Ingen gata förbinder hållplatserna: bussar håller sig till gator och broar (inte spårvägens egna spår genom kvarteren, tunnlar eller viadukter)",
   "Underground": "Under jord", "Signals": "Signaler", "Move stop": "Flytta hållplatsen",
   "Pick the stop up and put it a tile or two away from the junction": "Plocka upp hållplatsen och sätt den en ruta eller två från korsningen",
   "Go down to the tunnels with the Traffic tool to set the signals here": "Gå ner till tunnlarna med Trafik-verktyget och ställ signalerna här",

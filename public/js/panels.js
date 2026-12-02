@@ -165,7 +165,7 @@ const riders = (l) => l.weekly?.[l.weekly.length - 1] ?? Math.round((l.alighted 
 let lineSort = "number"; // the overview's order: number, riders, full, or result
 /** How a line is doing, in one word and a colour: for the overview row. */
 function lineStatus(l, vs, ls) {
-  if (l.broken) return { cls: "bad", text: "Track missing" };
+  if (l.broken) return { cls: "bad", text: l.bus ? "No road" : "Track missing" };
   if (!vs.length) return { cls: "bad", text: "No vehicles" };
   const queued = vs.reduce((a, v) => a + (v.qSm ?? 0), 0) / vs.length;
   if (vs.length >= 3 && queued > G.QUEUE_FULL) return { cls: "bad", text: "Queueing" };
@@ -246,7 +246,7 @@ function linePageHtml(l) {
     </div>`}
     ${stopsHtml}
     ${isEditing ? `<div class="row"><button class="btn ghost" data-act="toggleLoop" ${l.stations.length < 3 ? "disabled" : ""}>${l.loop ? "Make it end-to-end" : "Make it a loop"}</button><button class="btn ghost" data-act="reverse">Reverse order</button>${l.via && Object.keys(l.via).length ? `<button class="btn ghost" data-act="clearVia" type="button" title="Forget the stretches you dragged: the shortest way between every two stops">Shortest way again</button>` : ""}<button class="btn ghost${ctx.editAppend ? " on" : ""}" data-act="appendMode" aria-pressed="${!!ctx.editAppend}" title="Click stations in order to add them at the end, as when drawing a line: a station can come round again, and the first one again closes the loop (or Shift+click)">${ctx.editAppend ? "Adding at the end" : "Add stops at the end"}</button></div><div class="lineStops">${ctx.editAppend ? "Click stations in the order the line should go on to them. The first station again makes it a loop." : "Click stations on the map to add or remove them. Shift+click adds one at the end, even one the line visits already. Drag the line between two stops onto other track to send it that way."}</div>` : ""}
-    ${l.broken ? `<div class="broken">${icon("alert", 15)} Track is missing between these stations</div>` : ""}
+    ${l.broken ? `<div class="broken">${icon("alert", 15)} ${l.bus ? "No street joins these stops: buses keep to streets and bridges (not tram track through the blocks, tunnels or viaducts)" : "Track is missing between these stations"}</div>` : ""}
     ${(() => {
       // vehicles roll out of a depot: say so if it's a long way off, or if one's on its way now
       if (!G.depotRuleOn(ctx.st, l) || l.broken) return "";

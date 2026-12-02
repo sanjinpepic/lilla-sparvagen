@@ -3747,3 +3747,23 @@ describe("which platform a stop uses", () => {
     expect(levelAt()).toBe(auto);
   });
 });
+
+describe("where buses drive", () => {
+  test("streets and bridges, not a tram's own track through the blocks", () => {
+    const st: any = newGame();
+    const street = (i: number) => st.zone[i] === ZONE.STREET;
+    let lot = -1, road = -1;
+    for (let i = 0; i < st.zone.length && (lot < 0 || road < 0); i++) {
+      if (G.isWater(st, i)) continue;
+      if (lot < 0 && !street(i)) lot = i;
+      if (road < 0 && street(i) && !G.rampDir(st, i) && !G.rampUpDir(st, i)) road = i;
+    }
+    // track over a lot, off the street: trams yes, buses no
+    st.track[lot] |= G.HAS | G.E | G.WEST;
+    expect(G.busDrives(st, lot)).toBe(false);
+    expect(G.busDrives(st, road)).toBe(true);
+    // a track bridge over the water: buses may cross
+    expect(G.buildTrack(st, lPath(SLUSSEN_X, 37, SLUSSEN_X, 41)).ok).toBe(true);
+    expect(G.busDrives(st, G.idx(SLUSSEN_X, 39))).toBe(true);
+  });
+});
