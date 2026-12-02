@@ -26,7 +26,7 @@ try {
     await page.waitForTimeout(2500);
     await page.locator("button:visible", { hasText: "Play" }).first().click();
     await page.waitForTimeout(2000);
-    for (let k = 0; k < 3; k++) { const go = page.locator("button:visible", { hasText: "Let's go" }); if (!(await go.count())) break; await go.first().click(); await page.waitForTimeout(400); }
+    for (let k = 0; k < 3; k++) { const go = page.locator("button:visible", { hasText: "Let's go" }); if (!(await go.count())) break; await go.first().evaluate((b) => b.click()); await page.waitForTimeout(400); } // (clicked in the page: on a slow machine the card's button is never "stable" enough for a mouse click)
     if (!(await page.evaluate(() => !!window.__lilla?.st))) { fail("game didn't start"); await page.close(); continue; }
     // every tile in every tab of both build menus, and every panel tab: clicked in the page
     // itself (quicker than driving the mouse, and a broken handler throws just the same)
