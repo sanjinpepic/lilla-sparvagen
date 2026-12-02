@@ -1484,3 +1484,18 @@ button.chip:hover { transform: translateY(-1px); filter: brightness(1.08); }
 .stCard .scHead .lrStatus { margin-left: auto; }
 .stCard[data-mode="line"] .scHead { padding-right: 28px; }
 .scStat .meter { background: rgb(255 255 255 / 0.75); }
+
+/* ---------------------------------------------------------------- the line page, slimmer: actions in a row, the rest folds away */
+.lpActions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.lpActions .btn.danger.iconBtn { margin-left: auto; }
+.lpStats.four { grid-template-columns: repeat(4, 1fr); }
+.lpStats.four b.good { color: var(--good); } .lpStats.four b.bad { color: var(--signal); }
+.lpSec { border-radius: 12px; background: var(--cream-2); }
+.lpSec > summary { list-style: none; display: flex; align-items: baseline; gap: 8px; padding: 9px 12px; cursor: pointer; font: 400 15px var(--font-display); color: var(--navy); border-radius: 12px; }
+.lpSec > summary::-webkit-details-marker { display: none; }
+.lpSec > summary::before { content: "›"; display: inline-block; width: 10px; transition: transform 0.15s; font-family: var(--font-body); font-weight: 800; }
+.lpSec[open] > summary::before { transform: rotate(90deg); }
+.lpSec > summary small { margin-left: auto; font: 700 11.5px var(--font-body); color: var(--muted); text-align: right; }
+.lpSec > summary:hover { background: #e8dcc0; }
+.lpSecBody { display: flex; flex-direction: column; gap: 8px; padding: 2px 10px 10px; }
+.tab-body select.vrMove { font-size: 11px; padding: 3px 18px 3px 6px; background-position: right 5px center; background-size: 9px; max-width: 76px; }

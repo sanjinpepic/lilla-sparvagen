@@ -144,6 +144,14 @@ function creativeHtml() {
 }
 
 // ---- the Lines tab: an overview of every line, and a page for each with its vehicles
+const openSecs = new Set(); // the line page's folding sections that are open
+// (noted on the click itself: the toggle event comes later, maybe after a refresh has replaced the section)
+ctx.$("tabBody").addEventListener("click", (e) => {
+  const d = e.target.closest("details[data-sec] > summary")?.parentElement;
+  if (!d) return;
+  if (d.open) openSecs.delete(d.dataset.sec); else openSecs.add(d.dataset.sec);
+  play("click");
+}, true);
 let openLine = null; // the line whose page is open (null: the overview)
 const lineName = (l) => (l.name ? ctx.esc(l.name) : `${l.hours === "night" ? "Night " : ""}${l.ferry ? "Ferry" : l.bus ? "Bus" : l.loop ? "Loop" : "Line"} ${l.number}`);
 const kindIcon = (l) => (l.ferry ? "boat" : l.bus ? "bus" : "tram");
@@ -219,14 +227,25 @@ function linePageHtml(l) {
   const st = lineStatus(l, vs, ls);
   const noDepot = ctx.st.depots && !G.depotsFor(ctx.st, l).length;
   const last = vs.length ? MODEL[vs[vs.length - 1].type] ?? MODEL.tram : null;
+  const b = booksOf(l), net = b.fares - b.run;
+  const tools = !l.intercity && !l.freight;
+  // the less-used parts fold away (and stay as you left them)
+  const sec = (key, title, summary, body) => body ? `<details class="lpSec" data-sec="${key}"${openSecs.has(key) ? " open" : ""}><summary><span>${title}</span><small>${summary}</small></summary><div class="lpSecBody">${body}</div></details>` : "";
+  // (each bit its own text, so it can be translated)
+  const bits = (xs) => xs.filter(Boolean).map((x) => `<span>${x}</span>`).join(" · ");
+  const ttSummary = bits(l.headway ? [`every ${l.headway} min`, l.rushHeadway ? `rush every ${l.rushHeadway} min` : ""] : ["as they come"]);
+  const runSummary = bits([noDepot ? "no depot" : l.service === false ? "service off" : "", l.hours === "night" ? "night only" : l.hours === "day" ? "day only" : "", l.priority ? "priority" : "", l.driverless ? "driverless" : "", l.museum ? "museum line" : ""]) || "all day";
   return `<div class="linePage${isEditing ? " editing" : ""}">
     <button class="btn ghost small backBtn" data-act="backLines" type="button">‹ All lines</button>
     <div class="lineHead"><label class="chip lineColour" style="background:${l.color}" title="Pick the line's colour">${l.number}<input type="color" data-colour="${l.id}" value="${/^#[0-9a-f]{6}$/i.test(l.color) ? l.color : "#2f7de1"}" aria-label="Line colour"></label><strong class="rename" data-act="renameLine" data-line="${l.id}" title="Click to rename">${lineName(l)}</strong>
-      ${isEditing ? `<button class="btn dark" data-act="doneEdit">Done</button>` : `<button class="btn ghost" data-act="edit" data-line="${l.id}">Edit</button>`}
-      <button class="btn danger" data-act="del" data-line="${l.id}" title="Delete line (half of the vehicles' price back)" aria-label="Delete line">✕</button></div>
+      ${isEditing ? `<button class="btn dark" data-act="doneEdit">Done</button>` : `<button class="btn ghost" data-act="edit" data-line="${l.id}">Edit</button>`}</div>
+    ${isEditing ? "" : `<div class="lpActions">
+      <button class="btn ghost iconBtn" data-act="focusLine" data-line="${l.id}" title="Show on the map" aria-label="Show on the map">${icon("search", 16)}</button>
+      ${tools ? `<button class="btn ghost small" data-act="copyLine" data-line="${l.id}" type="button" title="A new line calling at the same stops, to change into a variant">Copy</button>${G.joinCandidates(ctx.st, l).map((q) => `<button class="btn ghost small" data-act="joinLine" data-line="${l.id}" data-with="${q.id}" type="button" title="Run line ${q.number} on from this line's end as one line (its vehicles join this one)">Join ${q.number}</button>`).join("")}` : ""}
+      <button class="btn danger iconBtn" data-act="del" data-line="${l.id}" title="Delete line (half of the vehicles' price back)" aria-label="Delete line">${icon("close", 15)}</button>
+    </div>`}
     ${stopsHtml}
     ${isEditing ? `<div class="row"><button class="btn ghost" data-act="toggleLoop" ${l.stations.length < 3 ? "disabled" : ""}>${l.loop ? "Make it end-to-end" : "Make it a loop"}</button><button class="btn ghost" data-act="reverse">Reverse order</button>${l.via && Object.keys(l.via).length ? `<button class="btn ghost" data-act="clearVia" type="button" title="Forget the stretches you dragged: the shortest way between every two stops">Shortest way again</button>` : ""}<button class="btn ghost${ctx.editAppend ? " on" : ""}" data-act="appendMode" aria-pressed="${!!ctx.editAppend}" title="Click stations in order to add them at the end, as when drawing a line: a station can come round again, and the first one again closes the loop (or Shift+click)">${ctx.editAppend ? "Adding at the end" : "Add stops at the end"}</button></div><div class="lineStops">${ctx.editAppend ? "Click stations in the order the line should go on to them. The first station again makes it a loop." : "Click stations on the map to add or remove them. Shift+click adds one at the end, even one the line visits already. Drag the line between two stops onto other track to send it that way."}</div>` : ""}
-    ${!isEditing && !l.intercity && !l.freight ? `<div class="row lineTools"><button class="btn ghost small" data-act="copyLine" data-line="${l.id}" type="button" title="A new line calling at the same stops, to change into a variant">Copy</button>${G.joinCandidates(ctx.st, l).map((q) => `<button class="btn ghost small" data-act="joinLine" data-line="${l.id}" data-with="${q.id}" type="button" title="Run line ${q.number} on from this line's end as one line (its vehicles join this one)">Join with line ${q.number}</button>`).join("")}</div>` : ""}
     ${l.broken ? `<div class="broken">${icon("alert", 15)} Track is missing between these stations</div>` : ""}
     ${(() => {
       // vehicles roll out of a depot: say so if it's a long way off, or if one's on its way now
@@ -237,29 +256,28 @@ function linePageHtml(l) {
       if (!far && !coming) return "";
       return `<div class="lpNote">${icon("depot", 15)} ${coming ? `${coming} on ${coming === 1 ? "its" : "their"} way from the depot. ` : ""}${far ? `The depot is ${r.path.length - 1} tiles from the line: new vehicles take a while to get there. A depot nearer the line saves the trip.` : ""}</div>`;
     })()}
-    <div class="lpStats">
+    <div class="lpStats four">
       <div><small>Status</small><b class="${st.cls}">${st.text}</b></div>
-      <div><small>A vehicle every</small><b>${ls ? `~${Math.max(1, Math.round(ls.every))} min` : "–"}</b></div>
-      <div><small>How full</small><b class="${ls && ls.load > 0.85 ? "warn" : ""}">${ls ? Math.round(ls.load * 100) : 0}%</b></div>
+      <div><small>Every</small><b>${ls ? `${Math.max(1, Math.round(ls.every))} min` : "–"}</b></div>
+      <div><small>Full</small><b class="${ls && ls.load > 0.85 ? "warn" : ""}">${ls ? Math.round(ls.load * 100) : 0}%</b></div>
+      <div title="${b.week ? "Last week" : "This week so far"}: fares ${ctx.kr(b.fares)}, running ${ctx.kr(b.run)}"><small>${b.week ? "Week" : "So far"}</small><b class="${net >= 0 ? "good" : "bad"}">${net >= 0 ? "+" : "−"}${ctx.krShort(Math.abs(net))}</b></div>
     </div>
-    ${weeklyHtml(l)}
-    ${(() => { const b = booksOf(l), net = b.fares - b.run; return vs.length || b.fares ? `<div class="lineBooks"><span>${b.week ? "Last week" : "This week so far"}</span><span>fares <b>${ctx.kr(b.fares)}</b></span><span>running <b>${ctx.kr(b.run)}</b></span><b class="${net >= 0 ? "good" : "bad"}">${net >= 0 ? "+" : "−"}${ctx.kr(Math.abs(net))}</b></div>` : ""; })()}
     ${st.text === "Queueing" && ls && ls.load > 0.7 ? swapHtml(l) : ""}
-    ${timetable}
-    <div class="row lpSettings">
-      <button class="btn ghost svc${l.service === false || noDepot ? " off" : ""}" data-act="service" data-line="${l.id}" title="Night service: worn vehicles are fixed at 02:00 in a depot connected to the line, for ${Math.round(G.SERVICE_COST * 100)}% of their price. Off saves money, but worn vehicles break down.">${icon("wrench", 16)} ${noDepot ? "No depot" : l.service === false ? "Service off" : "Service on"}</button>
-      <button class="btn ghost hrs ${l.hours ?? "all"}" data-act="hours" data-line="${l.id}" title="Service hours: all day, day only (vehicles rest 01:00–05:00 and cost nothing to run), or night only (a night bus, 23:00–05:00)">${icon(l.hours === "night" ? "moon" : "clock", 16)} ${l.hours === "night" ? "Night only" : l.hours === "day" ? "Day only" : "All day"}</button>
-      <button class="btn ghost prio${l.priority ? " on" : ""}" data-act="priority" data-line="${l.id}" title="Priority at junctions: other lines give way to this one">${icon("star", 16)} ${l.priority ? "Priority" : "No priority"}</button>
-      <button class="btn ghost iconBtn" data-act="focusLine" data-line="${l.id}" title="Show on the map" aria-label="Show on the map">${icon("search", 16)}</button>
-    </div>
-    ${l.driverless ? `<div class="lpNote">${icon("bolt", 15)} Runs without drivers: its trains cost ${Math.round((1 - G.DRIVERLESS_RUN) * 100)}% less to run.</div>` : (() => { const c = G.canDriverless(ctx.st, l); return c.ok || c.cost ? `<div class="row"><button class="btn ghost" data-act="driverless" data-line="${l.id}" type="button" ${c.ok ? "" : "disabled"} title="Platform doors at every station and a control room: its trains cost ${Math.round((1 - G.DRIVERLESS_RUN) * 100)}% less to run, for good">${icon("bolt", 16)} Run it without drivers · ${ctx.kr(c.cost)}</button></div>` : ""; })()}
-    ${(() => { const c = G.canMuseum(ctx.st, l); return l.museum || c.ok ? `<label class="toggle"><input type="checkbox" data-museum="${l.id}" ${l.museum ? "checked" : ""}><span>Museum line <small>vintage cars only: day-trippers come at the weekend</small></span></label>` : ""; })()}
     <div class="lpVehHead"><h4>Vehicles <span>${vs.length}</span></h4>
       <button class="btn" data-act="shop" data-line="${l.id}" ${l.broken ? "disabled" : ""}>${icon("cart", 16)} Buy vehicle</button>
       ${last ? `<button class="btn ghost" data-act="buy" data-type="${last.id}" data-line="${l.id}" ${l.broken || ctx.st.money < last.cost ? "disabled" : ""}>+1 ${ctx.esc(last.short ?? last.name.split(" ")[0])}<small>${ctx.kr(last.cost)}</small></button>` : ""}
     </div>
     ${coupleHtml(l, vs)}
     <div class="vehTable">${vs.map((v) => vehicleRowHtml(v, l)).join("") || `<div class="empty small">No vehicles yet. Buy one to get the line running.</div>`}</div>
+    ${sec("tt", "Timetable", ttSummary, timetable)}
+    ${sec("run", "Running", runSummary, `<div class="row lpSettings">
+      <button class="btn ghost svc${l.service === false || noDepot ? " off" : ""}" data-act="service" data-line="${l.id}" title="Night service: worn vehicles are fixed at 02:00 in a depot connected to the line, for ${Math.round(G.SERVICE_COST * 100)}% of their price. Off saves money, but worn vehicles break down.">${icon("wrench", 16)} ${noDepot ? "No depot" : l.service === false ? "Service off" : "Service on"}</button>
+      <button class="btn ghost hrs ${l.hours ?? "all"}" data-act="hours" data-line="${l.id}" title="Service hours: all day, day only (vehicles rest 01:00–05:00 and cost nothing to run), or night only (a night bus, 23:00–05:00)">${icon(l.hours === "night" ? "moon" : "clock", 16)} ${l.hours === "night" ? "Night only" : l.hours === "day" ? "Day only" : "All day"}</button>
+      <button class="btn ghost prio${l.priority ? " on" : ""}" data-act="priority" data-line="${l.id}" title="Priority at junctions: other lines give way to this one">${icon("star", 16)} ${l.priority ? "Priority" : "No priority"}</button>
+    </div>
+    ${l.driverless ? `<div class="lpNote">${icon("bolt", 15)} Runs without drivers: its trains cost ${Math.round((1 - G.DRIVERLESS_RUN) * 100)}% less to run.</div>` : (() => { const c = G.canDriverless(ctx.st, l); return c.ok || c.cost ? `<div class="row"><button class="btn ghost" data-act="driverless" data-line="${l.id}" type="button" ${c.ok ? "" : "disabled"} title="Platform doors at every station and a control room: its trains cost ${Math.round((1 - G.DRIVERLESS_RUN) * 100)}% less to run, for good">${icon("bolt", 16)} Run it without drivers · ${ctx.kr(c.cost)}</button></div>` : ""; })()}
+    ${(() => { const c = G.canMuseum(ctx.st, l); return l.museum || c.ok ? `<label class="toggle"><input type="checkbox" data-museum="${l.id}" ${l.museum ? "checked" : ""}><span>Museum line <small>vintage cars only: day-trippers come at the weekend</small></span></label>` : ""; })()}`)}
+    ${sec("riders", "Riders and money", bits([`${riders(l).toLocaleString("sv-SE")} riders`, `${net >= 0 ? "+" : "−"}${ctx.krShort(Math.abs(net))}`]), `${weeklyHtml(l)}${vs.length || b.fares ? `<div class="lineBooks"><span>${b.week ? "Last week" : "This week so far"}</span><span>fares <b>${ctx.kr(b.fares)}</b></span><span>running <b>${ctx.kr(b.run)}</b></span><b class="${net >= 0 ? "good" : "bad"}">${net >= 0 ? "+" : "−"}${ctx.kr(Math.abs(net))}</b></div>` : ""}`)}
   </div>`;
 }
 /** Lengthen a line's platforms for a vehicle (or say why there's no room). */
