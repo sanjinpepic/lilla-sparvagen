@@ -23,6 +23,7 @@ import { createBuildMenus } from "./buildMenus.js";
 import { createInterface, keyRemap } from "./interface.js";
 import { createTips } from "./tips.js";
 import { createStationCard } from "./stationcard.js";
+import { createTelemetry } from "./telemetry.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -162,6 +163,13 @@ const stationCard = createStationCard({
   focusLine: () => G.lineById(st, editing) ?? (tab === "lines" && panelLine() != null ? G.lineById(st, panelLine()) : null),
 });
 
+// anonymous play stats (no cookies, nothing kept on the device; off in Settings): see telemetry.js
+const telemetry = createTelemetry({
+  allowed: () => settings.stats !== false,
+  lang: () => settings.lang,
+  ach: () => { try { return Object.keys(JSON.parse(localStorage.getItem("lilla.achievements")) ?? {}).length; } catch { return 0; } },
+});
+
 function startGame(state, fresh, quiet = false) {
   G.useCity(state.city ?? "stockholm");
   G.fitLandmarks(state);
@@ -193,6 +201,7 @@ function startGame(state, fresh, quiet = false) {
   updateUndoButtons();
   syncModeBar(true);
   tutShown = -1;
+  if (!quiet) telemetry.start(st, fresh);
   if (st.tutorial != null) setTimeout(showTutorial, 100); else { $("coach").hidden = true; R.setGuide(null); document.querySelectorAll(".tutHi").forEach((el) => el.classList.remove("tutHi")); }
 }
 
@@ -244,7 +253,7 @@ function save() {
   }
   lastSave = performance.now();
 }
-window.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
+window.addEventListener("visibilitychange", () => { if (document.hidden) { save(); telemetry.flush(st); } });
 window.addEventListener("beforeunload", save);
 
 // cities on file: save one to share or back up, load it anywhere: see cityFiles.js
@@ -1659,6 +1668,7 @@ function finishChallenge(s) {
   sc.challenges ??= {};
   const prev = sc.challenges[s.challenge.id] ?? 0;
   if (s.state === "won" && s.stars > prev) { sc.challenges[s.challenge.id] = s.stars; saveScores(sc); }
+  telemetry.mile("challenge", `${s.challenge.id}:${s.state === "won" ? s.stars : 0}`);
   try { localStorage.removeItem(keyFor("challenge")); } catch {}
   const idx = Modes.CHALLENGES.findIndex((c) => c.id === s.challenge.id);
   const next = Modes.CHALLENGES[idx + 1];
@@ -1925,7 +1935,7 @@ const cardsKit = createCards({
 const { showCard, HOW, helpCard, homeCard, welcomeCard, startChallenge, weekIntroCard, introCard } = cardsKit;
 // ---------------------------------------------------------------- settings
 const SETTINGS_KEY = "lilla.settings";
-const DEFAULT_SETTINGS = { shadows: true, scale: 1, labels: true, lineTags: true, tuckPanel: true, ui: "auto", streetLife: 1, trafficSound: 1, citySound: 1, announce: true, lang: "en", palette: "classic", nature: 1, wires: true };
+const DEFAULT_SETTINGS = { shadows: true, scale: 1, labels: true, lineTags: true, tuckPanel: true, ui: "auto", streetLife: 1, trafficSound: 1, citySound: 1, announce: true, lang: "en", palette: "classic", nature: 1, wires: true, stats: true };
 let settings = { ...DEFAULT_SETTINGS };
 try { settings = { ...DEFAULT_SETTINGS, ...(JSON.parse(localStorage.getItem(SETTINGS_KEY)) ?? {}) }; } catch {}
 // the interface size was Normal for everyone before it could fit the screen: Normal becomes Auto once
@@ -1985,6 +1995,7 @@ function settingsCard() {
     ${group("Game", [
       row("Line colours", "Colour-blind safe colours keep lines apart for everyone. Recolours this city's lines too.", `<select data-set="palette"><option value="classic"${settings.palette !== "safe" ? " selected" : ""}>Classic</option><option value="safe"${settings.palette === "safe" ? " selected" : ""}>Colour-blind safe</option></select>`),
       row("Language", "English, or Svenska.", `<select data-set="lang"><option value="en"${settings.lang !== "sv" ? " selected" : ""}>English</option><option value="sv"${settings.lang === "sv" ? " selected" : ""}>Svenska</option></select>`),
+      row("Anonymous play stats", "Minutes played, the city and how far you get, so the game can get better. No cookies, nothing kept on your device, nothing that says who you are.", telemetry.refused ? `<small>Off: your browser asks not to be tracked</small>` : chk("stats")),
     ])}
   </div>`, [{ label: "Done", cls: "dark", do: () => {} }], () => {});
   uiKit.wireKeys($("card"), { ...(settings.keys ?? {}) }, (bound) => {
@@ -2155,8 +2166,8 @@ $("coach").addEventListener("click", (e) => {
   const b = e.target.closest("[data-coach]");
   if (!b) return;
   play("click");
-  if (b.dataset.coach === "skip") { endTutorial(true); flashHint("Tutorial skipped. You can replay it from the menu (Esc)."); return; }
-  if (TUTORIAL[st.tutorial]?.last) { endTutorial(true); toast("star", "Tutorial done", "The city is yours. Lycka till!"); return; }
+  if (b.dataset.coach === "skip") { telemetry.mile("tutorial", `skipped-at-${st.tutorial}`); endTutorial(true); flashHint("Tutorial skipped. You can replay it from the menu (Esc)."); return; }
+  if (TUTORIAL[st.tutorial]?.last) { telemetry.mile("tutorial", "done"); endTutorial(true); toast("star", "Tutorial done", "The city is yours. Lycka till!"); return; }
   st.tutorial++;
   showTutorial();
 });
@@ -2284,6 +2295,8 @@ function frame(ts) {
     setMusicMood({ night: nowT.hour < 6 || nowT.hour >= 21, rush: G.phaseOf(nowT.hour, nowT.weekend).rush });
     pickMusic(nowT);
     keyboardCamera(dt);
+    telemetry.watch(st.events);
+    telemetry.tick(st, $("overlay").hidden);
     drainEvents();
     // redrawing every building costs ~35 ms in a big city: batch the changes (the building sites show them meanwhile)
     if (buildingsDirty && ts - lastBuildingRebuild > 4000) {

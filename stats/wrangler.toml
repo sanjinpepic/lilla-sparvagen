@@ -1,0 +1,13 @@
+name = "lilla-stats"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+# The game's address: only it may send stats (comma-separated). The admin page lives there too.
+[vars]
+ORIGINS = "https://sanjinpepic.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "lilla-stats"
+database_id = "FILL_IN_AFTER_wrangler_d1_create"

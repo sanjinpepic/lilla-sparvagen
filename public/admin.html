@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- the play-stats server (the Cloudflare Worker's address); on localhost the dev server's /api/stats is used -->
+<meta name="lilla-stats" content="">
+<title>Play stats</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f4f1ea; --surface: #ffffff; --line: #e4ded2; --grid: #ece7dd;
+  --text: #1d2321; --muted: #66706b; --series: #257de0; --accent: #c0392b; --good: #1e7d3a;
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #141716; --surface: #1d2120; --line: #2d3331; --grid: #272c2a;
+    --text: #edf0ee; --muted: #9aa39f; --series: #338ced; --accent: #e06a5c; --good: #4cc36d;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #141716; --surface: #1d2120; --line: #2d3331; --grid: #272c2a;
+  --text: #edf0ee; --muted: #9aa39f; --series: #338ced; --accent: #e06a5c; --good: #4cc36d;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 48px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; margin-bottom: 16px; }
+h1 { font-size: 22px; margin: 0; }
+h1 small { color: var(--muted); font-weight: 400; font-size: 15px; }
+h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.spacer { flex: 1; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: none; color: var(--text); padding: 6px 12px; font: inherit; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--series); color: #fff; }
+button.link { border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; text-decoration: underline; padding: 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.tile b { display: block; font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tile span { color: var(--muted); font-size: 13px; }
+.tile.live b { color: var(--good); }
+.tile.live b::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--good); margin-right: 8px; vertical-align: middle; animation: pulse 2s infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .tile.live b::before { animation: none; } }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 12px; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: 200px; overflow: visible; }
+.chart .bar { fill: var(--series); }
+.chart .bar:hover, .chart .hit:hover + .bar { opacity: .75; }
+.chart .hit { fill: transparent; }
+.chart text { fill: var(--muted); font-size: 11px; }
+.chart .gridline { stroke: var(--grid); }
+.tip { position: absolute; pointer-events: none; background: var(--text); color: var(--bg); font-size: 12px; padding: 4px 8px; border-radius: 6px; white-space: nowrap; transform: translate(-50%, -110%); }
+.rows { display: grid; gap: 6px; }
+.row { display: grid; grid-template-columns: minmax(90px, 40%) 1fr auto; align-items: center; gap: 8px; font-size: 13px; }
+.row .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .track { height: 12px; }
+.row .fill { height: 12px; background: var(--series); border-radius: 0 4px 4px 0; min-width: 2px; }
+.row .val { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 3ch; text-align: right; }
+.empty { color: var(--muted); font-size: 13px; }
+details { margin-top: 10px; font-size: 13px; }
+summary { cursor: pointer; color: var(--muted); }
+table { border-collapse: collapse; width: 100%; margin-top: 6px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 3px 6px; border-bottom: 1px solid var(--grid); }
+th:first-child, td:first-child { text-align: left; }
+form { max-width: 380px; margin: 12vh auto 0; display: grid; gap: 10px; }
+input { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); }
+button.go { font: inherit; padding: 8px 14px; border: 0; border-radius: 8px; background: var(--series); color: #fff; cursor: pointer; }
+.err { color: var(--accent); min-height: 1.4em; margin: 0; }
+footer { margin-top: 24px; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const meta = document.querySelector('meta[name="lilla-stats"]').content.trim();
+const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const API = new URLSearchParams(location.search).get("api") || (local ? "/api/stats" : meta);
+const ERAS = { 1: "1 · Electric trams", 2: "2 · Tunnelbanan", 3: "3 · Pendeltåget", 4: "4 · Spårväg City" };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const fmt = (n) => Number(n ?? 0).toLocaleString("sv-SE");
+const hours = (min) => (min >= 600 ? fmt(Math.round(min / 60)) : (min / 60).toFixed(1).replace(".0", ""));
+let token = "", days = 30, timer = null;
+try { token = sessionStorage.getItem("lilla.adminToken") ?? ""; } catch {}
+
+function login(msg = "") {
+  clearInterval(timer);
+  $("app").innerHTML = `<form id="login">
+    <h1>Play stats <small>Lilla Spårvägen</small></h1>
+    ${API ? "" : `<p class="err">No stats server set: add its address to this page's <code>lilla-stats</code> meta tag.</p>`}
+    <label for="tok">Admin token</label>
+    <input id="tok" type="password" autocomplete="current-password" required>
+    <button class="go">Show stats</button>
+    <p class="err" id="err">${esc(msg)}</p>
+  </form>`;
+  $("login").onsubmit = (e) => {
+    e.preventDefault();
+    token = $("tok").value.trim();
+    try { sessionStorage.setItem("lilla.adminToken", token); } catch {}
+    load();
+  };
+  $("tok").focus();
+}
+
+async function load() {
+  if (!token || !API) return login();
+  let r;
+  try { r = await fetch(`${API}/summary?days=${days}`, { headers: { authorization: `Bearer ${token}` } }); }
+  catch { return login("Couldn't reach the stats server."); }
+  if (r.status === 401) { try { sessionStorage.removeItem("lilla.adminToken"); } catch {} return login("That token isn't right."); }
+  if (!r.ok) return login(`The stats server answered ${r.status}.`);
+  render(await r.json());
+  clearInterval(timer);
+  timer = setInterval(load, 60000); // playing now stays fresh
+}
+
+/** Horizontal bars, one row per group; values written beside them. */
+function rows(list, label = (k) => k, order) {
+  if (!list?.length) return `<p class="empty">Nothing yet.</p>`;
+  const items = order ? order.map((k) => list.find((x) => String(x.k) === String(k)) ?? { k, n: 0 }) : list;
+  const max = Math.max(1, ...items.map((x) => x.n));
+  return `<div class="rows">${items.map((x) => `<div class="row"><span class="lbl" title="${esc(label(x.k))}">${esc(label(x.k))}</span>
+    <span class="track">${x.n ? `<div class="fill" style="width:${(x.n / max) * 100}%"></div>` : ""}</span><span class="val">${fmt(x.n)}</span></div>`).join("")}</div>`;
+}
+
+/** Sessions per day: one bar a day, a tooltip on hover, and the table underneath. */
+function daily(list, days, now) {
+  const byDay = new Map(list.map((d) => [d.day, d]));
+  const all = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const day = new Date((now - i * 86400) * 1000).toISOString().slice(0, 10);
+    all.push(byDay.get(day) ?? { day, sessions: 0, minutes: 0, firstTime: 0, newCities: 0 });
+  }
+  // drawn at the page's own width, so the axis text stays readable on a phone
+  const W = Math.max(300, Math.min(1100, $("app").clientWidth - 66)), H = 200, top = 10, bottom = 22, left = 34;
+  const max = Math.max(1, ...all.map((d) => d.sessions));
+  const nice = Math.pow(10, Math.floor(Math.log10(max))), stepY = max / nice > 5 ? nice * 2 : max / nice > 2 ? nice : nice / 2;
+  const yMax = Math.ceil(max / stepY) * stepY;
+  const y = (v) => top + (H - top - bottom) * (1 - v / yMax);
+  const bw = (W - left) / all.length, gap = Math.min(2, bw * 0.2);
+  let svg = "";
+  for (let v = 0; v <= yMax + 1e-9; v += Math.max(1, stepY)) svg += `<line class="gridline" x1="${left}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`;
+  all.forEach((d, i) => {
+    const x = left + i * bw, h = y(0) - y(d.sessions);
+    const r = Math.min(4, (bw - gap) / 2, h);
+    // rounded at the top only, flat on the baseline
+    const path = h > 0 ? `M${x + gap / 2},${y(0)}V${y(d.sessions) + r}q0,${-r} ${r},${-r}H${x + bw - gap / 2 - r}q${r},0 ${r},${r}V${y(0)}Z` : "";
+    svg += `<rect class="hit" x="${x}" y="${top}" width="${bw}" height="${H - top - bottom}" data-i="${i}"/>${path ? `<path class="bar" d="${path}" data-i="${i}"/>` : ""}`;
+    if (i % Math.ceil(all.length / Math.max(3, Math.floor(W / 120))) === 0 || i === all.length - 1) svg += `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${d.day.slice(5)}</text>`;
+  });
+  const table = `<details><summary>As a table</summary><table><tr><th>Day</th><th>Sessions</th><th>First-time</th><th>New cities</th><th>Hours</th></tr>
+    ${all.slice().reverse().map((d) => `<tr><td>${d.day}</td><td>${fmt(d.sessions)}</td><td>${fmt(d.firstTime)}</td><td>${fmt(d.newCities)}</td><td>${hours(d.minutes ?? 0)}</td></tr>`).join("")}</table></details>`;
+  return { html: `<div class="chart" id="daily"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Play sessions per day">${svg}</svg><div class="tip" hidden></div></div>${table}`, all };
+}
+function wireTips(all) {
+  const box = $("daily"), tip = box.querySelector(".tip");
+  box.addEventListener("pointermove", (e) => {
+    const i = e.target.dataset?.i;
+    if (i == null) { tip.hidden = true; return; }
+    const d = all[i], b = box.getBoundingClientRect();
+    tip.hidden = false;
+    tip.textContent = `${d.day.slice(5)}: ${fmt(d.sessions)} sessions, ${fmt(d.firstTime)} new, ${hours(d.minutes ?? 0)} h`;
+    const half = tip.offsetWidth / 2; // kept inside the card
+    tip.style.left = `${Math.min(Math.max(e.clientX - b.left, half), b.width - half)}px`;
+    tip.style.top = `${e.clientY - b.top}px`;
+  });
+  box.addEventListener("pointerleave", () => (tip.hidden = true));
+}
+
+function render(s) {
+  const tut = s.milestones.filter((m) => m.kind === "tutorial");
+  const steps = tut.filter((m) => m.key.startsWith("step-")).map((m) => ({ k: Number(m.key.slice(5)), n: m.n })).sort((a, b) => a.k - b.k);
+  const tutEnd = tut.filter((m) => !m.key.startsWith("step-")).map((m) => ({ k: m.key, n: m.n }))
+    .sort((a, b) => (a.k === "done" ? -1 : b.k === "done" ? 1 : parseInt(a.k.split("-").pop()) - parseInt(b.k.split("-").pop())));
+  const pick = (kind) => s.milestones.filter((m) => m.kind === kind).map((m) => ({ k: m.key, n: m.n }));
+  const chart = daily(s.daily, s.days, s.now);
+  const card = (title, body, wide) => `<section class="card"${wide ? ' style="grid-column:1/-1"' : ""}><h2>${title}</h2>${body}</section>`;
+  const challenge = (k) => { const [id, stars] = k.split(":"); return `${id} ${Number(stars) ? "★".repeat(Number(stars)) : "(lost)"}`; };
+  $("app").innerHTML = `
+    <header><h1>Play stats <small>Lilla Spårvägen</small></h1><span class="spacer"></span>
+      <div class="seg" role="group" aria-label="Period">${[7, 30, 90, 365].map((d) => `<button data-days="${d}" aria-pressed="${d === days}">${d === 365 ? "Year" : `${d} days`}</button>`).join("")}</div>
+      <button class="link" id="out">Sign out</button></header>
+    <div class="tiles">
+      <div class="card tile live"><b>${fmt(s.live)}</b><span>playing now</span></div>
+      <div class="card tile"><b>${fmt(s.today.sessions)}</b><span>sessions today · ${hours(s.today.minutes)} h</span></div>
+      <div class="card tile"><b>${fmt(s.week.sessions)}</b><span>sessions in 7 days</span></div>
+      <div class="card tile"><b>${fmt(s.period.firstTime)}</b><span>first-time players · ${s.days} days</span></div>
+      <div class="card tile"><b>${hours(s.period.minutes)}</b><span>hours played · ${s.days} days</span></div>
+      <div class="card tile"><b>${fmt(s.period.medianMinutes)}</b><span>minutes, the median session</span></div>
+    </div>
+    ${card("Sessions per day", chart.html, true)}
+    <div class="grid">
+      ${card("How far careers get (furthest era)", rows(s.eras, (k) => ERAS[k] ?? k, [1, 2, 3, 4]))}
+      ${card("Weeks played in a career", rows(s.weeks, (k) => `${k} week${k === "1" ? "" : "s"}`, ["0", "1", "2-3", "4-7", "8-15", "16+"]))}
+      ${card("Riders carried in a career", rows(s.riders, (k) => k, ["<1k", "1k-10k", "10k-100k", "100k-350k", "350k-800k", "800k+"]))}
+      ${card("Session length (minutes)", rows(s.lengths, (k) => k, ["<1", "1-4", "5-14", "15-29", "30-59", "60+"]))}
+      ${card("Tutorial: who reached each step", rows(steps, (k) => `Step ${k + 1}`) + (tutEnd.length ? `<div style="height:10px"></div>${rows(tutEnd, (k) => (k === "done" ? "Finished" : k.replace("skipped-at-", "Skipped at step ").replace(/(\d+)$/, (n) => Number(n) + 1)))}` : ""))}
+      ${card("Goals reached", rows(pick("goal")))}
+      ${card("Eras reached", rows(pick("era"), (k) => ERAS[k] ?? k))}
+      ${card("Challenges finished", rows(pick("challenge"), challenge))}
+      ${card("Modes", rows(s.modes))}
+      ${card("Cities", rows(s.cities))}
+      ${card("Language", rows(s.langs, (k) => ({ en: "English", sv: "Svenska" })[k] ?? k))}
+      ${card("Device", rows(s.devices))}
+    </div>
+    <footer>A session is one browser tab playing; the same person on two days counts twice, as nothing links visits.
+      No cookies, IP addresses or IDs are kept. Sessions are deleted after 13 months. Updated ${new Date(s.now * 1000).toLocaleTimeString("sv-SE")}, refreshes every minute.</footer>`;
+  wireTips(chart.all);
+  window.onresize = () => { clearTimeout(window.__rs); window.__rs = setTimeout(() => render(s), 200); };
+  document.querySelectorAll("[data-days]").forEach((b) => (b.onclick = () => { days = Number(b.dataset.days); load(); }));
+  $("out").onclick = () => { token = ""; try { sessionStorage.removeItem("lilla.adminToken"); } catch {} login(); };
+}
+
+load();
+</script>
+</body>
+</html>

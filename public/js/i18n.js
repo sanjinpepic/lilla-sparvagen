@@ -388,6 +388,9 @@ const SV = {
   "Station announcements": "Hållplatsutrop", "In the cab view: a chime and the next stop, spoken.": "I förarhytten: en ljudsignal och nästa hållplats, uppläst.",
   "Sounds and music": "Ljud och musik", "Use the speaker button in the top bar.": "Använd högtalarknappen i toppraden.",
   "Language": "Språk", "English, or Svenska.": "Engelska eller svenska.",
+  "Anonymous play stats": "Anonym spelstatistik",
+  "Minutes played, the city and how far you get, so the game can get better. No cookies, nothing kept on your device, nothing that says who you are.": "Speltid, staden och hur långt du kommer, så att spelet kan bli bättre. Inga kakor, inget sparas på din enhet, inget som säger vem du är.",
+  "Off: your browser asks not to be tracked": "Av: din webbläsare ber om att inte spåras",
   // ---- home screen
   "A tiny Swedish tram tycoon. How long have you got?": "Ett litet svenskt spårvägsspel. Hur mycket tid har du?",
   "Grow a city": "Väx en stad", "Challenges": "Utmaningar", "City of the day": "Dagens stad", "Free build": "Fritt bygge",
