@@ -389,6 +389,7 @@ const SV = {
   "Sounds and music": "Ljud och musik", "Use the speaker button in the top bar.": "Använd högtalarknappen i toppraden.",
   "Language": "Språk", "English, or Svenska.": "Engelska eller svenska.",
   "Anonymous play stats": "Anonym spelstatistik",
+  "Look around and build while time stands still. Press ▶ (or Space) when you're ready to start the clock.": "Titta dig omkring och bygg medan tiden står still. Tryck ▶ (eller mellanslag) när du är redo att starta klockan.",
   "Minutes played, the city and how far you get, so the game can get better. No cookies, nothing kept on your device, nothing that says who you are.": "Speltid, staden och hur långt du kommer, så att spelet kan bli bättre. Inga kakor, inget sparas på din enhet, inget som säger vem du är.",
   "Off: your browser asks not to be tracked": "Av: din webbläsare ber om att inte spåras",
   // ---- home screen
@@ -1189,7 +1190,7 @@ export const TUTORIAL_SV = [
   ["Två stationer", "Välj <b>Station</b> (<kbd>4</kbd>) och klicka på ditt nya spår nära varje ände. Varje station betjänar hem och arbetsplatser inom tre rutor."],
   ["Gör det till en linje", "Välj <b>Linje</b> (<kbd>5</kbd>), klicka på stationerna i den ordning spårvagnarna ska åka, och tryck sedan <kbd>Enter</kbd>."],
   ["Köp en spårvagn", "I fliken <b>Linjer</b>, tryck på <b>Köp fordon</b>. År 1904 finns veteranvagnar: Classic A25 är ett fint första val."],
-  ["Låt den rulla", "Se till att klockan går (<kbd>mellanslag</kbd> pausar). Titta när folk kliver på: varje biljett dyker upp som ett mynt. Klicka på en spårvagn för att se hur det går för den, sedan <b>Åk med</b>: <kbd>C</kbd> för förarplatsen."],
+  ["Låt den rulla", "Spelet har stått på paus medan du byggde: tryck ▶ (eller <kbd>mellanslag</kbd>) för att starta klockan. Titta när folk kliver på: varje biljett dyker upp som ett mynt. Klicka på en spårvagn för att se hur det går för den, sedan <b>Åk med</b>: <kbd>C</kbd> för förarplatsen."],
   ["Vad är fel?", "Tryck <kbd>P</kbd> (eller varningsskylten högst upp). Röda ringar är trånga stationer, röda rutor är hem ingen spårvagn når, och bågar är resor folk vill göra men inte kan."],
   ["En spårvagn till", "Rusningstiderna blir fulla. Lägg till en andra spårvagn med knappen <b>+1</b> på linjekortet, eller i butiken."],
   ["En depå för natten", "Spårvagnar slits. Rita två rutor spår från slutet av linjen (de lysande rutorna), välj sedan <b>Depå</b> (<kbd>7</kbd>) och klicka på änden. Linjer som når en depå lagas varje natt."],

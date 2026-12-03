@@ -2744,7 +2744,7 @@ describe("the years and the fleet's arrivals", () => {
     expect(G.yearOf(st)).toBe(1904);
     expect(G.vehicleLock(st, "se_trailer")).toMatch(/1910/);
     st.delivered = G.ERAS[1].need.riders * 0.2; // a fifth of the way to the T-bana
-    expect(G.yearOf(st)).toBe(1913);
+    expect(G.yearOf(st)).toBe(1921); // the years go briskly early in an era (YEAR_CURVE)
     expect(G.vehicleLock(st, "se_trailer")).toBeNull();
     expect(G.vehicleLock(st, "sthlm_lidingo")).toMatch(/1930/);
     // the year waits for the era: never 1950 before the T-bana opens

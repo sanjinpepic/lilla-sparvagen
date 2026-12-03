@@ -1853,6 +1853,8 @@ export function seasonOf(st) {
  * era's as the riders add up (and at least a year each time the calendar passes December), stopping
  * the year before the next era until you earn it.
  */
+/** How the years in an era follow its riders (1 = evenly; lower = faster at first). */
+export const YEAR_CURVE = 0.6;
 export function yearOf(st) {
   // the era's year, plus a year each time the calendar passes December since the era began
   const start = st.eraAt ?? 0;
@@ -1864,7 +1866,10 @@ export function yearOf(st) {
   const next = ERAS[e.n] ?? null, to = next ? { year: next.year, riders: next.need.riders } : LAST_YEAR;
   const from = e.need?.riders ?? 0;
   const k = Math.max(0, Math.min(1, ((st.delivered ?? 0) - from) / Math.max(1, to.riders - from)));
-  const riders = e.year + Math.floor((to.year - e.year) * k);
+  // a curve, not a straight line: the first riders of an era move the calendar along briskly (1904,
+  // 1905... within the first week or two), the years slow as the era fills up and its next one nears
+  const kk = Math.pow(k, YEAR_CURVE);
+  const riders = e.year + Math.floor((to.year - e.year) * kk);
   return Math.min(next ? next.year - 1 : Infinity, Math.max(calendar, riders));
 }
 /** Vehicles that reached the shop after year `from`, up to and including `to` (single ones, not sets). */

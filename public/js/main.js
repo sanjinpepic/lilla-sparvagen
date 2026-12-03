@@ -202,6 +202,8 @@ function startGame(state, fresh, quiet = false) {
   syncModeBar(true);
   tutShown = -1;
   if (!quiet) telemetry.start(st, fresh);
+  // a city opens paused: look around, read the cards, build; the clock starts when you press play
+  if (!quiet && !state.backdrop) setSpeed(0);
   if (st.tutorial != null) setTimeout(showTutorial, 100); else { $("coach").hidden = true; R.setGuide(null); document.querySelectorAll(".tutHi").forEach((el) => el.classList.remove("tutHi")); }
 }
 
@@ -664,6 +666,8 @@ function roadInfo(tile) {
   play("click");
 }
 
+/** After the opening card: the city waits for you. */
+function pausedHint() { if (!speed) toast("pause", tr("Paused"), tr("Look around and build while time stands still. Press ▶ (or Space) when you're ready to start the clock."), 9000); }
 function flashHint(text) {
   const h = $("hint");
   h.textContent = text;
@@ -1301,6 +1305,7 @@ const SPEEDS = [0, 1, 2, 4];
 function setSpeed(s) {
   if (speed) lastSpeed = speed;
   speed = s;
+  document.body.classList.toggle("paused", !s); // the play button glows while paused (style.css)
   document.querySelectorAll(".lever[data-speed]").forEach((b) => b.classList.toggle("active", Number(b.dataset.speed) === s));
 }
 function stepSpeed(d) {
@@ -1923,7 +1928,7 @@ const { buildMinimapBase, drawMinimap } = createMinimap({
 // cards: see cards.js
 const cardsKit = createCards({
   get $() { return $; }, get ACHIEVEMENTS() { return ACHIEVEMENTS; }, get SAVE_KEY() { return SAVE_KEY; },
-  get TUT_KEY() { return TUT_KEY; }, get achieved() { return achieved; },
+  get TUT_KEY() { return TUT_KEY; }, get achieved() { return achieved; }, get pausedHint() { return pausedHint; },
   get achievementsCard() { return achievementsCard; }, get esc() { return esc; },
   get flashHint() { return flashHint; }, get importCity() { return importCity; }, get kr() { return kr; },
   get loadSave() { return loadSave; }, get peekSlot() { return peekSlot; }, get scores() { return scores; },
@@ -2120,7 +2125,6 @@ let tutShown = -1;
 function startTutorial() {
   st.tutorial = 0;
   tutShown = -1;
-  setSpeed(1);
   showTutorial();
 }
 function endTutorial(done = true) {

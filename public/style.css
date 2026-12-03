@@ -111,6 +111,10 @@ button { font: inherit; color: inherit; }
 .lever:hover { background: #2d5884; }
 .lever.active { background: var(--brass); color: var(--navy-deep); box-shadow: inset 0 -2px 0 var(--brass-lip); }
 .lever:active { transform: translateY(1px); }
+/* paused in a game: the play button glows until it's pressed */
+body.paused .lever[data-speed="1"] { animation: playGlow 1.6s ease-in-out infinite; }
+@keyframes playGlow { 50% { box-shadow: 0 0 0 4px rgba(232, 190, 92, 0.55); background: #2d5884; } }
+body.calm.paused .lever[data-speed="1"] { animation: none; box-shadow: 0 0 0 3px rgba(232, 190, 92, 0.55); }
 
 .gauges { display: flex; gap: 6px; }
 .gauge {

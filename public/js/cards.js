@@ -187,7 +187,7 @@ function newCareer(city = null) {
   try { seen = localStorage.getItem(ctx.TUT_KEY) === "1"; } catch {}
   setTimeout(() => showCard(`<h2>Hej, transport chief!</h2><p>It's 1904, a Monday at 06:00. The first electric trams are ready, and ${ctx.esc(G.CITY.name)} wakes up in an hour. You have <b>${ctx.kr(ctx.st.money)}</b> and three districts: ${START_NAMES()}.</p><p>${seen ? "Want the quick tour again, or straight to work?" : "New here? A short guided tour shows you the ropes in a few minutes."}</p>`, [
     { label: seen ? "Show me again" : "Show me how", cls: seen ? "ghost" : "dark", do: () => ctx.startTutorial() },
-    { label: "I know how to play", cls: seen ? "dark" : "ghost", do: () => { ctx.setTool("track"); ctx.setSpeed(1); } },
+    { label: "I know how to play", cls: seen ? "dark" : "ghost", do: () => { ctx.setTool("track"); ctx.pausedHint(); } },
   ]), 50);
 }
 
@@ -230,7 +230,7 @@ function weekIntroCard() {
 
 function introCard() {
   showCard(`<h2>Hej, transport chief!</h2><p>${ctx.st.mode === "career" ? `It's 1904, a Monday at 06:00. The first electric trams are ready, and ${G.CITY.name} wakes up in an hour.` : `It's Monday, 06:00. ${G.CITY.name} wakes up in an hour.`} Everybody needs to get somewhere. You have <b>${ctx.kr(ctx.st.money)}</b>. Connect the islands, keep people moving through the rush hours, and become the <b>Spårvägskung</b>.</p>${HOW()}<p class="muted">Press <kbd>?</kbd> any time for all controls.</p>`, [
-    { label: "Let's build!", cls: "dark", do: () => { ctx.setTool("track"); ctx.setSpeed(1); } },
+    { label: "Let's build!", cls: "dark", do: () => { ctx.setTool("track"); ctx.pausedHint(); } },
   ]);
 }
 
